@@ -7,7 +7,7 @@ build_system = "meson"
 cxx_standard = 20
 build_tools = ["git", "meson", "ninja", "just", "cc", "cxx", "pkg-config", "wayland-scanner"]
 build_dependencies = ["wayland-client", "wayland-server", "wayland-protocols", "xkbcommon", "freetype", "fontconfig", "cairo", "pango", "librsvg", "libxml", "glib", "tomlplusplus", "nlohmann-json", "wlroots", "libinput", "webp", "libjxl", "epoxy"]
-runtime_dependencies = ["greetd"]
+runtime_dependencies = ["greetd", "dbus"]
 artifacts = [
   "bin/noctalia-greeter",
   "bin/noctalia-greeter-session",
