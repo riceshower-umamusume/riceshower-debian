@@ -258,6 +258,13 @@ DNSStubListener=yes
         }
         if preserve_custom_proxy {
             println!("dns: preserving user-customized dnscrypt-proxy configuration");
+            let output = runner.run("dnscrypt-proxy", &["-check", "-config", PROXY_CONFIG])?;
+            if !output.success {
+                bail!(
+                    "user-customized dnscrypt-proxy configuration is invalid: {}",
+                    output.stderr.trim()
+                );
+            }
         } else {
             let config_temp = format!("{PROXY_CONFIG}.riceshower-tmp");
             backup_unmanaged(runner, PROXY_CONFIG, CLOUDFLARE_MARKER)?;
