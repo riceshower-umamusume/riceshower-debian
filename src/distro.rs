@@ -281,7 +281,8 @@ mod tests {
     #[test]
     fn detects_enabled_debian_sid_in_deb822_with_continuations() {
         let sources = vec![
-            "Types: deb\nURIs: https://deb.debian.org/debian\nSuites:\n sid\nComponents: main\n".to_string(),
+            "Types: deb\nURIs: https://deb.debian.org/debian\nSuites:\n sid\nComponents: main\n"
+                .to_string(),
         ];
         assert_eq!(detect_apt_suite(&sources), Some("unstable"));
     }
