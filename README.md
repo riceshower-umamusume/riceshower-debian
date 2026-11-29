@@ -246,6 +246,9 @@ Các file cấu hình được quản lý:
 /etc/systemd/system/riceshower-dnscrypt-quad9.service
 /etc/systemd/system/riceshower-dnsmasq.service
 /etc/systemd/resolved.conf.d/90-riceshower-debian.conf
+/etc/systemd/system/systemd-resolved.service.d/90-riceshower-dns.conf
+/etc/riceshower-debian/dns-state
+/etc/resolv.conf -> /run/systemd/resolve/stub-resolv.conf
 ```
 
 ### Zapret2 DPI bypass (tùy chọn)
