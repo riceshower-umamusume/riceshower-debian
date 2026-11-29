@@ -300,10 +300,7 @@ fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Op
             } else {
                 writeln!(
                     out,
-                    "\x1b[1;36m│\x1b[0m {}{}{}\x1b[0m{:pad$}\x1b[1;36m│\x1b[0m",
-                    marker,
-                    color,
-                    format!("{check} {label}"),
+                    "\x1b[1;36m│\x1b[0m {marker}{color}{check} {label}\x1b[0m{:pad$}\x1b[1;36m│\x1b[0m",
                     "",
                     pad = inner.saturating_sub(line.chars().count() + 1)
                 )?;
