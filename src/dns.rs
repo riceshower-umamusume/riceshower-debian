@@ -395,14 +395,20 @@ fn disable_package_default_dnscrypt(runner: &dyn Runner) -> Result<()> {
         if active.success {
             let output = runner.run("systemctl", &["stop", unit])?;
             if !output.success {
-                bail!("stopping package-default {unit} failed: {}", output.stderr.trim());
+                bail!(
+                    "stopping package-default {unit} failed: {}",
+                    output.stderr.trim()
+                );
             }
         }
         let enabled = runner.run("systemctl", &["is-enabled", "--quiet", unit])?;
         if enabled.success {
             let output = runner.run("systemctl", &["disable", unit])?;
             if !output.success {
-                bail!("disabling package-default {unit} failed: {}", output.stderr.trim());
+                bail!(
+                    "disabling package-default {unit} failed: {}",
+                    output.stderr.trim()
+                );
             }
         }
         let still_active = runner.run("systemctl", &["is-active", "--quiet", unit])?;
