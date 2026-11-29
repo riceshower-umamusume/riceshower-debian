@@ -378,7 +378,7 @@ Tất cả lệnh đều có thể nhận `--dry-run` ở cấp global để xem
 | `./install.sh repair` | Chạy lại install plan theo lockfile hiện tại |
 | `./install.sh uninstall --dry-run` | Xem trước file/package được gỡ |
 | `./install.sh uninstall` | Gỡ file component được ghi nhận trong state |
-| `./install.sh uninstall --purge` | Gỡ file component và yêu cầu APT remove package đã ghi nhận |
+| `./install.sh uninstall --purge` | Gỡ file component và purge các package mới được installer cài |
 | `./install.sh boot --dry-run` | Xem kế hoạch cài/sửa GRUB |
 | `./install.sh boot --yes` | Cài/sửa GRUB trên disk được phát hiện hoặc chỉ định; tự tải wallpaper từ Dropbox và cấu hình menu |
 
@@ -403,7 +403,14 @@ Lưu ý: profile chỉ chọn nhóm package/source tools; component Noctalia đ�
 
 ### Repair
 
-`repair` chạy lại install plan theo lockfile hiện tại. Nếu state ghi nhận Greeter đã được cài, `update` và `repair` sẽ tiếp tục build/deploy Greeter; nếu chưa cài thì vẫn bỏ qua.
+`repair` chạy lại install plan theo lockfile hiện tại.
+
+### Uninstall safety
+
+- Installer mới ghi nhận riêng các package chưa được cài trước đó; `uninstall --purge` chỉ purge danh sách này, không chủ động gỡ package đã có sẵn trước khi chạy installer.
+- Nếu DNS hoặc Zapret2 có cấu hình người dùng chỉnh sửa, installer bảo toàn file và bỏ qua package purge để tránh làm hỏng dịch vụ còn tham chiếu tới chúng.
+- State file từ các phiên bản cũ có thể chứa danh sách package mà chưa phân biệt package cài sẵn; hãy xem `uninstall --dry-run` và kiểm tra danh sách trước khi dùng `--purge` trên một installation cũ.
+ Nếu state ghi nhận Greeter đã được cài, `update` và `repair` sẽ tiếp tục build/deploy Greeter; nếu chưa cài thì vẫn bỏ qua.
 
 ### Uninstall
 
