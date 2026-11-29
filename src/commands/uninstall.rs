@@ -54,8 +54,10 @@ pub(super) fn uninstall_plan(distro: &DistroManifest, dry_run: bool, purge: bool
 
     let sudo = SudoRunner::new(SystemRunner);
     let mut failures = Vec::new();
+    let mut preserved = false;
     for (file, expected) in files {
         let Some(expected) = expected else {
+            preserved = true;
             continue;
         };
         let path = Path::new(&file);
@@ -71,6 +73,7 @@ pub(super) fn uninstall_plan(distro: &DistroManifest, dry_run: bool, purge: bool
         };
         if actual != expected {
             println!("  preserve modified file -> {file}");
+            preserved = true;
             continue;
         }
         let output = sudo.run("rm", &["-f", "--", &file])?;
@@ -96,6 +99,13 @@ pub(super) fn uninstall_plan(distro: &DistroManifest, dry_run: bool, purge: bool
             dns::DROP_IN,
             output.stderr.trim()
         ));
+    }
+    if preserved {
+        println!(
+            "uninstall partially complete; state retained at {} because some files were preserved",
+            state_path.display()
+        );
+        return Ok(());
     }
     let output = sudo.run("rm", &["-f", "--", &state_path.display().to_string()])?;
     if !output.success {
