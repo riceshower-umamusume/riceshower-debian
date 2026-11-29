@@ -324,7 +324,7 @@ mod tests {
     #[test]
     fn sid_os_release_with_stable_apt_sources_is_unsupported() {
         let os = parse_os_release(
-            "ID=debian\\nVERSION_ID=14\\nVERSION_CODENAME=forky\\nPRETTY_NAME=\\\"Debian GNU/Linux forky/sid\\\"\\nDEBIAN_SUITE=stable\\n",
+            "ID=debian\nVERSION_ID=14\nVERSION_CODENAME=forky\nPRETTY_NAME=\"Debian GNU/Linux forky/sid\"\nDEBIAN_SUITE=stable\n",
         );
         assert_eq!(detect_distro(&os), "debian");
     }
@@ -332,7 +332,7 @@ mod tests {
     #[test]
     fn sid_os_release_with_testing_apt_sources_is_unsupported() {
         let os = parse_os_release(
-            "ID=debian\\nVERSION_ID=14\\nVERSION_CODENAME=forky\\nPRETTY_NAME=\\\"Debian GNU/Linux forky/sid\\\"\\nDEBIAN_SUITE=testing\\n",
+            "ID=debian\nVERSION_ID=14\nVERSION_CODENAME=forky\nPRETTY_NAME=\"Debian GNU/Linux forky/sid\"\nDEBIAN_SUITE=testing\n",
         );
         assert_eq!(detect_distro(&os), "debian");
     }
