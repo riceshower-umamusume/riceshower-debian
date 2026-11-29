@@ -10,7 +10,8 @@ STATE="/run/riceshower-dns-monitor.state"
 MODE="${1:-check}"
 
 probe() {
-    /usr/bin/dig -p 5353 +time=2 +tries=1 +fail +short "@$1" example.com A 2>/dev/null | /usr/bin/grep -q .
+    answer="$(/usr/bin/dig -p 5353 +time=2 +tries=1 +fail +short "@$1" example.com A 2>/dev/null)" || return 1
+    [ -n "$answer" ]
 }
 
 read_state() {
