@@ -29,9 +29,7 @@ fn parse_nameservers(content: &str) -> Vec<String> {
 }
 
 pub fn apply(runner: &dyn Runner, dry_run: bool) -> Result<()> {
-    if fs::read_to_string(PROXY_CONFIG)
-        .is_ok_and(|content| content.contains(CLOUDFLARE_MARKER))
-    {
+    if fs::read_to_string(PROXY_CONFIG).is_ok_and(|content| content.contains(CLOUDFLARE_MARKER)) {
         println!("dns: Cloudflare DoH proxy is managed; preserving its resolver configuration");
         return Ok(());
     }
@@ -138,7 +136,10 @@ fn write_managed_file(runner: &dyn Runner, path: &str, content: &str, marker: &s
     }
     let output = runner.run("chmod", &["0644", &temporary])?;
     if !output.success {
-        bail!("setting permissions on {temporary} failed: {}", output.stderr.trim());
+        bail!(
+            "setting permissions on {temporary} failed: {}",
+            output.stderr.trim()
+        );
     }
     let output = runner.run("mv", &[temporary.as_str(), path])?;
     if !output.success {
@@ -164,9 +165,15 @@ DNSStubListener=yes
     }
 
     let config_temp = format!("{PROXY_CONFIG}.riceshower-tmp");
-    let output = runner.run("mkdir", &["-p", "/etc/dnscrypt-proxy", "/var/cache/dnscrypt-proxy"])?;
+    let output = runner.run(
+        "mkdir",
+        &["-p", "/etc/dnscrypt-proxy", "/var/cache/dnscrypt-proxy"],
+    )?;
     if !output.success {
-        bail!("preparing dnscrypt-proxy directories failed: {}", output.stderr.trim());
+        bail!(
+            "preparing dnscrypt-proxy directories failed: {}",
+            output.stderr.trim()
+        );
     }
     backup_unmanaged(runner, PROXY_CONFIG, CLOUDFLARE_MARKER)?;
     let output = runner.run_with_stdin("tee", &[config_temp.as_str()], cloudflare_config())?;
@@ -175,19 +182,30 @@ DNSStubListener=yes
     }
     let output = runner.run("chmod", &["0644", &config_temp])?;
     if !output.success {
-        bail!("setting permissions on {config_temp} failed: {}", output.stderr.trim());
+        bail!(
+            "setting permissions on {config_temp} failed: {}",
+            output.stderr.trim()
+        );
     }
     let output = runner.run("dnscrypt-proxy", &["-check", "-config", &config_temp])?;
     if !output.success {
         let _ = runner.run("rm", &["-f", &config_temp]);
-        bail!("dnscrypt-proxy rejected its configuration: {}", output.stderr.trim());
+        bail!(
+            "dnscrypt-proxy rejected its configuration: {}",
+            output.stderr.trim()
+        );
     }
     let output = runner.run("mv", &[config_temp.as_str(), PROXY_CONFIG])?;
     if !output.success {
         bail!("installing {PROXY_CONFIG} failed: {}", output.stderr.trim());
     }
 
-    write_managed_file(runner, DROP_IN, resolved, "# Managed by riceshower-debian: Cloudflare DoH")?;
+    write_managed_file(
+        runner,
+        DROP_IN,
+        resolved,
+        "# Managed by riceshower-debian: Cloudflare DoH",
+    )?;
     let resolv = "/etc/resolv.conf";
     let target = "/run/systemd/resolve/stub-resolv.conf";
     let current_link = runner.run("readlink", &["-f", resolv])?;
@@ -195,7 +213,10 @@ DNSStubListener=yes
         backup_unmanaged(runner, resolv, target)?;
         let output = runner.run("ln", &["-sfn", target, resolv])?;
         if !output.success {
-            bail!("linking {resolv} to systemd-resolved stub failed: {}", output.stderr.trim());
+            bail!(
+                "linking {resolv} to systemd-resolved stub failed: {}",
+                output.stderr.trim()
+            );
         }
     }
 
@@ -211,9 +232,15 @@ DNSStubListener=yes
     }
     let output = runner.run("systemctl", &["restart", "systemd-resolved.service"])?;
     if !output.success {
-        bail!("restarting systemd-resolved failed: {}", output.stderr.trim());
+        bail!(
+            "restarting systemd-resolved failed: {}",
+            output.stderr.trim()
+        );
     }
-    let output = runner.run("systemctl", &["is-active", "--quiet", "dnscrypt-proxy.service"])?;
+    let output = runner.run(
+        "systemctl",
+        &["is-active", "--quiet", "dnscrypt-proxy.service"],
+    )?;
     if !output.success {
         bail!("dnscrypt-proxy.service is not active after configuration");
     }
@@ -238,7 +265,9 @@ mod tests {
     #[test]
     fn cloudflare_config_uses_encrypted_upstreams_and_local_listener() {
         let config = cloudflare_config();
-        assert!(config.contains("server_names = ['cloudflare', 'quad9-doh-ip4-port443-nofilter-pri']"));
+        assert!(
+            config.contains("server_names = ['cloudflare', 'quad9-doh-ip4-port443-nofilter-pri']")
+        );
         assert!(config.contains("doh_servers = true"));
         assert!(config.contains("listen_addresses = ['127.0.2.1:53']"));
         assert!(!config.contains("fallback_resolvers"));
