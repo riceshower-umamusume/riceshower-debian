@@ -106,7 +106,7 @@ pub(super) fn uninstall_plan(distro: &DistroManifest, dry_run: bool, purge: bool
     }
 
     if purge && !saved.packages.is_empty() {
-        let mut args = vec!["remove", "-y"];
+        let mut args = vec!["purge", "-y"];
         args.extend(saved.packages.iter().map(String::as_str));
         let output = sudo.run("apt-get", &args)?;
         if !output.success {
