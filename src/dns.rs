@@ -788,6 +788,10 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
         Err(error) => return Err(error).with_context(|| format!("reading {DNS_STATE}")),
     };
+    if state_content.is_none() && default_dnscrypt_was_configured(runner) {
+        println!("dns: preserving package-default DNSCrypt services because ownership state is missing");
+        preserved = true;
+    }
     if state_content.is_none() && exists(runner, PROXY_CONFIG)? {
         println!(
             "dns: preserving {PROXY_CONFIG} because its original ownership state is missing"
