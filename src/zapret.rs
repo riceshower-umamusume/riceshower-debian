@@ -494,12 +494,13 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
                     output.stderr.trim()
                 );
             }
-            if fs::read_to_string(DOH_EXCLUDE).is_ok_and(|content| {
-                content == "1.0.0.1\n9.9.9.10\n"
-            }) {
+            if fs::read_to_string(DOH_EXCLUDE).is_ok_and(|content| content == "1.0.0.1\n9.9.9.10\n") {
                 let output = runner.run("rm", &["-f", DOH_EXCLUDE])?;
                 if !output.success {
-                    bail!("removing default DoH exclusion list failed: {}", output.stderr.trim());
+                    bail!(
+                        "removing default DoH exclusion list failed: {}",
+                        output.stderr.trim()
+                    );
                 }
             } else if exists(runner, DOH_EXCLUDE)? {
                 println!("zapret2: preserving customized DoH exclusion list {DOH_EXCLUDE}");
