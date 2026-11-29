@@ -246,18 +246,30 @@ fn ensure_source(runner: &dyn Runner) -> Result<String> {
         }
     }
 
-    let binary = format!("{release}/nfq2/nfqws2");
+    let binaries = [
+        format!("{release}/nfq2/nfqws2"),
+        format!("{release}/ip2net/ip2net"),
+        format!("{release}/mdig/mdig"),
+    ];
     let build_marker = format!("{release}/.riceshower-build-ok");
-    let binary_executable = runner.run("test", &["-x", &binary])?.success;
+    let mut binaries_ready = true;
+    for binary in &binaries {
+        if !runner.run("test", &["-x", binary])?.success {
+            binaries_ready = false;
+            break;
+        }
+    }
     let build_complete = exists(runner, &build_marker)?;
-    if !binary_executable || !build_complete {
+    if !binaries_ready || !build_complete {
         println!("zapret2: compiling upstream source for this machine...");
         let output = runner.run("make", &["-C", &release, "systemd"])?;
         if !output.success {
             bail!("building zapret2 failed: {}", output.stderr.trim());
         }
-        if !runner.run("test", &["-x", &binary])?.success {
-            bail!("zapret2 build completed but nfqws2 binary is missing or not executable");
+        for binary in &binaries {
+            if !runner.run("test", &["-x", binary])?.success {
+                bail!("zapret2 build completed but a required binary is missing: {binary}");
+            }
         }
         let output = runner.run("touch", &[&build_marker])?;
         if !output.success {
