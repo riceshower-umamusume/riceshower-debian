@@ -26,6 +26,8 @@ pub struct InstalledComponent {
     pub method: String,
     #[serde(default)]
     pub files: Vec<String>,
+    #[serde(default)]
+    pub file_hashes: BTreeMap<String, String>,
 }
 
 pub fn state_path() -> PathBuf {
