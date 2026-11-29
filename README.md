@@ -252,7 +252,7 @@ Noctalia Greeter là component tùy chọn:
 ./install.sh install --yes --greeter
 ```
 
-Khi chạy `install --yes --greeter`, installer sẽ thực hiện tích hợp greetd sau khi build/deploy Greeter:
+Component Greeter khai báo runtime packages `greetd` và `dbus` trên cả Debian stable, testing và Sid. Khi chạy `install --yes --greeter`, installer sẽ thực hiện tích hợp greetd sau khi build/deploy Greeter:
 
 1. Tìm đúng executable `noctalia-greeter-session` trong PATH; greetd phải chạy wrapper này, không chạy trực tiếp `noctalia-greeter`.
 2. Merge `command` và `user` vào section `[default_session]` của `/etc/greetd/config.toml`. Các section khác và tài khoản greeter hiện có được giữ nguyên. File cũ được backup trước khi thay đổi.
