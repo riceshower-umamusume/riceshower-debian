@@ -362,6 +362,43 @@ pub fn is_installed() -> bool {
     .any(|path| fs::read_to_string(path).is_ok_and(|content| content.contains(CLOUDFLARE_MARKER)))
 }
 
+pub fn default_dnscrypt_was_configured(runner: &dyn Runner) -> bool {
+    ["dnscrypt-proxy.service", "dnscrypt-proxy.socket"]
+        .iter()
+        .any(|unit| {
+            runner
+                .run("systemctl", &["is-enabled", "--quiet", unit])
+                .is_ok_and(|output| output.success)
+                || runner
+                    .run("systemctl", &["is-active", "--quiet", unit])
+                    .is_ok_and(|output| output.success)
+        })
+}
+
+fn disable_package_default_dnscrypt(runner: &dyn Runner) -> Result<()> {
+    for unit in ["dnscrypt-proxy.service", "dnscrypt-proxy.socket"] {
+        let active = runner.run("systemctl", &["is-active", "--quiet", unit])?;
+        if active.success {
+            let output = runner.run("systemctl", &["stop", unit])?;
+            if !output.success {
+                bail!("stopping package-default {unit} failed: {}", output.stderr.trim());
+            }
+        }
+        let enabled = runner.run("systemctl", &["is-enabled", "--quiet", unit])?;
+        if enabled.success {
+            let output = runner.run("systemctl", &["disable", unit])?;
+            if !output.success {
+                bail!("disabling package-default {unit} failed: {}", output.stderr.trim());
+            }
+        }
+        let still_active = runner.run("systemctl", &["is-active", "--quiet", unit])?;
+        if still_active.success {
+            bail!("package-default {unit} remained active after disabling");
+        }
+    }
+    Ok(())
+}
+
 pub fn backup_resolv_conf(runner: &dyn Runner) -> Result<Option<String>> {
     let path = "/etc/resolv.conf";
     let target = "/run/systemd/resolve/stub-resolv.conf";
@@ -381,6 +418,7 @@ pub fn configure_cloudflare(
     runner: &dyn Runner,
     dry_run: bool,
     preinstall_resolv_backup: Option<&str>,
+    preserve_default_dnscrypt: bool,
 ) -> Result<()> {
     if dry_run {
         println!(
@@ -469,6 +507,9 @@ pub fn configure_cloudflare(
         let output = runner.run("systemctl", &["daemon-reload"])?;
         if !output.success {
             bail!("systemd daemon-reload failed: {}", output.stderr.trim());
+        }
+        if !preserve_default_dnscrypt {
+            disable_package_default_dnscrypt(runner)?;
         }
         for unit in [
             "riceshower-dnscrypt-cloudflare.service",
