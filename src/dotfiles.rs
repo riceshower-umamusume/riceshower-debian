@@ -176,7 +176,10 @@ pub fn write_display(home: &Path, content: &str, dry_run: bool) -> Result<()> {
         }
     }
     if dry_run {
-        println!("  display would write (existing file will be backed up) -> {}", target.display());
+        println!(
+            "  display would write (existing file will be backed up) -> {}",
+            target.display()
+        );
         return Ok(());
     }
     if let Some(parent) = target.parent() {
@@ -192,8 +195,7 @@ pub fn write_display(home: &Path, content: &str, dry_run: bool) -> Result<()> {
         if let Some(parent) = backup.parent() {
             fs::create_dir_all(parent).with_context(|| format!("creating {}", parent.display()))?;
         }
-        fs::copy(&target, &backup)
-            .with_context(|| format!("backing up {}", target.display()))?;
+        fs::copy(&target, &backup).with_context(|| format!("backing up {}", target.display()))?;
         println!("  display backup -> {}", backup.display());
     }
     atomic_file::write(&target, content.as_bytes())
