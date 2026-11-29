@@ -82,6 +82,7 @@ pub(super) fn uninstall_plan(distro: &DistroManifest, dry_run: bool, purge: bool
         }
     }
     preserved |= dns::uninstall(&sudo)?;
+    preserved |= crate::zapret::uninstall(&sudo)?;
 
     if purge && !saved.packages.is_empty() {
         let mut args = vec!["remove", "-y"];
