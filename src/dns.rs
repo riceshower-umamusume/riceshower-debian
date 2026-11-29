@@ -224,7 +224,10 @@ DNSStubListener=yes
             DROP_IN,
             fs::read_to_string(DROP_IN).map_or(true, |current| current != resolved),
         ),
-        (resolv, preinstall_resolv_backup.is_none() && current_link.stdout.trim() != target),
+        (
+            resolv,
+            preinstall_resolv_backup.is_none() && current_link.stdout.trim() != target,
+        ),
     ] {
         if changed {
             snapshots.push((path.to_string(), snapshot_path(runner, path)?));
