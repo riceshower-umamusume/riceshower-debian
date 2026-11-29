@@ -1154,6 +1154,7 @@ mod tests {
         assert!(dns_monitor_unit().contains("Type=oneshot"));
         assert!(dns_monitor_timer().contains("OnUnitActiveSec=30s"));
         assert!(DNS_MONITOR_SCRIPT.contains("primary_successes"));
+        assert!(DNS_MONITOR_SCRIPT.contains("dig -p 5353"));
         assert!(DNS_MONITOR_SCRIPT.contains("fail-closed"));
         assert!(DNS_MONITOR_SCRIPT.contains("# Managed by riceshower-debian: Cloudflare DoH"));
         assert!(config.contains("no-resolv"));
