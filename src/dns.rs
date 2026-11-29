@@ -214,11 +214,16 @@ DNSStubListener=yes
     let resolv = "/etc/resolv.conf";
     let target = "/run/systemd/resolve/stub-resolv.conf";
     let current_link = runner.run("readlink", &["-f", resolv])?;
+    let preserve_custom_proxy = fs::read_to_string(PROXY_CONFIG).is_ok_and(|current| {
+        current.contains(CLOUDFLARE_MARKER) && current != cloudflare_config()
+    });
     let mut snapshots = Vec::new();
     for (path, changed) in [
         (
             PROXY_CONFIG,
-            fs::read_to_string(PROXY_CONFIG).map_or(true, |current| current != cloudflare_config()),
+            !preserve_custom_proxy
+                && fs::read_to_string(PROXY_CONFIG)
+                    .map_or(true, |current| current != cloudflare_config()),
         ),
         (
             DROP_IN,
@@ -238,7 +243,6 @@ DNSStubListener=yes
     }
 
     let apply_result = (|| -> Result<()> {
-        let config_temp = format!("{PROXY_CONFIG}.riceshower-tmp");
         let output = runner.run(
             "mkdir",
             &["-p", "/etc/dnscrypt-proxy", "/var/cache/dnscrypt-proxy"],
@@ -249,29 +253,35 @@ DNSStubListener=yes
                 output.stderr.trim()
             );
         }
-        backup_unmanaged(runner, PROXY_CONFIG, CLOUDFLARE_MARKER)?;
-        let output = runner.run_with_stdin("tee", &[config_temp.as_str()], cloudflare_config())?;
-        if !output.success {
-            bail!("writing {config_temp} failed: {}", output.stderr.trim());
-        }
-        let output = runner.run("chmod", &["0644", &config_temp])?;
-        if !output.success {
-            bail!(
-                "setting permissions on {config_temp} failed: {}",
-                output.stderr.trim()
-            );
-        }
-        let output = runner.run("dnscrypt-proxy", &["-check", "-config", &config_temp])?;
-        if !output.success {
-            let _ = runner.run("rm", &["-f", &config_temp]);
-            bail!(
-                "dnscrypt-proxy rejected its configuration: {}",
-                output.stderr.trim()
-            );
-        }
-        let output = runner.run("mv", &[config_temp.as_str(), PROXY_CONFIG])?;
-        if !output.success {
-            bail!("installing {PROXY_CONFIG} failed: {}", output.stderr.trim());
+        if preserve_custom_proxy {
+            println!("dns: preserving user-customized dnscrypt-proxy configuration");
+        } else {
+            let config_temp = format!("{PROXY_CONFIG}.riceshower-tmp");
+            backup_unmanaged(runner, PROXY_CONFIG, CLOUDFLARE_MARKER)?;
+            let output =
+                runner.run_with_stdin("tee", &[config_temp.as_str()], cloudflare_config())?;
+            if !output.success {
+                bail!("writing {config_temp} failed: {}", output.stderr.trim());
+            }
+            let output = runner.run("chmod", &["0644", &config_temp])?;
+            if !output.success {
+                bail!(
+                    "setting permissions on {config_temp} failed: {}",
+                    output.stderr.trim()
+                );
+            }
+            let output = runner.run("dnscrypt-proxy", &["-check", "-config", &config_temp])?;
+            if !output.success {
+                let _ = runner.run("rm", &["-f", &config_temp]);
+                bail!(
+                    "dnscrypt-proxy rejected its configuration: {}",
+                    output.stderr.trim()
+                );
+            }
+            let output = runner.run("mv", &[config_temp.as_str(), PROXY_CONFIG])?;
+            if !output.success {
+                bail!("installing {PROXY_CONFIG} failed: {}", output.stderr.trim());
+            }
         }
 
         write_managed_file(
