@@ -490,7 +490,7 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
                 );
             }
             if fs::read_to_string(DOH_EXCLUDE).is_ok_and(|content| {
-                content == "1.0.0.1\\n9.9.9.10\\n"
+                content == "1.0.0.1\n9.9.9.10\n"
             }) {
                 let output = runner.run("rm", &["-f", DOH_EXCLUDE])?;
                 if !output.success {
