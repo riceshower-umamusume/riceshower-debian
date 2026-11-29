@@ -359,10 +359,7 @@ pub fn is_installed() -> bool {
         PROXY_CONFIG,
     ]
     .iter()
-    .any(|path| {
-        fs::read_to_string(path)
-            .is_ok_and(|content| content.contains(CLOUDFLARE_MARKER))
-    })
+    .any(|path| fs::read_to_string(path).is_ok_and(|content| content.contains(CLOUDFLARE_MARKER)))
 }
 
 pub fn backup_resolv_conf(runner: &dyn Runner) -> Result<Option<String>> {
