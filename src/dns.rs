@@ -372,6 +372,10 @@ pub fn is_installed() -> bool {
     .any(|path| fs::read_to_string(path).is_ok_and(|content| content.contains(CLOUDFLARE_MARKER)))
 }
 
+pub fn default_proxy_config_existed(runner: &dyn Runner) -> bool {
+    exists(runner, PROXY_CONFIG).unwrap_or(false)
+}
+
 pub fn default_dnscrypt_was_configured(runner: &dyn Runner) -> bool {
     ["dnscrypt-proxy.service", "dnscrypt-proxy.socket"]
         .iter()
@@ -429,6 +433,7 @@ pub fn configure_cloudflare(
     dry_run: bool,
     preinstall_resolv_backup: Option<&str>,
     preserve_default_dnscrypt: bool,
+    default_proxy_config_preexisting: bool,
 ) -> Result<()> {
     if dry_run {
         println!(
