@@ -1,0 +1,86 @@
+#!/bin/sh
+# RiceShower DNS health monitor. No plaintext resolver is ever added.
+set -eu
+
+PRIMARY="127.0.2.2"
+SECONDARY="127.0.2.3"
+UPSTREAMS="/run/riceshower-dnsmasq-upstreams.conf"
+STATE="/run/riceshower-dns-monitor.state"
+MODE="${1:-check}"
+
+probe() {
+    /usr/bin/dig +time=2 +tries=1 +fail +short "@$1" example.com A 2>/dev/null | /usr/bin/grep -q .
+}
+
+read_state() {
+    if [ -r "$STATE" ]; then
+        sed -n 's/^upstream=//p' "$STATE" | head -n 1
+    fi
+}
+
+read_successes() {
+    if [ -r "$STATE" ]; then
+        sed -n 's/^primary_successes=//p' "$STATE" | head -n 1
+    else
+        printf '0'
+    fi
+}
+
+write_state() {
+    state_tmp="$(mktemp /run/riceshower-dns-state.XXXXXX)"
+    printf 'upstream=%s\nprimary_successes=%s\n' "$1" "$2" > "$state_tmp"
+    chmod 0600 "$state_tmp"
+    mv -f "$state_tmp" "$STATE"
+}
+
+write_upstreams() {
+    upstream_tmp="$(mktemp /run/riceshower-dns-upstreams.XXXXXX)"
+    case "$1" in
+        cloudflare) printf 'server=%s#5353\n' "$PRIMARY" > "$upstream_tmp" ;;
+        quad9) printf 'server=%s#5353\n' "$SECONDARY" > "$upstream_tmp" ;;
+        none) : > "$upstream_tmp" ;;
+        *) echo "invalid DNS upstream state: $1" >&2; rm -f "$upstream_tmp"; exit 2 ;;
+    esac
+    chmod 0644 "$upstream_tmp"
+    mv -f "$upstream_tmp" "$UPSTREAMS"
+}
+
+old="$(read_state || true)"
+successes="$(read_successes || printf '0')"
+case "$successes" in ''|*[!0-9]*) successes=0 ;; esac
+
+if probe "$PRIMARY"; then
+    if [ "$old" = "quad9" ] && [ "$MODE" != "initialize" ]; then
+        successes=$((successes + 1))
+        if [ "$successes" -lt 3 ]; then
+            selected="quad9"
+        else
+            selected="cloudflare"
+            successes=0
+        fi
+    else
+        selected="cloudflare"
+        successes=0
+    fi
+elif probe "$SECONDARY"; then
+    selected="quad9"
+    successes=0
+else
+    selected="none"
+    successes=0
+fi
+
+if [ "$MODE" = "initialize" ] || [ "$selected" != "$old" ] || [ ! -f "$UPSTREAMS" ]; then
+    write_upstreams "$selected"
+    write_state "$selected" "$successes"
+    if [ "$MODE" != "initialize" ] && [ "$old" != "$selected" ] && systemctl is-active --quiet riceshower-dnsmasq.service; then
+        systemctl restart riceshower-dnsmasq.service
+    fi
+    case "$selected" in
+        cloudflare) echo "dns-monitor: active upstream Cloudflare DoH" ;;
+        quad9) echo "dns-monitor: active upstream Quad9 DoH (Cloudflare unavailable)" ;;
+        none) echo "dns-monitor: both DoH upstreams unavailable; fail-closed (no plaintext fallback)" ;;
+    esac
+else
+    write_state "$selected" "$successes"
+fi
