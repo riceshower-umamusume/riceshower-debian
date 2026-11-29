@@ -594,6 +594,7 @@ pub(super) fn wizard(
         no_greeter: !greeter,
         latest: false,
         yes: true,
+        cloudflare_dns,
     };
     super::install::install_plan(
         manifest,
