@@ -19,6 +19,11 @@ pub(super) fn uninstall_plan(distro: &DistroManifest, dry_run: bool, purge: bool
             return Ok(());
         }
     };
+    if purge && !saved.package_ownership_tracked {
+        bail!(
+            "this installation predates package ownership tracking; refusing automatic purge because the saved package list may include packages that were already installed. Run uninstall without --purge, review the package list, then remove packages manually if desired"
+        );
+    }
     let files: Vec<(String, Option<String>)> = saved
         .components
         .values()
