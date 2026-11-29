@@ -89,7 +89,7 @@ fn resolve_latest_lock(manifest: &Manifest, lock: &EcosystemLock) -> Result<Ecos
     Ok(updated)
 }
 
-fn current_timestamp() -> Result<String> {
+pub(super) fn current_timestamp() -> Result<String> {
     let output = Command::new("date")
         .args(["-u", "+%Y-%m-%dT%H:%M:%SZ"])
         .output()
