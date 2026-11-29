@@ -37,7 +37,9 @@ pub fn prepare(
             extras.push(package.to_string());
         }
     }
-    if !dry_run && (!profiles.sources.is_empty() || !profiles.multiarch.is_empty()) {
+    if dry_run {
+        println!("system: would refresh APT package indexes before installing packages");
+    } else {
         let output = runner.run("apt-get", &["update"])?;
         if !output.success {
             anyhow::bail!("apt-get update failed: {}", output.stderr.trim());
