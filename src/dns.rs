@@ -352,5 +352,14 @@ mod tests {
         assert!(config.contains("[static.'quad9-doh-ip4-port443-nofilter-pri']"));
         assert!(!config.contains("bootstrap_resolvers"));
         assert!(!config.contains("[sources]"));
+
+        let parsed: toml::Value = toml::from_str(config).expect("valid dnscrypt-proxy TOML");
+        assert_eq!(parsed["doh_servers"].as_bool(), Some(true));
+        assert!(parsed["static"]["cloudflare"]["stamp"]
+            .as_str()
+            .is_some_and(|stamp| stamp.starts_with("sdns://")));
+        assert!(parsed["static"]["quad9-doh-ip4-port443-nofilter-pri"]["stamp"]
+            .as_str()
+            .is_some_and(|stamp| stamp.starts_with("sdns://")));
     }
 }
