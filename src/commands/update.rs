@@ -29,7 +29,7 @@ pub(super) fn update_plan(
         } else {
             println!("  action: resolve remote refs and refresh the lockfile");
         }
-        Some(resolve_latest_lock(manifest, &lock)?)
+        Some(resolve_latest_lock(manifest, &lock, &plan.components)?)
     } else {
         println!("  action: reuse the pinned lockfile");
         None
@@ -57,7 +57,6 @@ pub(super) fn update_plan(
 
     if let Some(mut updated) = resolved {
         let changed = manifest
-            .ecosystem
             .components
             .iter()
             .any(|id| updated.components[id].commit != lock.components[id].commit);
@@ -75,9 +74,13 @@ pub(super) fn update_plan(
     }
 }
 
-fn resolve_latest_lock(manifest: &Manifest, lock: &EcosystemLock) -> Result<EcosystemLock> {
+fn resolve_latest_lock(
+    manifest: &Manifest,
+    lock: &EcosystemLock,
+    selected: &[String],
+) -> Result<EcosystemLock> {
     let mut updated = lock.clone();
-    for id in &manifest.ecosystem.components {
+    for id in selected {
         let component = &manifest.components[id];
         let commit = resolve_commit(&component.repo, &component.git_ref)?;
         let locked = updated
