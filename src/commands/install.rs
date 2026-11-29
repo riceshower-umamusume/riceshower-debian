@@ -101,7 +101,11 @@ pub(super) fn install_plan(
     declared.extend(profiles.packages.iter().cloned());
     declared.extend(distro.private_build_packages.iter().cloned());
     if options.cloudflare_dns {
-        declared.extend(["dnscrypt-proxy".to_string(), "systemd-resolved".to_string()]);
+        declared.extend([
+            "dnscrypt-proxy".to_string(),
+            "dnsmasq-base".to_string(),
+            "systemd-resolved".to_string(),
+        ]);
     }
     declared.extend(
         crate::hardware::detect(&SystemRunner)?
@@ -159,7 +163,11 @@ pub(super) fn install_plan(
     packages.extend(system::prepare(&profiles, &sudo, false)?);
     packages.extend(distro.private_build_packages.iter().cloned());
     if options.cloudflare_dns {
-        packages.extend(["dnscrypt-proxy".to_string(), "systemd-resolved".to_string()]);
+        packages.extend([
+            "dnscrypt-proxy".to_string(),
+            "dnsmasq-base".to_string(),
+            "systemd-resolved".to_string(),
+        ]);
     }
     let hardware = crate::hardware::detect(&SystemRunner)?;
     packages.extend(
