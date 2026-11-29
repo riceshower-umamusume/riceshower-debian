@@ -283,31 +283,40 @@ fn ensure_source(runner: &dyn Runner) -> Result<String> {
     Ok(release)
 }
 
+fn is_managed_release(runner: &dyn Runner, path: &str) -> bool {
+    if !path.starts_with(&format!("{ROOT}/releases/")) {
+        return false;
+    }
+    let head = match runner.run("git", &["-C", path, "rev-parse", "HEAD"]) {
+        Ok(output) if output.success => output.stdout.trim().to_string(),
+        _ => return false,
+    };
+    if path != format!("{ROOT}/releases/{head}") {
+        return false;
+    }
+    runner
+        .run(
+            "git",
+            &["-C", path, "status", "--porcelain", "--untracked-files=no"],
+        )
+        .is_ok_and(|output| output.success && output.stdout.trim().is_empty())
+}
+
 fn stop_managed_runtime(runner: &dyn Runner) {
     let Ok(current) = runner.run("readlink", &["-f", CURRENT]) else {
         return;
     };
-    if current.success
-        && current
-            .stdout
-            .trim()
-            .starts_with(&format!("{ROOT}/releases/"))
-    {
+    let path = current.stdout.trim();
+    if current.success && is_managed_release(runner, path) {
         let script = format!("{CURRENT}/init.d/sysv/zapret2");
         let _ = runner.run("env", &["ZAPRET_RW=/etc/zapret2", &script, "stop"]);
     }
 }
-
 fn ensure_current_link(runner: &dyn Runner, release: &str) -> Result<()> {
     if exists(runner, CURRENT)? {
         let current = runner.run("readlink", &["-f", CURRENT])?;
-        if !current.success
-            || !current
-                .stdout
-                .trim()
-                .starts_with(&format!("{ROOT}/releases/"))
-        {
-            bail!("{CURRENT} is not a RiceShower-managed release link; preserving it");
+        if !current.success || !is_managed_release(runner, current.stdout.trim()) {
+            bail!("{CURRENT} is not a clean RiceShower-managed release link; preserving it");
         }
         if current.stdout.trim() == release {
             return Ok(());
@@ -533,7 +542,7 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
     }
     let current_source = if exists(runner, CURRENT)? {
         let current = runner.run("readlink", &["-f", CURRENT])?;
-        if current.success && current.stdout.trim().starts_with(&format!("{ROOT}/releases/")) {
+        if current.success && is_managed_release(runner, current.stdout.trim()) {
             Some(current.stdout.trim().to_string())
         } else {
             bail!("zapret2 release link {CURRENT} is unmanaged; refusing to stop or purge its dependencies");
