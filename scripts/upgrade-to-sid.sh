@@ -33,6 +33,21 @@ if [[ ${ID:-} != debian ]]; then
   exit 1
 fi
 
+# This script is only for converting stable/testing to Sid. Never run a
+# full-upgrade when the installed OS already identifies itself as Sid.
+os_is_sid=0
+case ${VERSION_CODENAME:-} in
+  sid|unstable) os_is_sid=1 ;;
+esac
+if [[ ${PRETTY_NAME:-} =~ (^|[^[:alnum:]])sid([^[:alnum:]]|$) ]] \
+  || { [[ -r /etc/debian_version ]] && grep -qiE '(^|[/[:space:]])sid([/[:space:]]|$)' /etc/debian_version; }; then
+  os_is_sid=1
+fi
+if [[ $os_is_sid -eq 1 ]]; then
+  echo "already running Debian Sid; refusing to rewrite APT sources or run apt full-upgrade"
+  exit 0
+fi
+
 is_debian_source() {
   local base
   base=$(basename "$1")
@@ -49,25 +64,28 @@ has_stable_source() {
 }
 
 sid_only=1
-sid_main=0
+sid_source_seen=0
 for file in /etc/apt/sources.list /etc/apt/sources.list.d/*.sources /etc/apt/sources.list.d/*.list; do
   [[ -f $file ]] || continue
   is_debian_source "$file" || continue
+  if has_sid_source "$file"; then
+    sid_source_seen=1
+  fi
   if ! has_sid_source "$file" || has_stable_source "$file"; then
     sid_only=0
   fi
-  if [[ $file == /etc/apt/sources.list ]] && has_sid_source "$file"; then
-    sid_main=1
-  fi
 done
 
-if [[ ${VERSION_CODENAME:-} == sid ]] && [[ $sid_only -eq 1 ]] && [[ $sid_main -eq 1 ]]; then
-  echo "already Debian Sid; nothing to do"
+# Sid may be configured in deb822 files under sources.list.d; requiring it
+# specifically in the legacy sources.list caused an unnecessary full-upgrade.
+if [[ $sid_source_seen -eq 1 ]] && [[ $sid_only -eq 1 ]]; then
+  echo "Debian APT sources already target Sid; refusing to run apt full-upgrade"
   exit 0
 fi
-if [[ $sid_only -eq 1 ]] && [[ $sid_main -eq 1 ]]; then
-  echo "already using /etc/apt/sources.list with sid; nothing to do"
-  exit 0
+if [[ $sid_source_seen -eq 1 ]] && [[ $sid_only -eq 0 ]]; then
+  echo "mixed Debian Sid and non-Sid APT sources detected; refusing automatic conversion" >&2
+  echo "review /etc/apt/sources.list and /etc/apt/sources.list.d/ manually" >&2
+  exit 1
 fi
 case ${VERSION_CODENAME:-} in
   trixie|bookworm|stable|forky|testing|sid|unstable) ;;
