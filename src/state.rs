@@ -69,6 +69,7 @@ mod tests {
                 commit: "a909081".to_string(),
                 method: "source".to_string(),
                 files: vec!["/usr/bin/umbriel".to_string()],
+                file_hashes: Default::default(),
             },
         );
         save(&path, &state).unwrap();
