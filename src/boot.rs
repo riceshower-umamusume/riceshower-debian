@@ -166,6 +166,23 @@ fn configure_grub_wallpaper(sudo: &SudoRunner<SystemRunner>) -> Result<bool> {
         bail!("downloaded Dropbox file is not a valid JPEG image");
     }
 
+    let wallpaper_backup = format!(
+        "{}.riceshower-backup-{}",
+        GRUB_WALLPAPER_PATH,
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos()
+    );
+    let wallpaper_exists = Path::new(GRUB_WALLPAPER_PATH).exists();
+    if wallpaper_exists {
+        let backup = sudo.run("cp", &["-a", GRUB_WALLPAPER_PATH, &wallpaper_backup])?;
+        if !backup.success {
+            let _ = fs::remove_file(&temp);
+            bail!("backing up existing GRUB wallpaper failed: {}", backup.stderr.trim());
+        }
+    }
+
     let install = sudo.run(
         "install",
         &["-D", "-m", "0644", &temp_str, GRUB_WALLPAPER_PATH],
@@ -196,7 +213,7 @@ fn configure_grub_wallpaper(sudo: &SudoRunner<SystemRunner>) -> Result<bool> {
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_default()
-            .as_secs()
+            .as_nanos()
     );
     let backup_output = sudo.run("cp", &["-a", "/etc/default/grub", &backup])?;
     if !backup_output.success {
