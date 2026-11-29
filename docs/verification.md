@@ -145,3 +145,12 @@ cargo fmt --all --check                  OK
 cargo clippy --all-targets -- -D warnings OK
 cargo test --all                         86 passed
 ```
+
+
+## GPU detection: PCI fallback
+
+GPU discovery reads display-class devices from `/sys/bus/pci/devices` first, so
+a GPU remains visible even when firmware failure prevents the kernel from creating
+a DRM card. DRM card symlinks enrich the result with DRM availability, and the
+PCI driver's symlink reports the bound kernel driver independently. The detector
+does not install firmware or change kernel/driver configuration.

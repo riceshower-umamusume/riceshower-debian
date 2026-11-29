@@ -10,6 +10,18 @@ pub(super) fn config(dotfiles_dir: &Path, dry_run: bool) -> Result<()> {
     let home = home.as_path();
     let detected = hardware::detect(&SystemRunner)?;
     println!("hardware: gpu={}", detected.gpu);
+    for device in &detected.gpu_devices {
+        println!(
+            "  {}: {} (PCI {}:{}) driver={} drm={}",
+            device.pci_address,
+            device.vendor,
+            device.vendor_id,
+            device.device_id.as_deref().unwrap_or("unknown"),
+            device.driver.as_deref().unwrap_or("unbound"),
+            if device.drm_available { "yes" } else { "no" }
+        );
+    }
+
     for output in &detected.outputs {
         if let Some(mode) = output.best_mode() {
             println!("  {}: {}", output.connector, mode.label());
@@ -32,6 +44,18 @@ pub(super) fn config(dotfiles_dir: &Path, dry_run: bool) -> Result<()> {
 pub(super) fn hardware_command() -> Result<()> {
     let detected = hardware::detect(&SystemRunner)?;
     println!("gpu: {}", detected.gpu);
+    for device in &detected.gpu_devices {
+        println!(
+            "  {}: {} (PCI {}:{}) driver={} drm={}",
+            device.pci_address,
+            device.vendor,
+            device.vendor_id,
+            device.device_id.as_deref().unwrap_or("unknown"),
+            device.driver.as_deref().unwrap_or("unbound"),
+            if device.drm_available { "yes" } else { "no" }
+        );
+    }
+
     println!(
         "recommended packages: {}",
         detected.gpu.recommended_packages().join(", ")

@@ -26,6 +26,18 @@ pub(super) fn wizard(
 
     let detected = hardware::detect(&SystemRunner)?;
     println!("gpu: {}", detected.gpu);
+    for device in &detected.gpu_devices {
+        println!(
+            "  {}: {} (PCI {}:{}) driver={} drm={}",
+            device.pci_address,
+            device.vendor,
+            device.vendor_id,
+            device.device_id.as_deref().unwrap_or("unknown"),
+            device.driver.as_deref().unwrap_or("unbound"),
+            if device.drm_available { "yes" } else { "no" }
+        );
+    }
+
     for output in &detected.outputs {
         if let Some(mode) = output.best_mode() {
             println!("  {}: {}", output.connector, mode.label());

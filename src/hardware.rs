@@ -77,42 +77,167 @@ impl Output {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GpuDevice {
+    pub pci_address: String,
+    pub vendor: GpuVendor,
+    pub vendor_id: String,
+    pub device_id: Option<String>,
+    pub driver: Option<String>,
+    pub drm_available: bool,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Hardware {
     pub gpu: GpuVendor,
+    pub gpu_devices: Vec<GpuDevice>,
     pub outputs: Vec<Output>,
 }
 
 pub fn detect(runner: &dyn Runner) -> Result<Hardware> {
-    let gpu = detect_gpu(Path::new("/sys/class/drm"));
+    let gpu_devices = detect_gpu_devices(
+        Path::new("/sys/class/drm"),
+        Path::new("/sys/bus/pci/devices"),
+    );
+    let gpu = gpu_devices
+        .iter()
+        .find(|device| device.vendor != GpuVendor::Unknown)
+        .map(|device| device.vendor)
+        .unwrap_or(GpuVendor::Unknown);
     let outputs = match runner.run("umbriel", &["outputs"]) {
         Ok(output) if output.success => parse_umbriel_outputs(&output.stdout),
         _ => Vec::new(),
     };
-    Ok(Hardware { gpu, outputs })
+    Ok(Hardware {
+        gpu,
+        gpu_devices,
+        outputs,
+    })
 }
 
-pub fn detect_gpu(sysfs_root: &Path) -> GpuVendor {
-    let Ok(entries) = std::fs::read_dir(sysfs_root) else {
-        return GpuVendor::Unknown;
-    };
-    for entry in entries.flatten() {
-        let name = entry.file_name();
-        if !name.to_string_lossy().starts_with("card") {
-            continue;
-        }
-        let vendor_path = entry.path().join("device/vendor");
-        let Ok(vendor) = std::fs::read_to_string(vendor_path) else {
-            continue;
-        };
-        match vendor.trim().to_ascii_lowercase().as_str() {
-            "0x1002" => return GpuVendor::Amd,
-            "0x8086" => return GpuVendor::Intel,
-            "0x10de" => return GpuVendor::Nvidia,
-            _ => {}
+/// Compatibility helper returning the first recognized GPU vendor.
+pub fn detect_gpu(drm_root: &Path) -> GpuVendor {
+    detect_gpu_devices(drm_root, Path::new("/sys/bus/pci/devices"))
+        .into_iter()
+        .find(|device| device.vendor != GpuVendor::Unknown)
+        .map(|device| device.vendor)
+        .unwrap_or(GpuVendor::Unknown)
+}
+
+/// Detect display-class PCI devices first, even when no DRM card was created.
+/// DRM sysfs is used to enrich the PCI result and as a fallback on non-PCI systems.
+pub fn detect_gpu_devices(drm_root: &Path, pci_root: &Path) -> Vec<GpuDevice> {
+    let drm_devices = drm_device_paths(drm_root);
+    let mut devices = Vec::new();
+
+    if let Ok(entries) = std::fs::read_dir(pci_root) {
+        for entry in entries.flatten() {
+            let device_path = entry.path();
+            let class = read_trimmed(&device_path.join("class"));
+            if !class.as_deref().is_some_and(is_display_class) {
+                continue;
+            }
+            let Some(vendor_id) = read_trimmed(&device_path.join("vendor")) else {
+                continue;
+            };
+            let vendor = parse_gpu_vendor(&vendor_id);
+            let device_id = read_trimmed(&device_path.join("device"));
+            let driver = std::fs::read_link(device_path.join("driver"))
+                .ok()
+                .and_then(|path| path.file_name().map(|name| name.to_string_lossy().into_owned()));
+            let canonical = device_path.canonicalize().ok();
+            let drm_available = canonical
+                .as_ref()
+                .is_some_and(|path| drm_devices.contains(path));
+            devices.push(GpuDevice {
+                pci_address: entry.file_name().to_string_lossy().into_owned(),
+                vendor,
+                vendor_id,
+                device_id,
+                driver,
+                drm_available,
+            });
         }
     }
-    GpuVendor::Unknown
+
+    // Some environments expose DRM devices without a readable PCI device tree.
+    if devices.is_empty() {
+        if let Ok(entries) = std::fs::read_dir(drm_root) {
+            for entry in entries.flatten() {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                if !is_drm_card(&name) {
+                    continue;
+                }
+                let device_path = entry.path().join("device");
+                let Some(vendor_id) = read_trimmed(&device_path.join("vendor")) else {
+                    continue;
+                };
+                let canonical = device_path.canonicalize().ok();
+                let pci_address = canonical
+                    .as_ref()
+                    .and_then(|path| path.file_name())
+                    .map(|name| name.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| name.clone());
+                let driver = std::fs::read_link(device_path.join("driver"))
+                    .ok()
+                    .and_then(|path| path.file_name().map(|name| name.to_string_lossy().into_owned()));
+                devices.push(GpuDevice {
+                    pci_address,
+                    vendor: parse_gpu_vendor(&vendor_id),
+                    vendor_id,
+                    device_id: read_trimmed(&device_path.join("device")),
+                    driver,
+                    drm_available: true,
+                });
+            }
+        }
+    }
+
+    devices.sort_by(|left, right| left.pci_address.cmp(&right.pci_address));
+    devices.dedup_by(|left, right| left.pci_address == right.pci_address);
+    devices
+}
+
+fn drm_device_paths(drm_root: &Path) -> std::collections::HashSet<std::path::PathBuf> {
+    let mut paths = std::collections::HashSet::new();
+    let Ok(entries) = std::fs::read_dir(drm_root) else {
+        return paths;
+    };
+    for entry in entries.flatten() {
+        if !is_drm_card(&entry.file_name().to_string_lossy()) {
+            continue;
+        }
+        if let Ok(path) = entry.path().join("device").canonicalize() {
+            paths.insert(path);
+        }
+    }
+    paths
+}
+
+fn is_drm_card(name: &str) -> bool {
+    name.strip_prefix("card")
+        .is_some_and(|suffix| !suffix.is_empty() && suffix.chars().all(|ch| ch.is_ascii_digit()))
+}
+
+fn is_display_class(class: &str) -> bool {
+    u32::from_str_radix(class.trim_start_matches("0x"), 16)
+        .is_ok_and(|value| value >> 16 == 0x03)
+}
+
+fn read_trimmed(path: &Path) -> Option<String> {
+    std::fs::read_to_string(path)
+        .ok()
+        .map(|value| value.trim().to_ascii_lowercase())
+        .filter(|value| !value.is_empty())
+}
+
+fn parse_gpu_vendor(vendor: &str) -> GpuVendor {
+    match vendor.trim().to_ascii_lowercase().as_str() {
+        "0x1002" | "1002" => GpuVendor::Amd,
+        "0x8086" | "8086" => GpuVendor::Intel,
+        "0x10de" | "10de" => GpuVendor::Nvidia,
+        _ => GpuVendor::Unknown,
+    }
 }
 
 pub fn parse_umbriel_outputs(text: &str) -> Vec<Output> {
@@ -228,6 +353,67 @@ mod tests {
         assert_eq!(detect_gpu(directory.path()), GpuVendor::Amd);
     }
 
+
+    #[test]
+    fn detects_gpu_from_pci_when_drm_has_no_cards() {
+        let directory = tempfile::tempdir().unwrap();
+        let pci = directory.path().join("pci");
+        let drm = directory.path().join("drm");
+        let device = pci.join("0000:03:00.0");
+        fs::create_dir_all(&device).unwrap();
+        fs::create_dir_all(&drm).unwrap();
+        fs::write(device.join("class"), "0x030000\n").unwrap();
+        fs::write(device.join("vendor"), "0x1002\n").unwrap();
+        fs::write(device.join("device"), "0x6fdf\n").unwrap();
+
+        let devices = detect_gpu_devices(&drm, &pci);
+        assert_eq!(devices.len(), 1);
+        assert_eq!(devices[0].vendor, GpuVendor::Amd);
+        assert_eq!(devices[0].pci_address, "0000:03:00.0");
+        assert_eq!(devices[0].device_id.as_deref(), Some("0x6fdf"));
+        assert_eq!(devices[0].driver, None);
+        assert!(!devices[0].drm_available);
+    }
+
+    #[test]
+    fn ignores_pci_audio_functions_and_non_display_devices() {
+        let directory = tempfile::tempdir().unwrap();
+        let pci = directory.path().join("pci");
+        let drm = directory.path().join("drm");
+        let gpu = pci.join("0000:03:00.0");
+        let audio = pci.join("0000:03:00.1");
+        fs::create_dir_all(&gpu).unwrap();
+        fs::create_dir_all(&audio).unwrap();
+        fs::write(gpu.join("class"), "0x030000").unwrap();
+        fs::write(gpu.join("vendor"), "0x1002").unwrap();
+        fs::write(audio.join("class"), "0x040300").unwrap();
+        fs::write(audio.join("vendor"), "0x1002").unwrap();
+
+        let devices = detect_gpu_devices(&drm, &pci);
+        assert_eq!(devices.len(), 1);
+        assert_eq!(devices[0].pci_address, "0000:03:00.0");
+    }
+
+    #[test]
+    fn reports_driver_and_drm_state_for_pci_gpu() {
+        let directory = tempfile::tempdir().unwrap();
+        let pci = directory.path().join("pci");
+        let drm = directory.path().join("drm");
+        let device = pci.join("0000:03:00.0");
+        let driver = directory.path().join("drivers/amdgpu");
+        fs::create_dir_all(&device).unwrap();
+        fs::create_dir_all(&driver).unwrap();
+        fs::write(device.join("class"), "0x030000").unwrap();
+        fs::write(device.join("vendor"), "0x1002").unwrap();
+        std::os::unix::fs::symlink(&driver, device.join("driver")).unwrap();
+        fs::create_dir_all(drm.join("card0")).unwrap();
+        std::os::unix::fs::symlink(&device, drm.join("card0/device")).unwrap();
+
+        let devices = detect_gpu_devices(&drm, &pci);
+        assert_eq!(devices[0].driver.as_deref(), Some("amdgpu"));
+        assert!(devices[0].drm_available);
+    }
+
     #[test]
     fn recommends_amd_graphics_packages() {
         assert!(GpuVendor::Amd
@@ -239,6 +425,7 @@ mod tests {
     fn display_toml_contains_output_mode() {
         let hardware = Hardware {
             gpu: GpuVendor::Amd,
+            gpu_devices: Vec::new(),
             outputs: parse_umbriel_outputs(OUTPUTS),
         };
         let toml = display_toml(&hardware);
