@@ -53,16 +53,29 @@ pub(super) fn install_plan(
     if options.no_greeter {
         println!("  greeter: skipped (opt-in with --greeter)");
     }
-    let lock = manifest.lock()?;
+    let mut lock = manifest.lock()?;
+    let mut commits = BTreeMap::new();
+    for id in &resolved.components {
+        let component = manifest
+            .components
+            .get(id)
+            .with_context(|| format!("component '{id}' disappeared"))?;
+        let commit = if options.latest {
+            resolve_commit(&component.repo, &component.git_ref)?
+        } else {
+            lock.components[id].commit.clone()
+        };
+        commits.insert(id.clone(), commit);
+    }
     println!("  components:");
     for id in &resolved.components {
         if let Some(component) = manifest.components.get(id) {
-            let commit = if options.latest {
-                resolve_commit(&component.repo, &component.git_ref)?
-            } else {
-                lock.components[id].commit.clone()
-            };
-            println!("    - {} ({}) @ {}", component.id, component.name, commit);
+            println!(
+                "    - {} ({}) @ {}",
+                component.id,
+                component.name,
+                commits[id]
+            );
         }
     }
     println!("  package manager: {}", distro.package_manager);
@@ -201,7 +214,6 @@ pub(super) fn install_plan(
             }
         }
     }
-    let lock = manifest.lock()?;
     let order = build::build_order(manifest, &resolved.components)?;
     let mut components = Vec::new();
     for id in order {
@@ -209,11 +221,10 @@ pub(super) fn install_plan(
             .components
             .get(&id)
             .with_context(|| format!("component '{id}' disappeared"))?;
-        let commit = if options.latest {
-            resolve_commit(&component.repo, &component.git_ref)?
-        } else {
-            lock.components[id.as_str()].commit.clone()
-        };
+        let commit = commits
+            .get(&id)
+            .with_context(|| format!("component '{id}' has no resolved commit"))?
+            .clone();
         println!("building {id} @ {commit}...");
         let source_dir = source::acquire_component(component, &commit, &SystemRunner)?;
         let outcome = build::build_component(
@@ -244,6 +255,22 @@ pub(super) fn install_plan(
         &writer,
         false,
     )?;
+    if options.latest {
+        let changed = commits
+            .iter()
+            .any(|(id, commit)| lock.components[id].commit != *commit);
+        if changed {
+            for (id, commit) in &commits {
+                lock.components
+                    .get_mut(id)
+                    .with_context(|| format!("lockfile is missing component '{id}'"))?
+                    .commit = commit.clone();
+            }
+            lock.generated = super::update::current_timestamp()?;
+            manifest.save_lock(&lock)?;
+            println!("lockfile refreshed after successful source deployment");
+        }
+    }
     super::config::config(dotfiles_dir, false)?;
     if !options.no_greeter {
         crate::greetd::configure(&sudo, false)?;
