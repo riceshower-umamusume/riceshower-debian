@@ -107,14 +107,12 @@ pub(super) fn uninstall_plan(distro: &DistroManifest, dry_run: bool, purge: bool
         .packages
         .iter()
         .any(|package| package == "libnetfilter-queue-dev" || package == "libluajit-5.1-dev");
-    let zapret_preserved = if zapret_tracked
-        || crate::zapret::is_installed()
-        || crate::zapret::has_residual_state()
-    {
-        crate::zapret::uninstall(&sudo)?
-    } else {
-        false
-    };
+    let zapret_preserved =
+        if zapret_tracked || crate::zapret::is_installed() || crate::zapret::has_residual_state() {
+            crate::zapret::uninstall(&sudo)?
+        } else {
+            false
+        };
     preserved |= dns_preserved || zapret_preserved;
     if purge && (dns_preserved || zapret_preserved) {
         bail!(
