@@ -96,8 +96,8 @@ fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Op
     let mut offset = 0usize;
 
     loop {
-        let show_character = height >= 18 && width >= 58;
-        let visible_rows = height.saturating_sub(if show_character { 14 } else { 11 }).max(1);
+        let show_character = height >= 22 && width >= 64;
+        let visible_rows = height.saturating_sub(if show_character { 18 } else { 11 }).max(1);
         if cursor < offset {
             offset = cursor;
         } else if cursor >= offset + visible_rows {
@@ -117,21 +117,39 @@ fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Op
         )?;
         writeln!(out, "\x1b[1;36m├{}┤\x1b[0m", rule)?;
         if show_character {
-            let banner = [
-                "   .-^-._       R I C E   S H O W E R",
-                "  /| . . |\\     A gentle start to your new desktop",
-                " /_|__^__|_\\    ✦ Debian · Wayland · Noctalia ✦",
+            let portrait = [
+                "                 .-=========-.          ",
+                "                /  .-'''-.   \\         ",
+                "          _____/  /  _ _  \\   \\_____   ",
+                "         /     \\ |  (o o)  |  /     \\  ",
+                "        /  .----\\|   ^    | /----.  \\ ",
+                "       /  /  .---'\\  ___  /'---.  \\  \\",
+                "      /__/  /  /\\  '.___.'  /\\  \\  \\__\\",
+                "          _/__/  \\   | |   /  \\__\\_    ",
+                "         /____\\   \\  | |  /   /____\\    ",
+                "             \\____\\_| |_/____/          ",
             ];
-            for line in banner {
+            for (index, line) in portrait.iter().enumerate() {
                 let line = fit_text(line, inner.saturating_sub(2));
+                let color = if index < 3 { "94" } else if index < 7 { "95" } else { "35" };
                 writeln!(
                     out,
-                    "\x1b[1;36m│\x1b[0m \x1b[95m{}\x1b[0m{:pad$}\x1b[1;36m│\x1b[0m",
+                    "\x1b[1;36m│\x1b[0m \x1b[{}m{}\x1b[0m{:pad$}\x1b[1;36m│\x1b[0m",
+                    color,
                     line,
                     "",
                     pad = inner.saturating_sub(line.chars().count() + 1)
                 )?;
             }
+            let caption = "R I C E   S H O W E R   ·   Debian / Wayland / Noctalia";
+            let caption = fit_text(caption, inner.saturating_sub(2));
+            writeln!(
+                out,
+                "\x1b[1;36m│\x1b[0m \x1b[1;95m{}\x1b[0m{:pad$}\x1b[1;36m│\x1b[0m",
+                caption,
+                "",
+                pad = inner.saturating_sub(caption.chars().count() + 1)
+            )?;
         }
         let step = title.split('·').next().unwrap_or(title).trim();
         let title_line = fit_text(title, inner);
