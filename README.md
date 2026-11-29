@@ -231,7 +231,7 @@ Wizard chọn Cloudflare DoH mặc định. Khi bật, installer cài hai instan
 - Cloudflare DoH và Quad9 DoH no-filter chạy độc lập tại `127.0.2.2:5353` và `127.0.2.3:5353`; `dnsmasq` nhận truy vấn local tại `127.0.2.10:53`.
 - Script `scripts/riceshower-dns-monitor` kiểm tra trực tiếp từng upstream bằng `dig +fail` mỗi 30 giây. Khi Cloudflare lỗi (bao gồm SERVFAIL), monitor chuyển sang Quad9; khi Cloudflare phục hồi, cần 3 lần probe liên tiếp thành công mới quay lại primary để tránh flapping.
 - Khi cả hai upstream không trả lời, monitor bỏ upstream khỏi cấu hình runtime của dnsmasq. Không thêm DNS plaintext; hệ thống fail-closed.
-- `systemd-resolved` chỉ trỏ tới `127.0.2.10`, không cấu hình `FallbackDNS`. Hai instance dnscrypt-proxy có service riêng và tự khởi động lại khi process lỗi.
+- DNS global của `systemd-resolved` trỏ tới `127.0.2.10`, không cấu hình `FallbackDNS`. Lưu ý: DNS per-link và routing domain cụ thể nhận từ DHCP/NetworkManager vẫn có thể được `systemd-resolved` ưu tiên cho split DNS; `doctor` hiển thị các DNS server/domain per-link để phát hiện cấu hình này. Vì vậy `~.` global không đồng nghĩa với cam kết tuyệt đối không có truy vấn DNS đi ra resolver của mạng.
 - DNS stamps chứa IP và TLS hostname để bootstrap DoH không cần truy vấn DNS plaintext. Health monitor và timer được cài qua systemd; `doctor` báo trạng thái service/timer và upstream đang chọn.
 - Cấu hình và `/etc/resolv.conf` được snapshot trước khi thay đổi; installer kiểm tra TOML, script probe, cấu hình dnsmasq và truy vấn DNS sau khi bật dịch vụ.
 
