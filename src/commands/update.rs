@@ -56,7 +56,7 @@ pub(super) fn update_plan(
     }
 
     if let Some(mut updated) = resolved {
-        let changed = manifest
+        let changed = plan
             .components
             .iter()
             .any(|id| updated.components[id].commit != lock.components[id].commit);
