@@ -347,10 +347,7 @@ pub fn install_packages(
 
     let mut newly_installed = Vec::new();
     for package in packages {
-        let status = runner.run(
-            "dpkg-query",
-            &["-W", "-f=${db:Status-Status}", package],
-        )?;
+        let status = runner.run("dpkg-query", &["-W", "-f=${db:Status-Status}", package])?;
         if !status.success || status.stdout.trim() != "installed" {
             newly_installed.push(package.clone());
         }
