@@ -11,6 +11,7 @@ notes = "Sid; uses Debian system libraries; full source builds from upstream mai
 
 [package_map]
 greetd = "greetd"
+dbus = "dbus"
 pipewire = "pipewire"
 wireplumber = "wireplumber"
 xdg-desktop-portal = "xdg-desktop-portal"
