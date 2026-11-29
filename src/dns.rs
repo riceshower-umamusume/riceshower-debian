@@ -73,6 +73,8 @@ netprobe_address = '1.1.1.1:443'
 timeout = 5000
 keepalive = 30
 cache = true
+lb_strategy = 'wp2'
+lb_estimator = true
 
 [static]
   [static.'cloudflare']
@@ -391,6 +393,7 @@ mod tests {
             config.contains("server_names = ['cloudflare', 'quad9-doh-ip4-port443-nofilter-pri']")
         );
         assert!(config.contains("doh_servers = true"));
+        assert!(config.contains("lb_strategy = 'wp2'"));
         assert!(config.contains("listen_addresses = []"));
         assert!(config.contains("[static.'cloudflare']"));
         assert!(config.contains("[static.'quad9-doh-ip4-port443-nofilter-pri']"));
