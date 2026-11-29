@@ -344,10 +344,25 @@ fn dns_state_value<'a>(content: &'a str, key: &str) -> Option<&'a str> {
         .find_map(|line| line.strip_prefix(&format!("{key}=")))
 }
 
+fn is_valid_resolv_backup(path: &str) -> bool {
+    let Some(name) = Path::new(path).file_name().and_then(|name| name.to_str()) else {
+        return false;
+    };
+    Path::new(path).parent() == Some(Path::new("/etc"))
+        && name
+            .strip_prefix("resolv.conf.riceshower-backup-")
+            .is_some_and(|suffix| {
+                !suffix.is_empty()
+                    && suffix
+                        .chars()
+                        .all(|character| character.is_ascii_digit() || character == '-')
+            })
+}
+
 fn existing_resolv_backup() -> Option<String> {
     let content = fs::read_to_string(DNS_STATE).ok()?;
     dns_state_value(&content, "resolv_backup")
-        .filter(|value| !value.is_empty())
+        .filter(|value| is_valid_resolv_backup(value))
         .map(str::to_string)
 }
 
@@ -842,7 +857,11 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
             .find_map(|line| line.strip_prefix("resolv_backup="))
             .filter(|value| !value.is_empty());
         if let Some(backup) = backup {
-            let current_link = runner
+            if !is_valid_resolv_backup(backup) {
+                println!("dns: refusing to restore from unrecognized backup path {backup}");
+                preserved = true;
+            } else {
+                let current_link = runner
                 .run("readlink", &["-f", "/etc/resolv.conf"])
                 .ok()
                 .filter(|output| output.success)
@@ -876,6 +895,7 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
                     println!("dns: /etc/resolv.conf changed after installation; preserving it");
                     preserved = true;
                 }
+            }
             }
         }
         let state_is_managed = content.lines().next() == Some(CLOUDFLARE_MARKER)
