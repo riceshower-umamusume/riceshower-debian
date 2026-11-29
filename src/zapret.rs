@@ -388,12 +388,18 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
         } else {
             None
         };
-        if existing_unit.as_deref().is_some_and(|current| current != unit_content()) {
+        if existing_unit
+            .as_deref()
+            .is_some_and(|current| current != unit_content())
+        {
             bail!("{UNIT} already exists with custom content; preserving it");
         }
 
         let existing_exclude = if exists(runner, DOH_EXCLUDE)? {
-            Some(fs::read_to_string(DOH_EXCLUDE).with_context(|| format!("reading {DOH_EXCLUDE}"))?)
+            Some(
+                fs::read_to_string(DOH_EXCLUDE)
+                    .with_context(|| format!("reading {DOH_EXCLUDE}"))?,
+            )
         } else {
             None
         };
@@ -538,7 +544,9 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
     }
     let unit_current = fs::read_to_string(UNIT)?;
     if unit_current != unit_content() {
-        bail!("zapret2 service unit {UNIT} was modified; refusing to stop or purge its dependencies");
+        bail!(
+            "zapret2 service unit {UNIT} was modified; refusing to stop or purge its dependencies"
+        );
     }
     let current_source = if exists(runner, CURRENT)? {
         let current = runner.run("readlink", &["-f", CURRENT])?;
@@ -551,7 +559,10 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
         bail!("zapret2 release link {CURRENT} is missing; refusing to purge dependencies before manual recovery");
     };
     let was_active = runner
-        .run("systemctl", &["is-active", "--quiet", "riceshower-zapret2.service"])
+        .run(
+            "systemctl",
+            &["is-active", "--quiet", "riceshower-zapret2.service"],
+        )
         .is_ok_and(|output| output.success);
     let config_text = fs::read_to_string(CONFIG).unwrap_or_default();
     let nft_table = assignment_value(&config_text, "ZAPRET_NFT_TABLE").unwrap_or("zapret2");
@@ -593,9 +604,9 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
         .and_then(|source| fs::read_to_string(format!("{source}/config.default")).ok())
         .and_then(|default| config_from_upstream(&default).ok());
     let mut preserved = false;
-    if fs::read_to_string(CONFIG).is_ok_and(|current| {
-        expected_config.as_deref() == Some(current.as_str())
-    }) {
+    if fs::read_to_string(CONFIG)
+        .is_ok_and(|current| expected_config.as_deref() == Some(current.as_str()))
+    {
         let output = runner.run("rm", &["-f", CONFIG])?;
         if !output.success {
             bail!(
@@ -603,9 +614,7 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
                 output.stderr.trim()
             );
         }
-        if fs::read_to_string(DOH_EXCLUDE)
-            .is_ok_and(|content| content == "1.0.0.1\n9.9.9.10\n")
-        {
+        if fs::read_to_string(DOH_EXCLUDE).is_ok_and(|content| content == "1.0.0.1\n9.9.9.10\n") {
             let output = runner.run("rm", &["-f", DOH_EXCLUDE])?;
             if !output.success {
                 bail!(
