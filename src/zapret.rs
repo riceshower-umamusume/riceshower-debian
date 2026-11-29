@@ -476,7 +476,7 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
             preserved = true;
         }
     }
-    if current_source.is_some() {
+    if current_source.is_some() && !preserved {
         let output = runner.run("rm", &["-f", CURRENT])?;
         if !output.success {
             bail!(
