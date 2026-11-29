@@ -570,14 +570,43 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
     } else {
         bail!("zapret2 release link {CURRENT} is missing; refusing to purge dependencies before manual recovery");
     };
+    let expected_config = current_source
+        .as_deref()
+        .and_then(|source| fs::read_to_string(format!("{source}/config.default")).ok())
+        .and_then(|default| config_from_upstream(&default).ok());
+    let config_current = match fs::read_to_string(CONFIG) {
+        Ok(content) => Some(content),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => return Err(error).context("reading managed Zapret2 config"),
+    };
+    if config_current
+        .as_deref()
+        .is_some_and(|current| expected_config.as_deref() != Some(current))
+    {
+        println!("zapret2: preserving customized configuration {CONFIG}");
+        return Ok(true);
+    }
+    let exclude_current = match fs::read_to_string(DOH_EXCLUDE) {
+        Ok(content) => Some(content),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => return Err(error).context("reading managed DoH exclusion list"),
+    };
+    if exclude_current
+        .as_deref()
+        .is_some_and(|content| content != "1.0.0.1\n9.9.9.10\n")
+    {
+        println!("zapret2: preserving customized DoH exclusion list {DOH_EXCLUDE}");
+        return Ok(true);
+    }
+
     let was_active = runner
         .run(
             "systemctl",
             &["is-active", "--quiet", "riceshower-zapret2.service"],
         )
         .is_ok_and(|output| output.success);
-    let config_text = fs::read_to_string(CONFIG).unwrap_or_default();
-    let nft_table = assignment_value(&config_text, "ZAPRET_NFT_TABLE").unwrap_or("zapret2");
+    let config_text = config_current.as_deref().unwrap_or_default();
+    let nft_table = assignment_value(config_text, "ZAPRET_NFT_TABLE").unwrap_or("zapret2");
     let table_exists = runner
         .run("nft", &["list", "table", "inet", nft_table])
         .is_ok_and(|output| output.success);
@@ -611,14 +640,8 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
         bail!("removing {UNIT} failed: {}", output.stderr.trim());
     }
 
-    let expected_config = current_source
-        .as_deref()
-        .and_then(|source| fs::read_to_string(format!("{source}/config.default")).ok())
-        .and_then(|default| config_from_upstream(&default).ok());
     let mut preserved = false;
-    if fs::read_to_string(CONFIG)
-        .is_ok_and(|current| expected_config.as_deref() == Some(current.as_str()))
-    {
+    if config_current.is_some() {
         let output = runner.run("rm", &["-f", CONFIG])?;
         if !output.success {
             bail!(
@@ -626,21 +649,15 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
                 output.stderr.trim()
             );
         }
-        if fs::read_to_string(DOH_EXCLUDE).is_ok_and(|content| content == "1.0.0.1\n9.9.9.10\n") {
-            let output = runner.run("rm", &["-f", DOH_EXCLUDE])?;
-            if !output.success {
-                bail!(
-                    "removing default DoH exclusion list failed: {}",
-                    output.stderr.trim()
-                );
-            }
-        } else if exists(runner, DOH_EXCLUDE)? {
-            println!("zapret2: preserving customized DoH exclusion list {DOH_EXCLUDE}");
-            preserved = true;
+    }
+    if exclude_current.is_some() {
+        let output = runner.run("rm", &["-f", DOH_EXCLUDE])?;
+        if !output.success {
+            bail!(
+                "removing default DoH exclusion list failed: {}",
+                output.stderr.trim()
+            );
         }
-    } else if exists(runner, CONFIG)? {
-        println!("zapret2: preserving customized configuration {CONFIG}");
-        preserved = true;
     }
 
     if !preserved {
