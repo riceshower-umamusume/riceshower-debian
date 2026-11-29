@@ -518,7 +518,10 @@ pub fn configure_cloudflare(
             }
             let output = runner.run("ln", &["-sfn", stub_target, resolv_path])?;
             if !output.success {
-                bail!("linking /etc/resolv.conf to the systemd-resolved stub failed: {}", output.stderr.trim());
+                bail!(
+                    "linking /etc/resolv.conf to the systemd-resolved stub failed: {}",
+                    output.stderr.trim()
+                );
             }
         }
         let output = runner.run("resolvectl", &["flush-caches"])?;
