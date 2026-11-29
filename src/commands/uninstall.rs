@@ -3,6 +3,8 @@ use crate::manifest::DistroManifest;
 use crate::process::{Runner, SudoRunner, SystemRunner};
 use crate::state;
 use anyhow::{bail, Result};
+use sha2::{Digest, Sha256};
+use std::fs;
 use std::path::Path;
 
 pub(super) fn uninstall_plan(distro: &DistroManifest, dry_run: bool, purge: bool) -> Result<()> {
@@ -17,19 +19,28 @@ pub(super) fn uninstall_plan(distro: &DistroManifest, dry_run: bool, purge: bool
             return Ok(());
         }
     };
-    let files: Vec<&String> = saved
+    let files: Vec<(String, Option<String>)> = saved
         .components
         .values()
-        .flat_map(|component| component.files.iter())
-        .filter(|file| !Path::new(file).is_dir())
+        .flat_map(|component| {
+            component.files.iter().map(|file| {
+                (file.clone(), component.file_hashes.get(file).cloned())
+            })
+        })
+        .filter(|(file, _)| !Path::new(file).is_dir())
         .collect();
     println!("uninstall plan");
     println!("  distro: {} ({})", distro.name, distro.id);
     println!("  installed components: {}", saved.components.len());
-    println!("  files: {}", files.len());
+    println!("  tracked files: {}", files.len());
+    println!("  legacy/unhashed files will be preserved");
     println!("  purge dependencies: {purge}");
-    for file in &files {
-        println!("  remove {file}");
+    for (file, expected) in &files {
+        println!(
+            "  {} {}",
+            if expected.is_some() { "verify/remove" } else { "preserve (no hash)" },
+            file
+        );
     }
     if dry_run {
         println!("dry-run: no changes made");
@@ -38,11 +49,26 @@ pub(super) fn uninstall_plan(distro: &DistroManifest, dry_run: bool, purge: bool
 
     let sudo = SudoRunner::new(SystemRunner);
     let mut failures = Vec::new();
-    for file in files {
-        if !Path::new(file).exists() {
+    for (file, expected) in files {
+        let Some(expected) = expected else {
+            continue;
+        };
+        let path = Path::new(&file);
+        if !path.exists() && !path.symlink_metadata().is_ok() {
             continue;
         }
-        let output = sudo.run("rm", &["-f", "--", file])?;
+        let actual = if path.symlink_metadata()?.file_type().is_symlink() {
+            let target = fs::read_link(path)?;
+            format!("{:x}", Sha256::digest(target.to_string_lossy().as_bytes()))
+        } else {
+            let bytes = fs::read(path)?;
+            format!("{:x}", Sha256::digest(&bytes))
+        };
+        if actual != expected {
+            println!("  preserve modified file -> {file}");
+            continue;
+        }
+        let output = sudo.run("rm", &["-f", "--", &file])?;
         if !output.success {
             failures.push(format!("{file}: {}", output.stderr.trim()));
         }
