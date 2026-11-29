@@ -16,5 +16,5 @@ packages = [
   "btop",
   "fastfetch",
 ]
-sources = ["contrib", "non-free"]
+sources = ["contrib", "non-free", "non-free-firmware"]
 microcode = true
