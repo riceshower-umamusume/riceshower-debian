@@ -601,15 +601,16 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
             resolved_config(),
         ),
         (
-            DROP_IN,
-            legacy_resolved_config(),
-        ),
-        (
             RESOLVED_DROP_IN,
             resolved_service_drop_in(),
         ),
     ] {
-        preserved |= remove_managed_file(runner, path, &[expected])?;
+        let alternatives: &[&str] = if path == DROP_IN {
+            &[resolved_config(), legacy_resolved_config()]
+        } else {
+            &[expected]
+        };
+        preserved |= remove_managed_file(runner, path, alternatives)?;
     }
 
     let state_content = fs::read_to_string(DNS_STATE).ok();
