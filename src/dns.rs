@@ -131,12 +131,18 @@ fn restore_snapshots(runner: &dyn Runner, snapshots: &[(String, Option<String>)]
     for (path, backup) in snapshots.iter().rev() {
         let output = runner.run("rm", &["-f", path])?;
         if !output.success {
-            bail!("removing failed DNS target {path} during rollback: {}", output.stderr.trim());
+            bail!(
+                "removing failed DNS target {path} during rollback: {}",
+                output.stderr.trim()
+            );
         }
         if let Some(backup) = backup {
             let output = runner.run("cp", &["-a", backup, path])?;
             if !output.success {
-                bail!("restoring {path} from {backup} failed: {}", output.stderr.trim());
+                bail!(
+                    "restoring {path} from {backup} failed: {}",
+                    output.stderr.trim()
+                );
             }
         }
     }
