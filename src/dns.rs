@@ -468,7 +468,11 @@ pub fn configure_cloudflare(
         return Ok(());
     }
 
-    let existing_state = fs::read_to_string(DNS_STATE).ok();
+    let existing_state = match fs::read_to_string(DNS_STATE) {
+        Ok(content) => Some(content),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => return Err(error).with_context(|| format!("reading {DNS_STATE}")),
+    };
     if let Some(current) = existing_state.as_deref() {
         if !current.starts_with(CLOUDFLARE_MARKER) {
             bail!("{DNS_STATE} exists but is not managed by RiceShower; refusing to replace it");
@@ -539,9 +543,11 @@ pub fn configure_cloudflare(
         }
 
         if existing_state.is_none() {
-            let default_proxy_hash = fs::read(PROXY_CONFIG)
-                .map(|bytes| sha256_hex(&bytes))
-                .unwrap_or_default();
+            let default_proxy_hash = if exists(runner, PROXY_CONFIG)? {
+                sha256_hex(&fs::read(PROXY_CONFIG).with_context(|| format!("reading {PROXY_CONFIG}"))?)
+            } else {
+                String::new()
+            };
             let state_content = format!(
                 "{CLOUDFLARE_MARKER}\nresolv_backup={}\ndefault_proxy_config_sha256={}\ndefault_proxy_config_preexisting={}\n",
                 persistent_resolv_backup.as_deref().unwrap_or(""),
@@ -764,7 +770,11 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
         preserved |= remove_managed_file(runner, path, alternatives)?;
     }
 
-    let state_content = fs::read_to_string(DNS_STATE).ok();
+    let state_content = match fs::read_to_string(DNS_STATE) {
+        Ok(content) => Some(content),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => return Err(error).with_context(|| format!("reading {DNS_STATE}")),
+    };
     if let Some(content) = state_content.as_deref() {
         let backup = content
             .lines()
@@ -817,7 +827,10 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
         if exists(runner, PROXY_CONFIG)? {
             let preexisting = dns_state_value(content, "default_proxy_config_preexisting")
                 == Some("true");
-            let current_hash = sha256_hex(&fs::read(PROXY_CONFIG)?);
+            let current_hash = sha256_hex(
+                &fs::read(PROXY_CONFIG)
+                    .with_context(|| format!("reading {PROXY_CONFIG}"))?,
+            );
             let baseline_hash = dns_state_value(content, "default_proxy_config_sha256");
             if preexisting || baseline_hash != Some(current_hash.as_str()) {
                 println!(
