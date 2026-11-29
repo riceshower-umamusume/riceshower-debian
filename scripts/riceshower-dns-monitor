@@ -61,8 +61,18 @@ old="$(read_state || true)"
 successes="$(read_successes || printf '0')"
 case "$successes" in ''|*[!0-9]*) successes=0 ;; esac
 
+# Probe both endpoints on every run, including during primary recovery.
+primary_ok=0
+secondary_ok=0
 if probe "$PRIMARY"; then
-    if [ "$old" = "quad9" ] && [ "$MODE" != "initialize" ]; then
+    primary_ok=1
+fi
+if probe "$SECONDARY"; then
+    secondary_ok=1
+fi
+
+if [ "$primary_ok" -eq 1 ]; then
+    if [ "$old" = "quad9" ] && [ "$MODE" != "initialize" ] && [ "$secondary_ok" -eq 1 ]; then
         successes=$((successes + 1))
         if [ "$successes" -lt 3 ]; then
             selected="quad9"
@@ -71,10 +81,11 @@ if probe "$PRIMARY"; then
             successes=0
         fi
     else
+        # Prefer any healthy primary immediately if the secondary has failed.
         selected="cloudflare"
         successes=0
     fi
-elif probe "$SECONDARY"; then
+elif [ "$secondary_ok" -eq 1 ]; then
     selected="quad9"
     successes=0
 else
