@@ -491,6 +491,7 @@ Script backup Debian source files vào `/var/backups/upgrade-to-sid-<timestamp>`
 │   ├── manifest.toml
 │   └── files/                 # Umbriel, Noctalia, shell, Fcitx5...
 ├── scripts/
+│   ├── riceshower-dns-monitor  # Active Cloudflare/Quad9 DoH health monitor
 │   └── upgrade-to-sid.sh
 └── docs/
     ├── design.md
