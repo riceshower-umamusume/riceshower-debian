@@ -73,6 +73,9 @@ cd riceshower-debian
 
 # Tùy chọn: cài thêm binary Noctalia Greeter
 ./install.sh install --yes --greeter
+
+# Tùy chọn: build từ HEAD mới nhất của upstream main và lưu pin sau khi deploy thành công
+./install.sh install --yes --greeter --latest
 ```
 
 Lệnh `./install.sh` không có subcommand là màn hình tổng quan/định hướng, không phải wizard tương tác nhiều bước. Nó hiển thị distro, GPU, màn hình, DNS và app catalog; sau đó hướng dẫn chạy `install --dry-run` và `install --yes`.
@@ -91,7 +94,7 @@ Lệnh `./install.sh` không có subcommand là màn hình tổng quan/định h
 | [Luciole](https://github.com/noctalia-dev/luciole) | File manager | Meson / Ninja |
 | [Noctalia Greeter](https://github.com/noctalia-dev/noctalia-greeter) | Greeter dành cho greetd | Meson / Ninja |
 
-Các component được build từ source upstream. Commit cài đặt mặc định được lấy từ `manifest/lock/ecosystem.lock.toml`, không tự động trỏ theo HEAD mới nhất của `main`. Dùng `update --latest` để resolve commit mới và cập nhật lockfile trước khi build/deploy lại.
+Các component được build từ source upstream. Commit cài đặt mặc định được lấy từ `manifest/lock/ecosystem.lock.toml`, không tự động trỏ theo HEAD mới nhất của `main`. Dùng `install --latest` để resolve HEAD của upstream `main`; lockfile chỉ được cập nhật sau khi source build và deploy thành công. Với hệ thống đã cài, dùng `update --latest` để refresh lockfile rồi triển khai lại.
 
 Các build dependency gồm toolchain C/C++ (C++20/C++23 tùy component), Meson, Ninja, `just`, `pkg-config`, Wayland scanner và các thư viện phát triển liên quan đến Wayland, wlroots, libinput, xkbcommon, DRM, XCB, Cairo, Pango, GLib, PipeWire, Polkit, font/rendering, JSON và TOML. Danh sách version floor và package mapping chính xác nằm trong:
 
@@ -310,7 +313,8 @@ Tất cả lệnh đều có thể nhận `--dry-run` ở cấp global để xem
 | `./install.sh install --yes --profile base` | Chỉ cài profile base cùng component |
 | `./install.sh install --yes --profile terminal` | Chỉ cài profile terminal cùng component |
 | `./install.sh install --yes --profile gaming` | Chỉ cài profile gaming cùng component |
-| `./install.sh install --yes --greeter` | Cài thêm Greeter |
+| `./install.sh install --yes --greeter` | Cài thêm Greeter theo commit pin |
+| `./install.sh install --yes --greeter --latest` | Cài Greeter và các component theo HEAD upstream mới nhất |
 | `./install.sh build umbriel` | Build và staging component, không deploy |
 | `./install.sh build --tool starship` | Build và staging source tool |
 | `./install.sh build --tool starship --deploy` | Build và deploy source tool |
@@ -420,7 +424,7 @@ Các file manifest/profile là nguồn chuẩn cho danh sách package và depend
 ## Giới hạn và lưu ý an toàn
 
 - Chỉ hỗ trợ các suite Debian được khai báo trong manifest; không suy rộng sang distro khác.
-- Build source upstream có rủi ro tương thích theo thời gian. Cài đặt mặc định dùng SHA pin; `--latest` chủ động cập nhật pin.
+- Build source upstream có rủi ro tương thích theo thời gian. Cài đặt mặc định dùng SHA pin; `install --latest` chỉ ghi pin mới sau khi deploy thành công.
 - Cài đặt đầy đủ cần mạng, thời gian build và dung lượng đáng kể.
 - GPU detection hiện chọn vendor đầu tiên tìm thấy; máy hybrid/multi-GPU cần xem trước package plan.
 - `--greeter` cấu hình greetd cho lần boot tiếp theo, nhưng không tự sửa PAM và không disable các getty TTY.
