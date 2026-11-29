@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 const GRUB_INSTALL: &str = "/usr/sbin/grub-install";
 const UPDATE_GRUB: &str = "/usr/sbin/update-grub";
 const GRUB_WALLPAPER_URL: &str = "https://www.dropbox.com/scl/fi/qsrnh0efwvtn217nl3io8/G0mhQeEaMAU2zZl.jpg_large.jpg?rlkey=g3h3kcwvjx73s9j9jrkx8p3ba&dl=1";
-const GRUB_WALLPAPER_PATH: &str = "/usr/share/backgrounds/riceshower/grub-wallpaper.jpg";
+const GRUB_WALLPAPER_PATH: &str = "/boot/grub/riceshower-wallpaper.jpg";
 
 pub fn boot(
     distro: &DistroManifest,
@@ -36,7 +36,7 @@ pub fn boot(
             efi_dir.display()
         );
     }
-    let mut packages = vec!["os-prober".to_string()];
+    let mut packages = vec!["os-prober".to_string(), "curl".to_string()];
     if uefi {
         packages.extend(["grub-efi-amd64".to_string(), "efibootmgr".to_string()]);
     } else {
@@ -141,7 +141,7 @@ fn configure_grub_wallpaper(sudo: &SudoRunner<SystemRunner>) -> Result<bool> {
             GRUB_WALLPAPER_URL,
         ],
     );
-    let download = match download {
+    match download {
         Ok(output) if output.success => output,
         Ok(output) => {
             eprintln!("warning: Dropbox wallpaper download failed: {}", output.stderr.trim());
@@ -153,7 +153,7 @@ fn configure_grub_wallpaper(sudo: &SudoRunner<SystemRunner>) -> Result<bool> {
             let _ = fs::remove_file(&temp);
             return Ok(false);
         }
-    };
+    }
 
     let bytes = fs::read(&temp).context("reading downloaded GRUB wallpaper")?;
     if bytes.len() < 1024 || !bytes.starts_with(&[0xff, 0xd8, 0xff]) || !bytes.ends_with(&[0xff, 0xd9]) {
