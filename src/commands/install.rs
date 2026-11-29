@@ -40,6 +40,7 @@ fn zapret_packages() -> &'static [&'static str] {
         "libsystemd-dev",
         "nftables",
         "pkg-config",
+        "procps",
         "zlib1g-dev",
     ]
 }
