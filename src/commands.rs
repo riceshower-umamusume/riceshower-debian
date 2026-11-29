@@ -109,6 +109,7 @@ pub fn run(cli: Cli) -> Result<()> {
                     no_greeter: !greeter,
                     latest,
                     yes,
+                    cloudflare_dns: true,
                 },
             )
         }
@@ -135,6 +136,7 @@ pub fn run(cli: Cli) -> Result<()> {
                     no_greeter,
                     latest: false,
                     yes,
+                    cloudflare_dns: true,
                 },
             )
         }
@@ -157,6 +159,7 @@ pub fn run(cli: Cli) -> Result<()> {
                     no_greeter,
                     latest: false,
                     yes: true,
+                    cloudflare_dns: true,
                 },
             )
         }
