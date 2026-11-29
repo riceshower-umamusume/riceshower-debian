@@ -50,6 +50,7 @@ fn config_from_upstream(default: &str) -> Result<String> {
 {enabled}
 # RiceShower desktop defaults
 FWTYPE=nftables
+ZAPRET_NFT_TABLE=zapret2
 MODE_FILTER=none
 NFQWS2_OPT="$NFQWS2_OPT --ipset-exclude=$ZAPRET_RW/riceshower-doh-exclude.txt"
 "#
@@ -572,7 +573,7 @@ mod tests {
         assert!(config.contains("FWTYPE=nftables"));
         assert!(config.contains("riceshower-doh-exclude.txt"));
         assert!(config.contains("MODE_FILTER=none"));
-        assert_eq!(assignment_value(&config, "ZAPRET_NFT_TABLE"), None);
+        assert_eq!(assignment_value(&config, "ZAPRET_NFT_TABLE"), Some("zapret2"));
         assert!(config.contains("NFQWS2_PORTS_TCP=80,443"));
     }
 
