@@ -258,12 +258,7 @@ fn install_apt(
     )?;
     Ok(versions.trim().replace('\n', ", "))
 }
-fn install_cargo(
-    app: &AppManifest,
-    arch: &str,
-    dry_run: bool,
-    runner: &dyn Runner,
-) -> Result<String> {
+fn install_cargo(app: &AppManifest, dry_run: bool, runner: &dyn Runner) -> Result<String> {
     let url = app
         .source_url
         .as_deref()
@@ -449,7 +444,7 @@ pub fn install(directory: &Path, id: &str, dry_run: bool, runner: &dyn Runner) -
     println!("  backend: {}; architecture: {}", app.kind, arch);
     let version = match app.kind.as_str() {
         "apt" => install_apt(directory, &app, &arch, dry_run, runner)?,
-        "cargo" => install_cargo(&app, &arch, dry_run, runner)?,
+        "cargo" => install_cargo(&app, dry_run, runner)?,
         "flatpak" => install_flatpak(&app, dry_run, runner)?,
         "appimage" => install_appimage(&app, &arch, dry_run, runner)?,
         "source" => install_source(&app, dry_run, runner)?,
@@ -465,7 +460,7 @@ pub fn install(directory: &Path, id: &str, dry_run: bool, runner: &dyn Runner) -
             InstalledApp {
                 kind: app.kind,
                 version: version.clone(),
-                reference: app.git_commit.or(app.git_ref).unwrap_or(version),
+                reference: app.git_commit.or(app.git_ref).unwrap_or_else(|| version.clone()),
                 architecture: arch,
                 installed_at: format!("{:?}", std::time::SystemTime::now()),
             },
