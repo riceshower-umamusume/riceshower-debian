@@ -235,6 +235,8 @@ Wizard chọn Cloudflare DoH mặc định. Khi bật, installer cài hai instan
 - DNS stamps chứa IP và TLS hostname để bootstrap DoH không cần truy vấn DNS plaintext. Health monitor và timer được cài qua systemd; `doctor` báo trạng thái service/timer và upstream đang chọn.
 - Cấu hình và `/etc/resolv.conf` được snapshot trước khi thay đổi; installer kiểm tra TOML, script probe, cấu hình dnsmasq và truy vấn DNS sau khi bật dịch vụ.
 
+**Giới hạn routing cần biết:** `systemd-resolved` chọn DNS server theo routing domain cụ thể nhất. Nếu DHCP hoặc NetworkManager cấp một domain per-link cụ thể (ví dụ `corp.example`) cùng DNS server của router, truy vấn domain đó có thể đi tới resolver per-link thay vì DNS global của RiceShower. `./install.sh doctor` sẽ liệt kê các DNS server và routing domain per-link hiện có; kiểm tra chúng trước khi coi máy là không rò DNS. Muốn đảm bảo mọi truy vấn unicast DNS đều đi qua DoH cần chính sách chặn/ép DNS per-link ở tầng mạng, phần này chưa được tự động áp dụng vì có thể phá split DNS của mạng doanh nghiệp/VPN.
+
 **Phân biệt quan trọng:** NXDOMAIN và NOERROR/NODATA là câu trả lời DNS hợp lệ, không phải lỗi upstream. Health monitor kiểm tra khả năng phân giải độc lập với câu trả lời của truy vấn ứng dụng; vì vậy một upstream có thể trả lời SERVFAIL cho một tên miền riêng mà vẫn vượt qua probe `example.com`. Đây là health-based failover, không phải kiểm tra chính sách/độ đúng của mọi domain.
 
 Các file cấu hình được quản lý:
