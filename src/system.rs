@@ -62,8 +62,8 @@ fn apt_source_files() -> Result<Vec<PathBuf>> {
 
     let directory = Path::new(APT_SOURCES_DIR);
     if directory.is_dir() {
-        for entry in fs::read_dir(directory)
-            .with_context(|| format!("reading {}", directory.display()))?
+        for entry in
+            fs::read_dir(directory).with_context(|| format!("reading {}", directory.display()))?
         {
             let path = entry?.path();
             let supported_extension = matches!(
@@ -84,8 +84,8 @@ fn apt_source_files() -> Result<Vec<PathBuf>> {
 fn ensure_components(runner: &dyn Runner, sources: &[String], dry_run: bool) -> Result<()> {
     let mut found_debian_source = false;
     for path in apt_source_files()? {
-        let content = fs::read_to_string(&path)
-            .with_context(|| format!("reading {}", path.display()))?;
+        let content =
+            fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
         let Some(updated) = add_components(&content, sources) else {
             if contains_debian_archive_source(&content) {
                 found_debian_source = true;
@@ -187,7 +187,10 @@ fn traditional_uri_index(tokens: &[&str]) -> Option<usize> {
         return None;
     }
     let mut index = 1;
-    if tokens.get(index).is_some_and(|token| token.starts_with('[')) {
+    if tokens
+        .get(index)
+        .is_some_and(|token| token.starts_with('['))
+    {
         while index < tokens.len() {
             let closes_options = tokens[index].ends_with(']');
             index += 1;
@@ -232,7 +235,9 @@ fn add_traditional_components(content: &str, sources: &[String]) -> Option<Strin
             if !tokens[suite_index + 1..]
                 .iter()
                 .any(|existing| *existing == component)
-                && !additions.iter().any(|existing: &&String| *existing == component)
+                && !additions
+                    .iter()
+                    .any(|existing: &&String| *existing == component)
             {
                 additions.push(component);
             }
@@ -351,7 +356,10 @@ fn update_deb822_stanza(lines: &mut Vec<String>, sources: &[String]) -> bool {
         }
     }
     if changed {
-        lines.splice(index..end, [format!("Components: {}", components.join(" "))]);
+        lines.splice(
+            index..end,
+            [format!("Components: {}", components.join(" "))],
+        );
     }
     changed
 }
@@ -391,11 +399,8 @@ mod tests {
     #[test]
     fn adds_components_to_deb822_and_preserves_firmware_component() {
         let content = "Types: deb\nURIs: http://deb.debian.org/debian\nSuites: sid\nComponents: main non-free-firmware\n";
-        let updated = add_components(
-            content,
-            &["contrib".to_string(), "non-free".to_string()],
-        )
-        .unwrap();
+        let updated =
+            add_components(content, &["contrib".to_string(), "non-free".to_string()]).unwrap();
         assert!(updated.contains("main non-free-firmware contrib non-free"));
         assert!(add_components(&updated, &["contrib".to_string()]).is_none());
     }
@@ -429,8 +434,12 @@ mod tests {
     #[test]
     fn recognizes_debian_archive_hosts_without_touching_lookalikes() {
         assert!(is_debian_archive_uri("https://deb.debian.org/debian"));
-        assert!(is_debian_archive_uri("https://security.debian.org/debian-security"));
-        assert!(!is_debian_archive_uri("https://debian.org.example.com/debian"));
+        assert!(is_debian_archive_uri(
+            "https://security.debian.org/debian-security"
+        ));
+        assert!(!is_debian_archive_uri(
+            "https://debian.org.example.com/debian"
+        ));
         assert!(!is_debian_archive_uri("https://example.com/debian"));
     }
 
