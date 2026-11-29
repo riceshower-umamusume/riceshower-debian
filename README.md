@@ -226,15 +226,16 @@ Khi target đã tồn tại và nội dung khác, installer tạo backup trướ
 
 ### DNS-over-HTTPS và DNS failover
 
-Wizard chọn Cloudflare DoH mặc định. Khi bật, installer cài hai instance `dnscrypt-proxy` độc lập và `dnsmasq-base` làm lớp retry/failover:
+Wizard chọn Cloudflare DoH mặc định. Khi bật, installer cài hai instance `dnscrypt-proxy` độc lập, `dnsmasq-base` và một health monitor chủ động:
 
-- Cloudflare DoH và Quad9 DoH no-filter chạy ở `127.0.2.2:5353` và `127.0.2.3:5353`.
-- `dnsmasq` nhận truy vấn local tại `127.0.2.10:53`; `strict-order` giữ Cloudflare làm upstream chính và chỉ thử Quad9 tiếp theo khi truy vấn upstream đầu không trả lời hoặc trả REFUSED. `fast-dns-retry` giúp dnsmasq tự retry khi client chưa retry.
-- `systemd-resolved` trỏ tới `127.0.2.10`; không cấu hình fallback DNS plaintext. Nếu cả hai DoH upstream đều hỏng, hệ thống fail-closed thay vì lặng lẽ gửi DNS không mã hóa.
-- DNS stamps pin IP và TLS hostname, không cần bootstrap DNS plaintext. Mỗi upstream có systemd service riêng và tự khởi động lại khi process lỗi.
-- Cấu hình và `/etc/resolv.conf` được snapshot trước khi thay đổi; installer kiểm tra TOML, kiểm tra dnsmasq và thực hiện truy vấn DNS sau khi bật dịch vụ.
+- Cloudflare DoH và Quad9 DoH no-filter chạy độc lập tại `127.0.2.2:5353` và `127.0.2.3:5353`; `dnsmasq` nhận truy vấn local tại `127.0.2.10:53`.
+- Script `scripts/riceshower-dns-monitor` kiểm tra trực tiếp từng upstream bằng `dig +fail` mỗi 30 giây. Khi Cloudflare lỗi (bao gồm SERVFAIL), monitor chuyển sang Quad9; khi Cloudflare phục hồi, cần 3 lần probe liên tiếp thành công mới quay lại primary để tránh flapping.
+- Khi cả hai upstream không trả lời, monitor bỏ upstream khỏi cấu hình runtime của dnsmasq. Không thêm DNS plaintext; hệ thống fail-closed.
+- `systemd-resolved` chỉ trỏ tới `127.0.2.10`, không cấu hình `FallbackDNS`. Hai instance dnscrypt-proxy có service riêng và tự khởi động lại khi process lỗi.
+- DNS stamps chứa IP và TLS hostname để bootstrap DoH không cần truy vấn DNS plaintext. Health monitor và timer được cài qua systemd; `doctor` báo trạng thái service/timer và upstream đang chọn.
+- Cấu hình và `/etc/resolv.conf` được snapshot trước khi thay đổi; installer kiểm tra TOML, script probe, cấu hình dnsmasq và truy vấn DNS sau khi bật dịch vụ.
 
-`dnsmasq` giữ thứ tự Cloudflare → Quad9. NXDOMAIN và NOERROR/NODATA là câu trả lời hợp lệ, không phải lỗi để tự động đổi upstream. Lưu ý: SERVFAIL không được dnsmasq xem nhất quán như timeout để chuyển sang resolver kế tiếp; do đó cấu hình hiện tại chưa phải health-check/failover hoàn chỉnh cho mọi lỗi ứng dụng hoặc upstream. Cần bổ sung health monitor chủ động và kiểm thử trên Debian Sid trước khi tuyên bố đáp ứng failover mọi tình huống.
+**Phân biệt quan trọng:** NXDOMAIN và NOERROR/NODATA là câu trả lời DNS hợp lệ, không phải lỗi upstream. Health monitor kiểm tra khả năng phân giải độc lập với câu trả lời của truy vấn ứng dụng; vì vậy một upstream có thể trả lời SERVFAIL cho một tên miền riêng mà vẫn vượt qua probe `example.com`. Đây là health-based failover, không phải kiểm tra chính sách/độ đúng của mọi domain.
 
 Các file cấu hình được quản lý:
 
@@ -242,6 +243,9 @@ Các file cấu hình được quản lý:
 /etc/dnscrypt-proxy/riceshower-cloudflare.toml
 /etc/dnscrypt-proxy/riceshower-quad9.toml
 /etc/riceshower-debian/dnsmasq.conf
+/usr/libexec/riceshower-dns-monitor
+/etc/systemd/system/riceshower-dns-monitor.service
+/etc/systemd/system/riceshower-dns-monitor.timer
 /etc/systemd/system/riceshower-dnscrypt-cloudflare.service
 /etc/systemd/system/riceshower-dnscrypt-quad9.service
 /etc/systemd/system/riceshower-dnsmasq.service
@@ -251,6 +255,17 @@ Các file cấu hình được quản lý:
 /etc/resolv.conf -> /run/systemd/resolve/stub-resolv.conf
 ```
 
+#### Dùng Private DoH endpoint
+
+Có thể thay Cloudflare primary bằng DoH server riêng mà không thay đổi local topology. Tạo DNS stamp DoH cho endpoint của bạn (nên chứa IP cố định, hostname dùng làm TLS SNI và path; certificate hash pinning nếu hạ tầng cung cấp). Sau đó chỉnh `/etc/dnscrypt-proxy/riceshower-cloudflare.toml`: đổi `server_names = ['cloudflare']` thành tên riêng, đổi section `[static.'cloudflare']` cùng `stamp` tương ứng. Kiểm tra rồi restart:
+
+```bash
+sudo dnscrypt-proxy -check -config /etc/dnscrypt-proxy/riceshower-cloudflare.toml
+sudo systemctl restart riceshower-dnscrypt-cloudflare.service
+sudo systemctl status riceshower-dnscrypt-cloudflare.service
+```
+
+Installer nhận diện file đã chỉnh sửa và sẽ không tự ghi đè; nếu muốn quay về mặc định, khôi phục backup do installer tạo hoặc tự đưa file về nội dung mặc định trước khi chạy `repair`. Nếu bật Zapret2, thêm IP endpoint riêng vào `/etc/zapret2/riceshower-doh-exclude.txt` để tránh NFQUEUE can thiệp DoH. DNS stamp format và cách tạo được mô tả trong [DNSCrypt Stamps](https://github.com/DNSCrypt/dnscrypt-proxy/wiki/Stamps).
 ### Zapret2 DPI bypass (tùy chọn)
 
 Wizard có mục **Zapret2 DPI bypass**, mặc định tắt. Khi bật, installer:
@@ -372,6 +387,7 @@ Tất cả lệnh đều có thể nhận `--dry-run` ở cấp global để xem
 | `./install.sh build --tool starship` | Build và staging source tool |
 | `./install.sh build --tool starship --deploy` | Build và deploy source tool |
 | `./install.sh config` | Áp dụng dotfiles, display config, DNS và Zsh |
+| `./install.sh doctor` | Kiểm tra service DNS, timer health monitor và upstream đang chọn |
 | `./install.sh install-app <id>` | Cài app catalog theo ID |
 | `./install.sh update` | Dùng commit pin hiện tại và cài/deploy lại |
 | `./install.sh update --latest --yes` | Resolve upstream ref mới, cập nhật lockfile rồi cài/deploy |
