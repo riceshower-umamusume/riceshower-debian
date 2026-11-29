@@ -22,6 +22,7 @@ pub(super) struct InstallOptions<'a> {
     pub no_greeter: bool,
     pub latest: bool,
     pub yes: bool,
+    pub cloudflare_dns: bool,
 }
 
 fn requested_components(requested: &[String], no_greeter: bool) -> Vec<String> {
@@ -99,6 +100,9 @@ pub(super) fn install_plan(
     let mut declared = resolved.packages.clone();
     declared.extend(profiles.packages.iter().cloned());
     declared.extend(distro.private_build_packages.iter().cloned());
+    if options.cloudflare_dns {
+        declared.extend(["dnscrypt-proxy".to_string(), "systemd-resolved".to_string()]);
+    }
     declared.extend(
         crate::hardware::detect(&SystemRunner)?
             .gpu
@@ -136,6 +140,9 @@ pub(super) fn install_plan(
             "dry-run: would install packages, build {} component(s) and deploy to /usr/local, then apply dotfiles",
             resolved.components.len()
         );
+        if options.cloudflare_dns {
+            crate::dns::configure_cloudflare(&SudoRunner::new(SystemRunner), true)?;
+        }
         if !options.no_greeter {
             println!("dry-run: would configure greetd, switch to graphical.target and enable Noctalia Greeter");
         }
@@ -151,6 +158,9 @@ pub(super) fn install_plan(
     packages.extend(profiles.packages.iter().cloned());
     packages.extend(system::prepare(&profiles, &sudo, false)?);
     packages.extend(distro.private_build_packages.iter().cloned());
+    if options.cloudflare_dns {
+        packages.extend(["dnscrypt-proxy".to_string(), "systemd-resolved".to_string()]);
+    }
     let hardware = crate::hardware::detect(&SystemRunner)?;
     packages.extend(
         hardware
@@ -279,6 +289,9 @@ pub(super) fn install_plan(
         }
     }
     super::config::config(dotfiles_dir, false)?;
+    if options.cloudflare_dns {
+        crate::dns::configure_cloudflare(&sudo, false)?;
+    }
     if !options.no_greeter {
         crate::greetd::configure(&sudo, false)?;
     }
