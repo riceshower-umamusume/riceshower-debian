@@ -44,8 +44,7 @@ Manifest là nguồn dữ liệu chính cho component, distro, package và profi
 - Git, `sudo` và Rust toolchain (`rustc` + Cargo, MSRV 1.80).
 - Trên Debian Sid mới cài, chuẩn bị một lần trước khi chạy installer:
   ```bash
-  su -c 'apt-get update && apt-get install -y sudo git rustc cargo'
-  sudo usermod -aG sudo "$USER"
+  su -c "apt-get update && apt-get install -y sudo git rustc cargo && usermod -aG sudo $(id -un)"
   ```
   Sau đó đăng xuất/đăng nhập lại để nhóm `sudo` có hiệu lực. Nếu tài khoản đã có sudo và Git/Rust, bỏ qua bước này.
 - `install.sh` ưu tiên build CLI từ source bằng Cargo; nó không tự cài Rust hay Git.
