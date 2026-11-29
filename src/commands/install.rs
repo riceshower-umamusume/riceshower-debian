@@ -121,7 +121,7 @@ pub(super) fn install_plan(
     if dry_run {
         system::prepare(&profiles, &SystemRunner, true)?;
         if report.has_blocking() {
-            println!("dry-run: blocking preflight issues listed above; a real install would stop");
+            println!("dry-run: some current prerequisites are not ready; a real install installs planned packages and reruns preflight before building or deploying");
         }
         println!(
             "dry-run: would install packages, build {} component(s) and deploy to /usr/local, then apply dotfiles",
