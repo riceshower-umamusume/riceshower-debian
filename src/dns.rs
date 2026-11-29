@@ -509,6 +509,9 @@ pub fn configure_cloudflare(
             .map(|output| output.stdout.trim().to_string())
             .unwrap_or_default();
         if current_resolv != stub_target {
+            if !exists(runner, stub_target)? {
+                bail!("systemd-resolved did not create its stub resolver file at {stub_target}");
+            }
             if let Some(backup) = preinstall_resolv_backup {
                 let unchanged = runner.run("cmp", &["-s", backup, resolv_path])?;
                 if !unchanged.success {
