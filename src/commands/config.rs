@@ -43,7 +43,6 @@ pub(super) fn config(dotfiles_dir: &Path, dry_run: bool) -> Result<()> {
     Ok(())
 }
 
-
 fn warn_unsafe_startup_sources(home: &Path) {
     for name in [
         ".bash_profile",
