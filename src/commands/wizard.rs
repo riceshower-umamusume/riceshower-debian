@@ -562,12 +562,9 @@ pub(super) fn wizard(
             label: "Cloudflare DNS-over-HTTPS".to_string(),
             description: "dnscrypt-proxy · Quad9 DoH failover · systemd-resolved".to_string(),
         }];
-        let network_selected = multi_select(
-            "4/4 · Network privacy and DNS",
-            &network_choices,
-            &[true],
-        )?
-        .context("wizard cancelled")?;
+        let network_selected =
+            multi_select("4/4 · Network privacy and DNS", &network_choices, &[true])?
+                .context("wizard cancelled")?;
         let cloudflare_dns = network_selected.contains(&0);
         (components, profiles, greeter, selected_apps, cloudflare_dns)
     };
@@ -586,7 +583,10 @@ pub(super) fn wizard(
     println!("Selected profiles: {profile_summary}");
     println!("Greeter: {}", if greeter { "yes" } else { "no" });
     println!("Optional apps: {app_summary}");
-    println!("Cloudflare DoH DNS: {}", if cloudflare_dns { "enabled" } else { "skipped" });
+    println!(
+        "Cloudflare DoH DNS: {}",
+        if cloudflare_dns { "enabled" } else { "skipped" }
+    );
 
     let options = super::install::InstallOptions {
         requested: &components,
