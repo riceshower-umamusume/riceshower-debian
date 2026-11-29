@@ -218,9 +218,7 @@ fn find_program_in_paths(name: &str, search_dirs: &[std::path::PathBuf]) -> Resu
             }
         }
 
-        let resolved = candidate
-            .canonicalize()
-            .unwrap_or(candidate);
+        let resolved = candidate.canonicalize().unwrap_or(candidate);
         return Ok(Some(resolved.to_string_lossy().into_owned()));
     }
     Ok(None)
@@ -418,7 +416,7 @@ mod tests {
 
         let directory = tempfile::tempdir().unwrap();
         let executable = directory.path().join("noctalia-greeter-session");
-        std::fs::write(&executable, "#!/bin/sh\\nexit 0\\n").unwrap();
+        std::fs::write(&executable, "#!/bin/sh\nexit 0\n").unwrap();
         let mut permissions = std::fs::metadata(&executable).unwrap().permissions();
         permissions.set_mode(0o755);
         std::fs::set_permissions(&executable, permissions).unwrap();
@@ -428,19 +426,21 @@ mod tests {
             &[directory.path().to_path_buf()],
         )
         .unwrap();
-        assert_eq!(found.as_deref(), executable.canonicalize().unwrap().to_str());
+        assert_eq!(
+            found.as_deref(),
+            executable.canonicalize().unwrap().to_str()
+        );
     }
 
     #[test]
     fn ignores_non_executable_files_and_rejects_unsafe_names() {
         let directory = tempfile::tempdir().unwrap();
         std::fs::write(directory.path().join("not-executable"), "data").unwrap();
-        assert!(find_program_in_paths(
-            "not-executable",
-            &[directory.path().to_path_buf()]
-        )
-        .unwrap()
-        .is_none());
+        assert!(
+            find_program_in_paths("not-executable", &[directory.path().to_path_buf()])
+                .unwrap()
+                .is_none()
+        );
         assert!(find_program("../noctalia-greeter-session").is_err());
     }
 
