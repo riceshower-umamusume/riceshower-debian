@@ -72,13 +72,18 @@ if probe "$SECONDARY"; then
 fi
 
 if [ "$primary_ok" -eq 1 ]; then
-    if [ "$old" = "quad9" ] && [ "$MODE" != "initialize" ] && [ "$secondary_ok" -eq 1 ]; then
-        successes=$((successes + 1))
-        if [ "$successes" -lt 3 ]; then
+    if [ "$old" = "quad9" ] && [ "$secondary_ok" -eq 1 ]; then
+        if [ "$MODE" = "initialize" ]; then
+            # A dnsmasq restart must not bypass the three-check recovery hysteresis.
             selected="quad9"
         else
-            selected="cloudflare"
-            successes=0
+            successes=$((successes + 1))
+            if [ "$successes" -lt 3 ]; then
+                selected="quad9"
+            else
+                selected="cloudflare"
+                successes=0
+            fi
         fi
     else
         # Prefer any healthy primary immediately if the secondary has failed.
