@@ -450,7 +450,12 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
     }
     let current_source = if exists(runner, CURRENT)? {
         let current = runner.run("readlink", &["-f", CURRENT])?;
-        if current.success && current.stdout.trim().starts_with(&format!("{ROOT}/releases/")) {
+        if current.success
+            && current
+                .stdout
+                .trim()
+                .starts_with(&format!("{ROOT}/releases/"))
+        {
             Some(current.stdout.trim().to_string())
         } else {
             println!("zapret2: preserving unmanaged release link {CURRENT}");
@@ -469,7 +474,10 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
         if expected_config.as_deref() == Some(current_config.as_str()) {
             let output = runner.run("rm", &["-f", CONFIG])?;
             if !output.success {
-                bail!("removing default Zapret2 config failed: {}", output.stderr.trim());
+                bail!(
+                    "removing default Zapret2 config failed: {}",
+                    output.stderr.trim()
+                );
             }
         } else {
             println!("zapret2: preserving customized configuration {CONFIG}");
