@@ -788,13 +788,16 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
                 line == CLOUDFLARE_MARKER
                     || line.starts_with("resolv_backup=")
                     || line.starts_with("default_proxy_config_sha256=")
+                    || line.starts_with("default_proxy_config_preexisting=")
             });
         if exists(runner, PROXY_CONFIG)? {
+            let preexisting = dns_state_value(content, "default_proxy_config_preexisting")
+                == Some("true");
             let current_hash = sha256_hex(&fs::read(PROXY_CONFIG)?);
             let baseline_hash = dns_state_value(content, "default_proxy_config_sha256");
-            if baseline_hash != Some(current_hash.as_str()) {
+            if preexisting || baseline_hash != Some(current_hash.as_str()) {
                 println!(
-                    "dns: preserving customized package-default DNSCrypt config {PROXY_CONFIG}"
+                    "dns: preserving package-default DNSCrypt config {PROXY_CONFIG}"
                 );
                 preserved = true;
             }
