@@ -422,6 +422,9 @@ pub fn backup_resolv_conf(runner: &dyn Runner) -> Result<Option<String>> {
         .filter(|output| output.success)
         .map(|output| output.stdout.trim().to_string())
         .unwrap_or_default();
+    if fs::read_to_string(DNS_STATE).is_ok() && current_link != target {
+        bail!("/etc/resolv.conf changed after RiceShower DNS installation; refusing to overwrite it");
+    }
     if current_link == target {
         return Ok(None);
     }
