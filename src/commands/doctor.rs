@@ -84,13 +84,23 @@ pub(super) fn doctor(
         lock.generated
     );
     let state_path = state::state_path();
-    match state::load(&state_path)? {
-        Some(saved) => println!(
-            "state: {} components installed ({})",
-            saved.components.len(),
-            state_path.display()
-        ),
-        None => println!("state: none ({})", state_path.display()),
+    let greeter_installed = match state::load(&state_path)? {
+        Some(saved) => {
+            println!(
+                "state: {} components installed ({})",
+                saved.components.len(),
+                state_path.display()
+            );
+            saved.components.contains_key("noctalia-greeter")
+        }
+        None => {
+            println!("state: none ({})", state_path.display());
+            false
+        }
+    };
+    if greeter_installed {
+        println!("Noctalia Greeter integration:");
+        crate::greetd::doctor(&SystemRunner)?;
     }
     Ok(())
 }
