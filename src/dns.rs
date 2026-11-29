@@ -602,21 +602,35 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
             .find_map(|line| line.strip_prefix("resolv_backup="))
             .filter(|value| !value.is_empty());
         if let Some(backup) = backup {
-            if exists(runner, backup)? {
-                let output = runner.run("rm", &["-f", "/etc/resolv.conf"])?;
-                if !output.success {
-                    bail!(
-                        "removing managed /etc/resolv.conf failed: {}",
-                        output.stderr.trim()
-                    );
+            let current_link = runner
+                .run("readlink", &["-f", "/etc/resolv.conf"])
+                .ok()
+                .filter(|output| output.success)
+                .map(|output| output.stdout.trim().to_string())
+                .unwrap_or_default();
+            if current_link == "/run/systemd/resolve/stub-resolv.conf" {
+                if exists(runner, backup)? {
+                    let output = runner.run("rm", &["-f", "/etc/resolv.conf"])?;
+                    if !output.success {
+                        bail!(
+                            "removing managed /etc/resolv.conf failed: {}",
+                            output.stderr.trim()
+                        );
+                    }
+                    let output = runner.run("cp", &["-a", backup, "/etc/resolv.conf"])?;
+                    if !output.success {
+                        bail!(
+                            "restoring /etc/resolv.conf from {backup} failed: {}",
+                            output.stderr.trim()
+                        );
+                    }
+                } else {
+                    println!("dns: backup {backup} is missing; preserving current /etc/resolv.conf");
+                    preserved = true;
                 }
-                let output = runner.run("cp", &["-a", backup, "/etc/resolv.conf"])?;
-                if !output.success {
-                    bail!(
-                        "restoring /etc/resolv.conf from {backup} failed: {}",
-                        output.stderr.trim()
-                    );
-                }
+            } else {
+                println!("dns: /etc/resolv.conf no longer points to the managed systemd-resolved stub; preserving it");
+                preserved = true;
             }
         }
         let expected_lines = content.lines().count() == 2
