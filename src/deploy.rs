@@ -514,6 +514,55 @@ mod tests {
         }
     }
 
+
+    struct FakePreinstalledPackages;
+
+    impl Runner for FakePreinstalledPackages {
+        fn run(&self, program: &str, args: &[&str]) -> Result<CommandOutput> {
+            if program == "dpkg-query" {
+                return Ok(CommandOutput {
+                    success: true,
+                    code: Some(0),
+                    stdout: "installed\n".to_string(),
+                    stderr: String::new(),
+                });
+            }
+            assert_eq!(program, "env");
+            assert!(args.contains(&"pkg"));
+            Ok(CommandOutput {
+                success: true,
+                code: Some(0),
+                stdout: String::new(),
+                stderr: String::new(),
+            })
+        }
+
+        fn run_with_stdin(
+            &self,
+            _program: &str,
+            _args: &[&str],
+            _input: &str,
+        ) -> Result<CommandOutput> {
+            bail!("stdin is not used")
+        }
+    }
+
+    #[test]
+    fn install_packages_does_not_track_preinstalled_packages() {
+        let distro = DistroManifest {
+            id: "debian-sid".to_string(),
+            name: "Debian sid".to_string(),
+            package_manager: "apt".to_string(),
+            versions: Vec::new(),
+            package_map: Default::default(),
+            private_dependencies: Vec::new(),
+            private_build_packages: Vec::new(),
+        };
+        let newly_installed =
+            install_packages(&distro, &["pkg".to_string()], &FakePreinstalledPackages).unwrap();
+        assert!(newly_installed.is_empty());
+    }
+
     #[test]
     fn install_packages_uses_apt() {
         let distro = DistroManifest {
