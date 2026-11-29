@@ -1,0 +1,390 @@
+use crate::process::{Runner, SystemRunner};
+use anyhow::{bail, Context, Result};
+use std::path::Path;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+const GREETD_CONFIG: &str = "/etc/greetd/config.toml";
+const TMPFILES_CONFIG: &str = "/etc/tmpfiles.d/noctalia-greeter.conf";
+const GREETER_STATE: &str = "/var/lib/noctalia-greeter";
+
+pub fn configure(runner: &dyn Runner, dry_run: bool) -> Result<()> {
+    let session = find_program("noctalia-greeter-session")?
+        .context("noctalia-greeter-session was not found after deploying Noctalia Greeter")?;
+    let current = read_optional(runner, GREETD_CONFIG)?;
+    let greeter_user = configured_user(&current)?.unwrap_or(detect_greeter_user()?);
+    let greeter_group = primary_group(&greeter_user)?;
+    let updated = merge_default_session(&current, &session, &greeter_user)?;
+    let tmpfiles = format!(
+        "d {GREETER_STATE} 0750 {greeter_user} {greeter_group} -\n"
+    );
+
+    println!("greeter integration:");
+    println!("  session: {session}");
+    println!("  greetd user: {greeter_user}:{greeter_group}");
+    println!("  config: {GREETD_CONFIG}");
+    println!("  state: {GREETER_STATE}");
+    println!("  service: greetd.service");
+    println!("  boot target: graphical.target");
+
+    if dry_run {
+        println!("dry-run: would merge greetd config, prepare greeter state, switch display manager and enable greetd");
+        return Ok(());
+    }
+
+    if !Path::new("/etc/pam.d/greetd").is_file() {
+        bail!("greetd PAM configuration /etc/pam.d/greetd is missing; refusing to enable an incomplete login service");
+    }
+
+    if current != updated {
+        if Path::new(GREETD_CONFIG).exists() {
+            backup_file(runner, GREETD_CONFIG)?;
+        } else {
+            checked(runner, "install", &["-d", "-m", "0755", "--", "/etc/greetd"])?;
+        }
+        write_file(runner, GREETD_CONFIG, &updated)?;
+    }
+
+    if read_optional(runner, TMPFILES_CONFIG)?.as_str() != tmpfiles {
+        if Path::new(TMPFILES_CONFIG).exists() {
+            backup_file(runner, TMPFILES_CONFIG)?;
+        }
+        checked(runner, "install", &["-d", "-m", "0755", "--", "/etc/tmpfiles.d"])?;
+        write_file(runner, TMPFILES_CONFIG, &tmpfiles)?;
+    }
+
+    checked(
+        runner,
+        "install",
+        &[
+            "-d",
+            "-m",
+            "0750",
+            "-o",
+            &greeter_user,
+            "-g",
+            &greeter_group,
+            "--",
+            GREETER_STATE,
+        ],
+    )?;
+    checked(
+        runner,
+        "systemd-tmpfiles",
+        &["--create", TMPFILES_CONFIG],
+    )?;
+
+    if let Some(helper) = find_program("noctalia-greeter-apply-appearance")? {
+        checked(
+            runner,
+            "env",
+            &[
+                &format!("GREETER_USER={greeter_user}"),
+                &helper,
+                "--setup-system",
+            ],
+        )
+        .context("initializing Noctalia Greeter system state")?;
+    }
+
+    let old_target = command_output(runner, "systemctl", &["get-default"])?;
+    let old_dm = display_manager_unit(runner)?;
+    let old_dm = old_dm.filter(|unit| unit != "greetd.service");
+    if let Some(unit) = &old_dm {
+        println!("  replacing display manager: {unit}");
+        checked(runner, "systemctl", &["disable", "--now", unit])
+            .with_context(|| format!("disabling previous display manager {unit}"))?;
+    }
+
+    if old_target != "graphical.target" {
+        checked(
+            runner,
+            "systemctl",
+            &["set-default", "graphical.target"],
+        )?;
+    }
+
+    if let Err(error) = checked(runner, "systemctl", &["enable", "--now", "greetd.service"]) {
+        if let Some(unit) = &old_dm {
+            let _ = runner.run("systemctl", &["enable", "--now", unit]);
+        }
+        if old_target != "graphical.target" {
+            let _ = runner.run("systemctl", &["set-default", &old_target]);
+        }
+        return Err(error).context("enabling greetd failed; attempted to restore the previous display manager");
+    }
+
+    println!("Noctalia Greeter configured; greetd is enabled and started.");
+    Ok(())
+}
+
+pub fn doctor(runner: &dyn Runner) -> Result<()> {
+    let config = read_optional(runner, GREETD_CONFIG)?;
+    let configured_command = toml::from_str::<toml::Value>(&config)
+        .ok()
+        .and_then(|value| {
+            value
+                .get("default_session")?
+                .get("command")?
+                .as_str()
+                .map(str::to_string)
+        });
+    let expected = find_program("noctalia-greeter-session")?;
+    match (configured_command, expected) {
+        (Some(command), Some(path)) if command.contains(&path) => {
+            println!("greeter config: OK ({path})");
+        }
+        (command, path) => {
+            println!(
+                "greeter config: WARNING (configured command: {}; detected session: {})",
+                command.as_deref().unwrap_or("missing"),
+                path.as_deref().unwrap_or("not installed")
+            );
+        }
+    }
+    print_unit_state(runner, "greetd.service", "greetd service");
+    let target = command_output(runner, "systemctl", &["get-default"])
+        .unwrap_or_else(|_| "unknown".to_string());
+    println!("default target: {target}");
+    Ok(())
+}
+
+fn print_unit_state(runner: &dyn Runner, unit: &str, label: &str) {
+    let enabled = runner.run("systemctl", &["is-enabled", unit]);
+    let active = runner.run("systemctl", &["is-active", unit]);
+    println!(
+        "{label}: enabled={}, active={}",
+        enabled
+            .ok()
+            .filter(|output| output.success)
+            .map(|output| output.stdout.trim().to_string())
+            .unwrap_or_else(|| "no".to_string()),
+        active
+            .ok()
+            .filter(|output| output.success)
+            .map(|output| output.stdout.trim().to_string())
+            .unwrap_or_else(|| "no".to_string())
+    );
+}
+
+fn find_program(name: &str) -> Result<Option<String>> {
+    let output = SystemRunner.run("sh", &["-c", &format!("command -v {name}")])?;
+    if !output.success {
+        return Ok(None);
+    }
+    let path = output.stdout.trim();
+    if path.is_empty() {
+        Ok(None)
+    } else {
+        Ok(Some(path.to_string()))
+    }
+}
+
+fn read_optional(runner: &dyn Runner, path: &str) -> Result<String> {
+    if !Path::new(path).exists() {
+        return Ok(String::new());
+    }
+    let output = runner.run("cat", &[path])?;
+    if !output.success {
+        bail!("reading {path} failed: {}", output.stderr.trim());
+    }
+    Ok(output.stdout)
+}
+
+fn configured_user(config: &str) -> Result<Option<String>> {
+    if config.trim().is_empty() {
+        return Ok(None);
+    }
+    let parsed: toml::Value =
+        toml::from_str(config).with_context(|| format!("parsing {GREETD_CONFIG}"))?;
+    let Some(user) = parsed
+        .get("default_session")
+        .and_then(|section| section.get("user"))
+    else {
+        return Ok(None);
+    };
+    let user = user
+        .as_str()
+        .context("greetd default_session.user must be a string")?;
+    if !account_exists(user)? {
+        bail!("greetd is configured to use account '{user}', but that account does not exist");
+    }
+    Ok(Some(user.to_string()))
+}
+
+fn detect_greeter_user() -> Result<String> {
+    for user in ["greeter", "_greetd"] {
+        if account_exists(user)? {
+            return Ok(user.to_string());
+        }
+    }
+    bail!("neither 'greeter' nor '_greetd' exists; install the Debian greetd package before configuring Noctalia Greeter")
+}
+
+fn account_exists(user: &str) -> Result<bool> {
+    let output = SystemRunner.run("getent", &["passwd", user])?;
+    Ok(output.success && !output.stdout.trim().is_empty())
+}
+
+fn primary_group(user: &str) -> Result<String> {
+    let output = SystemRunner.run("id", &["-gn", user])?;
+    if !output.success {
+        bail!("could not determine the primary group for greeter account '{user}'");
+    }
+    let group = output.stdout.trim();
+    if group.is_empty() {
+        bail!("primary group for greeter account '{user}' is empty");
+    }
+    Ok(group.to_string())
+}
+
+fn merge_default_session(config: &str, session: &str, user: &str) -> Result<String> {
+    if !config.trim().is_empty() {
+        let _: toml::Value =
+            toml::from_str(config).with_context(|| format!("parsing {GREETD_CONFIG}"))?;
+    }
+    let command = format!("command = {}", toml::Value::String(session.to_string()));
+    let user_line = format!("user = {}", toml::Value::String(user.to_string()));
+    let mut lines: Vec<String> = config.lines().map(str::to_string).collect();
+    let section = lines
+        .iter()
+        .position(|line| line.trim() == "[default_session]");
+
+    if let Some(start) = section {
+        let end = lines[start + 1..]
+            .iter()
+            .position(|line| {
+                let trimmed = line.trim();
+                trimmed.starts_with('[') && trimmed.ends_with(']')
+            })
+            .map(|offset| start + 1 + offset)
+            .unwrap_or(lines.len());
+        let mut command_found = false;
+        let mut user_found = false;
+        for line in &mut lines[start + 1..end] {
+            let trimmed = line.trim_start();
+            if trimmed
+                .split_once('=')
+                .is_some_and(|(key, _)| key.trim() == "command")
+            {
+                *line = command.clone();
+                command_found = true;
+            } else if trimmed
+                .split_once('=')
+                .is_some_and(|(key, _)| key.trim() == "user")
+            {
+                *line = user_line.clone();
+                user_found = true;
+            }
+        }
+        let mut additions = Vec::new();
+        if !command_found {
+            additions.push(command);
+        }
+        if !user_found {
+            additions.push(user_line);
+        }
+        lines.splice(end..end, additions);
+    } else {
+        if !lines.is_empty() && !lines.last().is_some_and(String::is_empty) {
+            lines.push(String::new());
+        }
+        lines.extend([
+            "[default_session]".to_string(),
+            command,
+            user_line,
+        ]);
+    }
+
+    let mut result = lines.join("\n");
+    if !result.is_empty() {
+        result.push('\n');
+    }
+    let _: toml::Value =
+        toml::from_str(&result).with_context(|| format!("generated invalid {GREETD_CONFIG}"))?;
+    Ok(result)
+}
+
+fn display_manager_unit(runner: &dyn Runner) -> Result<Option<String>> {
+    let output = runner.run(
+        "systemctl",
+        &["show", "--property=Id", "--value", "display-manager.service"],
+    )?;
+    if !output.success {
+        return Ok(None);
+    }
+    let unit = output.stdout.trim();
+    if unit.is_empty() || unit == "display-manager.service" {
+        Ok(None)
+    } else {
+        Ok(Some(unit.to_string()))
+    }
+}
+
+fn backup_file(runner: &dyn Runner, path: &str) -> Result<()> {
+    let timestamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .context("system clock is before Unix epoch")?
+        .as_secs();
+    let backup = format!("{path}.noctalia-setup.{timestamp}.bak");
+    checked(runner, "cp", &["-a", "--", path, &backup])?;
+    println!("  backup: {backup}");
+    Ok(())
+}
+
+fn write_file(runner: &dyn Runner, path: &str, content: &str) -> Result<()> {
+    let output = runner.run_with_stdin("tee", &[path], content)?;
+    if !output.success {
+        bail!("writing {path} failed: {}", output.stderr.trim());
+    }
+    Ok(())
+}
+
+fn checked(runner: &dyn Runner, program: &str, args: &[&str]) -> Result<()> {
+    let output = runner.run(program, args)?;
+    if !output.success {
+        let details = if output.stderr.trim().is_empty() {
+            output.stdout.trim()
+        } else {
+            output.stderr.trim()
+        };
+        bail!("{program} failed: {details}");
+    }
+    Ok(())
+}
+
+fn command_output(runner: &dyn Runner, program: &str, args: &[&str]) -> Result<String> {
+    let output = runner.run(program, args)?;
+    if !output.success {
+        bail!("{program} failed: {}", output.stderr.trim());
+    }
+    Ok(output.stdout.trim().to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn merge_preserves_other_sections_and_existing_user() {
+        let input = "[terminal]\nvt = 7\n\n[default_session]\nuser = \"_greetd\"\n\n[initial_session]\ncommand = \"old\"\n";
+        let result = merge_default_session(input, "/usr/local/bin/noctalia-greeter-session", "_greetd").unwrap();
+        let parsed: toml::Value = toml::from_str(&result).unwrap();
+        assert_eq!(
+            parsed["terminal"]["vt"].as_integer(),
+            Some(7)
+        );
+        assert_eq!(
+            parsed["default_session"]["command"].as_str(),
+            Some("/usr/local/bin/noctalia-greeter-session")
+        );
+        assert_eq!(parsed["default_session"]["user"].as_str(), Some("_greetd"));
+        assert_eq!(parsed["initial_session"]["command"].as_str(), Some("old"));
+    }
+
+    #[test]
+    fn merge_adds_missing_default_session() {
+        let result = merge_default_session("[terminal]\nvt = 1\n", "/usr/bin/noctalia-greeter-session", "greeter").unwrap();
+        let parsed: toml::Value = toml::from_str(&result).unwrap();
+        assert_eq!(parsed["default_session"]["user"].as_str(), Some("greeter"));
+    }
+}
