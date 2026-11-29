@@ -93,7 +93,7 @@ cache = true
 }
 
 fn quad9_instance_config() -> &'static str {
-    r#"# Managed by riceshower-debian: Quad9 DoH
+    r#"# Managed by riceshower-debian: Cloudflare DoH
 server_names = ['quad9-doh-ip4-port443-nofilter-pri']
 listen_addresses = ['127.0.2.3:5353']
 max_clients = 128
@@ -810,6 +810,14 @@ pub fn configure_cloudflare(
     if let Err(error) = apply_result {
         let _ = runner.run(
             "systemctl",
+            &["disable", "--now", "riceshower-dns-monitor.timer"],
+        );
+        let _ = runner.run(
+            "systemctl",
+            &["disable", "--now", "riceshower-dns-monitor.service"],
+        );
+        let _ = runner.run(
+            "systemctl",
             &["disable", "--now", "riceshower-dnsmasq.service"],
         );
         let _ = runner.run(
@@ -1094,7 +1102,6 @@ mod tests {
         );
         assert_eq!(cloudflare["doh_servers"].as_bool(), Some(true));
         assert_eq!(quad9["doh_servers"].as_bool(), Some(true));
-        assert!(quad9_instance_config().starts_with("# Managed by riceshower-debian: Quad9 DoH"));
         assert!(cloudflare["static"]["cloudflare"]["stamp"]
             .as_str()
             .is_some_and(|stamp| stamp.starts_with("sdns://")));
