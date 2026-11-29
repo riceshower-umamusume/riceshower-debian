@@ -429,7 +429,6 @@ pub fn has_residual_state() -> bool {
         CLOUDFLARE_UNIT,
         QUAD9_CONFIG,
         QUAD9_UNIT,
-        PROXY_CONFIG,
     ]
     .iter()
     .any(|path| fs::symlink_metadata(path).is_ok())
