@@ -227,7 +227,7 @@ Wizard chọn Cloudflare DoH mặc định. Khi được bật, installer cài `
 
 - Chạy DNS proxy local tại `127.0.2.1:53`.
 - Dùng Cloudflare DoH cùng Quad9 DoH no-filter làm các upstream mã hóa; dnscrypt-proxy tự phân phối truy vấn giữa các resolver đang khỏe và chuyển sang resolver còn hoạt động khi một upstream lỗi.
-- Dùng `1.1.1.1:53` và `1.0.0.1:53` chỉ làm bootstrap để lấy danh sách resolver; truy vấn DNS của người dùng được gửi qua DoH.
+- Pin IP và TLS hostname của Cloudflare/Quad9 trong DNS stamps; không cần bootstrap DNS plaintext hoặc tải resolver list lúc khởi động.
 - Trỏ systemd-resolved tới proxy local và dùng stub `127.0.0.53` cho ứng dụng.
 - Backup cấu hình DNS cũ trước khi thay đổi; xác minh cấu hình dnscrypt-proxy và thực hiện truy vấn kiểm tra sau khi bật dịch vụ.
 
