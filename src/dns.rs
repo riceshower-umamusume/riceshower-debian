@@ -303,7 +303,9 @@ fn write_managed_file(runner: &dyn Runner, path: &str, content: &str, marker: &s
         if current == content {
             return Ok(());
         }
-        if current.contains(marker) {
+        if current.contains(marker)
+            && !(path == DROP_IN && current == legacy_resolved_config())
+        {
             bail!(
                 "{path} was modified after RiceShower managed it; preserving the custom file"
             );
@@ -389,7 +391,9 @@ pub fn configure_cloudflare(
     let mut snapshots = Vec::new();
     for (path, expected) in files {
         if let Ok(current) = fs::read_to_string(path) {
-            if is_managed_custom_file(current.as_str(), CLOUDFLARE_MARKER, expected) {
+            if is_managed_custom_file(current.as_str(), CLOUDFLARE_MARKER, expected)
+                && !(path == DROP_IN && current == legacy_resolved_config())
+            {
                 bail!("{path} contains user edits; preserving it instead of overwriting");
             }
         }
