@@ -124,6 +124,7 @@ no-resolv
 no-poll
 server=127.0.2.2#5353
 server=127.0.2.3#5353
+strict-order
 cache-size=1000
 proxy-dnssec
 dns-forward-max=150
@@ -1020,6 +1021,7 @@ mod tests {
         assert!(config.contains("fast-dns-retry=500,5000"));
         assert!(config.contains("server=127.0.2.2#5353"));
         assert!(config.contains("server=127.0.2.3#5353"));
+        assert!(config.contains("strict-order"));
         assert!(config.contains("proxy-dnssec"));
         assert!(config.contains("no-resolv"));
         assert!(!config.contains("1.1.1.1#53"));
