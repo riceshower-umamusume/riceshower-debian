@@ -331,7 +331,9 @@ Tất cả lệnh đều có thể nhận `--dry-run` ở cấp global để xem
 | `./install.sh uninstall` | Gỡ file component được ghi nhận trong state |
 | `./install.sh uninstall --purge` | Gỡ file component và yêu cầu APT remove package đã ghi nhận |
 | `./install.sh boot --dry-run` | Xem kế hoạch cài/sửa GRUB |
-| `./install.sh boot --yes` | Cài/sửa GRUB trên disk được phát hiện hoặc chỉ định |
+| `./install.sh boot --yes` | Cài/sửa GRUB trên disk được phát hiện hoặc chỉ định; tự tải wallpaper từ Dropbox và cấu hình menu |
+
+Khi chạy `boot --yes`, công cụ tải ảnh JPEG từ link Dropbox công khai về `/boot/grub/riceshower-wallpaper.jpg`, kiểm tra chữ ký JPEG, backup `/etc/default/grub` rồi đặt `GRUB_BACKGROUND` và chạy `update-grub`. Nếu Dropbox không truy cập được hoặc ảnh tải lỗi, công cụ cảnh báo và tiếp tục cài GRUB mà không thay đổi wallpaper hiện tại. `boot --dry-run` không tải ảnh và không ghi cấu hình.
 
 Ví dụ chọn nhiều profile:
 
