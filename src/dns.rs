@@ -17,6 +17,8 @@ const DNSMASQ_UNIT: &str = "/etc/systemd/system/riceshower-dnsmasq.service";
 const DNS_MONITOR_SCRIPT_PATH: &str = "/usr/libexec/riceshower-dns-monitor";
 const DNS_MONITOR_UNIT: &str = "/etc/systemd/system/riceshower-dns-monitor.service";
 const DNS_MONITOR_TIMER: &str = "/etc/systemd/system/riceshower-dns-monitor.timer";
+const DNS_RUNTIME_UPSTREAMS: &str = "/run/riceshower-dnsmasq-upstreams.conf";
+const DNS_RUNTIME_STATE: &str = "/run/riceshower-dns-monitor.state";
 const RESOLVED_DROP_IN: &str =
     "/etc/systemd/system/systemd-resolved.service.d/90-riceshower-dns.conf";
 const CLOUDFLARE_MARKER: &str = "# Managed by riceshower-debian: Cloudflare DoH";
@@ -857,13 +859,26 @@ pub fn configure_cloudflare(
             &["disable", "--now", "riceshower-dnscrypt-quad9.service"],
         );
         let rollback = restore_snapshots(runner, &snapshots);
+        let runtime_cleanup = remove_runtime_state(runner);
         let _ = runner.run("systemctl", &["daemon-reload"]);
         let _ = runner.run("systemctl", &["restart", "systemd-resolved.service"]);
-        return match rollback {
-            Ok(()) => Err(error).context("DNS setup failed; previous resolver files were restored"),
-            Err(rollback_error) => Err(error).context(format!(
-                "DNS setup failed and automatic rollback was incomplete: {rollback_error:#}"
-            )),
+        return match (rollback, runtime_cleanup) {
+            (Ok(()), Ok(())) => {
+                Err(error).context("DNS setup failed; previous resolver files were restored")
+            }
+            (restore_result, cleanup_result) => {
+                let restore_detail = restore_result
+                    .err()
+                    .map(|failure| format!("snapshot restore: {failure:#}"))
+                    .unwrap_or_default();
+                let cleanup_detail = cleanup_result
+                    .err()
+                    .map(|failure| format!("runtime cleanup: {failure:#}"))
+                    .unwrap_or_default();
+                Err(error).context(format!(
+                    "DNS setup failed and automatic rollback was incomplete: {restore_detail} {cleanup_detail}"
+                ))
+            }
         };
     }
     Ok(())
@@ -903,6 +918,14 @@ fn remove_managed_file(runner: &dyn Runner, path: &str, expected: &[&str]) -> Re
         bail!("removing {path} failed: {}", output.stderr.trim());
     }
     Ok(false)
+}
+
+fn remove_runtime_state(runner: &dyn Runner) -> Result<()> {
+    let output = runner.run("rm", &["-f", DNS_RUNTIME_UPSTREAMS, DNS_RUNTIME_STATE])?;
+    if !output.success {
+        bail!("removing temporary DNS runtime state failed: {}", output.stderr.trim());
+    }
+    Ok(())
 }
 
 pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
@@ -962,6 +985,7 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
             };
             preserved |= remove_managed_file(runner, path, alternatives)?;
         }
+        remove_runtime_state(runner)?;
     }
 
     let state_content = match fs::read_to_string(DNS_STATE) {
