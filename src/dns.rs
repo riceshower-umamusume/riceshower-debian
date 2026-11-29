@@ -474,7 +474,17 @@ pub fn configure_cloudflare(
             "riceshower-dnscrypt-cloudflare.service",
             "riceshower-dnscrypt-quad9.service",
         ] {
-            let output = runner.run("systemctl", &["enable", "--now", unit])?;
+            let active = runner.run("systemctl", &["is-active", "--quiet", unit])?;
+            let output = if active.success {
+                let enabled = runner.run("systemctl", &["enable", unit])?;
+                if !enabled.success {
+                    eprintln!("warning: {unit} could not be enabled: {}", enabled.stderr.trim());
+                    continue;
+                }
+                runner.run("systemctl", &["restart", unit])?
+            } else {
+                runner.run("systemctl", &["enable", "--now", unit])?
+            };
             if !output.success {
                 eprintln!("warning: {unit} could not start: {}", output.stderr.trim());
             }
@@ -495,10 +505,25 @@ pub fn configure_cloudflare(
             bail!("both encrypted DNS upstreams are unavailable");
         }
 
-        let output = runner.run(
+        let dnsmasq_active = runner.run(
             "systemctl",
-            &["enable", "--now", "riceshower-dnsmasq.service"],
+            &["is-active", "--quiet", "riceshower-dnsmasq.service"],
         )?;
+        let output = if dnsmasq_active.success {
+            let enabled = runner.run(
+                "systemctl",
+                &["enable", "riceshower-dnsmasq.service"],
+            )?;
+            if !enabled.success {
+                bail!("enabling RiceShower DNS failover proxy failed: {}", enabled.stderr.trim());
+            }
+            runner.run("systemctl", &["restart", "riceshower-dnsmasq.service"])?
+        } else {
+            runner.run(
+                "systemctl",
+                &["enable", "--now", "riceshower-dnsmasq.service"],
+            )?
+        };
         if !output.success {
             bail!(
                 "starting RiceShower DNS failover proxy failed: {}",
