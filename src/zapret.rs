@@ -80,12 +80,18 @@ fn restore_snapshots(runner: &dyn Runner, snapshots: &[(String, Option<String>)]
     for (path, backup) in snapshots.iter().rev() {
         let output = runner.run("rm", &["-f", path])?;
         if !output.success {
-            bail!("removing {path} during rollback failed: {}", output.stderr.trim());
+            bail!(
+                "removing {path} during rollback failed: {}",
+                output.stderr.trim()
+            );
         }
         if let Some(backup) = backup {
             let output = runner.run("cp", &["-a", backup, path])?;
             if !output.success {
-                bail!("restoring {path} from {backup} failed: {}", output.stderr.trim());
+                bail!(
+                    "restoring {path} from {backup} failed: {}",
+                    output.stderr.trim()
+                );
             }
         }
     }
@@ -118,7 +124,10 @@ fn write_managed_file(runner: &dyn Runner, path: &str, content: &str) -> Result<
     }
     let output = runner.run("chmod", &["0644", &temporary])?;
     if !output.success {
-        bail!("setting permissions on {temporary} failed: {}", output.stderr.trim());
+        bail!(
+            "setting permissions on {temporary} failed: {}",
+            output.stderr.trim()
+        );
     }
     let output = runner.run("mv", &[temporary.as_str(), path])?;
     if !output.success {
@@ -133,23 +142,44 @@ fn ensure_source(runner: &dyn Runner) -> Result<String> {
     if !release_exists {
         let output = runner.run("mkdir", &["-p", &format!("{ROOT}/releases")])?;
         if !output.success {
-            bail!("creating zapret2 release directory failed: {}", output.stderr.trim());
+            bail!(
+                "creating zapret2 release directory failed: {}",
+                output.stderr.trim()
+            );
         }
         let output = runner.run("git", &["init", &release])?;
         if !output.success {
-            bail!("initializing zapret2 source failed: {}", output.stderr.trim());
+            bail!(
+                "initializing zapret2 source failed: {}",
+                output.stderr.trim()
+            );
         }
-        let output = runner.run("git", &["-C", &release, "remote", "add", "origin", UPSTREAM])?;
+        let output = runner.run(
+            "git",
+            &["-C", &release, "remote", "add", "origin", UPSTREAM],
+        )?;
         if !output.success {
             bail!("adding zapret2 upstream failed: {}", output.stderr.trim());
         }
-        let output = runner.run("git", &["-C", &release, "fetch", "--depth=1", "origin", COMMIT])?;
+        let output = runner.run(
+            "git",
+            &["-C", &release, "fetch", "--depth=1", "origin", COMMIT],
+        )?;
         if !output.success {
-            bail!("fetching pinned zapret2 source failed: {}", output.stderr.trim());
+            bail!(
+                "fetching pinned zapret2 source failed: {}",
+                output.stderr.trim()
+            );
         }
-        let output = runner.run("git", &["-C", &release, "checkout", "--detach", "FETCH_HEAD"])?;
+        let output = runner.run(
+            "git",
+            &["-C", &release, "checkout", "--detach", "FETCH_HEAD"],
+        )?;
         if !output.success {
-            bail!("checking out pinned zapret2 source failed: {}", output.stderr.trim());
+            bail!(
+                "checking out pinned zapret2 source failed: {}",
+                output.stderr.trim()
+            );
         }
     } else {
         if !exists(runner, &format!("{release}/.git"))? {
@@ -157,24 +187,44 @@ fn ensure_source(runner: &dyn Runner) -> Result<String> {
         }
         let status = runner.run(
             "git",
-            &["-C", &release, "status", "--porcelain", "--untracked-files=no"],
+            &[
+                "-C",
+                &release,
+                "status",
+                "--porcelain",
+                "--untracked-files=no",
+            ],
         )?;
         if !status.success || !status.stdout.trim().is_empty() {
             bail!("zapret2 source at {release} has local tracked changes; preserving it");
         }
         let head = runner.run("git", &["-C", &release, "rev-parse", "HEAD"])?;
         if !head.success {
-            bail!("cannot inspect zapret2 source revision: {}", head.stderr.trim());
+            bail!(
+                "cannot inspect zapret2 source revision: {}",
+                head.stderr.trim()
+            );
         }
         if head.stdout.trim() != COMMIT {
-            let output = runner.run("git", &["-C", &release, "fetch", "--depth=1", "origin", COMMIT])?;
+            let output = runner.run(
+                "git",
+                &["-C", &release, "fetch", "--depth=1", "origin", COMMIT],
+            )?;
             if !output.success {
-                bail!("fetching pinned zapret2 source failed: {}", output.stderr.trim());
+                bail!(
+                    "fetching pinned zapret2 source failed: {}",
+                    output.stderr.trim()
+                );
             }
-            let output =
-                runner.run("git", &["-C", &release, "checkout", "--detach", "FETCH_HEAD"])?;
+            let output = runner.run(
+                "git",
+                &["-C", &release, "checkout", "--detach", "FETCH_HEAD"],
+            )?;
             if !output.success {
-                bail!("updating pinned zapret2 source failed: {}", output.stderr.trim());
+                bail!(
+                    "updating pinned zapret2 source failed: {}",
+                    output.stderr.trim()
+                );
             }
         }
     }
@@ -196,7 +246,12 @@ fn ensure_source(runner: &dyn Runner) -> Result<String> {
 fn ensure_current_link(runner: &dyn Runner, release: &str) -> Result<()> {
     if exists(runner, CURRENT)? {
         let current = runner.run("readlink", &["-f", CURRENT])?;
-        if !current.success || !current.stdout.trim().starts_with(&format!("{ROOT}/releases/")) {
+        if !current.success
+            || !current
+                .stdout
+                .trim()
+                .starts_with(&format!("{ROOT}/releases/"))
+        {
             bail!("{CURRENT} is not a RiceShower-managed release link; preserving it");
         }
         if current.stdout.trim() == release {
@@ -206,11 +261,17 @@ fn ensure_current_link(runner: &dyn Runner, release: &str) -> Result<()> {
     let temporary = format!("{ROOT}/current.riceshower-tmp");
     let output = runner.run("ln", &["-sfn", release, &temporary])?;
     if !output.success {
-        bail!("creating zapret2 release link failed: {}", output.stderr.trim());
+        bail!(
+            "creating zapret2 release link failed: {}",
+            output.stderr.trim()
+        );
     }
     let output = runner.run("mv", &["-Tf", &temporary, CURRENT])?;
     if !output.success {
-        bail!("activating zapret2 release link failed: {}", output.stderr.trim());
+        bail!(
+            "activating zapret2 release link failed: {}",
+            output.stderr.trim()
+        );
     }
     Ok(())
 }
@@ -268,7 +329,10 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
         if !output.success {
             bail!("systemd daemon-reload failed: {}", output.stderr.trim());
         }
-        let output = runner.run("systemctl", &["enable", "--now", "riceshower-zapret2.service"])?;
+        let output = runner.run(
+            "systemctl",
+            &["enable", "--now", "riceshower-zapret2.service"],
+        )?;
         if !output.success {
             bail!("starting zapret2 failed: {}", output.stderr.trim());
         }
@@ -285,7 +349,10 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
     })();
 
     if let Err(error) = apply_result {
-        let _ = runner.run("systemctl", &["disable", "--now", "riceshower-zapret2.service"]);
+        let _ = runner.run(
+            "systemctl",
+            &["disable", "--now", "riceshower-zapret2.service"],
+        );
         let rollback = restore_snapshots(runner, &snapshots);
         let _ = runner.run("systemctl", &["daemon-reload"]);
         return match rollback {
@@ -302,7 +369,10 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
     if !exists(runner, UNIT)? {
         return Ok(false);
     }
-    let output = runner.run("systemctl", &["disable", "--now", "riceshower-zapret2.service"])?;
+    let output = runner.run(
+        "systemctl",
+        &["disable", "--now", "riceshower-zapret2.service"],
+    )?;
     if !output.success {
         bail!("stopping zapret2 failed: {}", output.stderr.trim());
     }
@@ -321,10 +391,18 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
     }
     if exists(runner, CURRENT)? {
         let current = runner.run("readlink", &["-f", CURRENT])?;
-        if current.success && current.stdout.trim().starts_with(&format!("{ROOT}/releases/")) {
+        if current.success
+            && current
+                .stdout
+                .trim()
+                .starts_with(&format!("{ROOT}/releases/"))
+        {
             let output = runner.run("rm", &["-f", CURRENT])?;
             if !output.success {
-                bail!("removing managed zapret2 release link failed: {}", output.stderr.trim());
+                bail!(
+                    "removing managed zapret2 release link failed: {}",
+                    output.stderr.trim()
+                );
             }
         } else {
             println!("zapret2: preserving unmanaged release link {CURRENT}");
@@ -336,7 +414,9 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
         bail!("systemd daemon-reload failed: {}", output.stderr.trim());
     }
     if exists(runner, CONFIG)? {
-        println!("zapret2: keeping /etc/zapret2/config and source releases for user rollback/tuning");
+        println!(
+            "zapret2: keeping /etc/zapret2/config and source releases for user rollback/tuning"
+        );
         preserved = true;
     }
     Ok(preserved)
