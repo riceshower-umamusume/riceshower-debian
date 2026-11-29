@@ -480,20 +480,14 @@ pub(super) fn wizard(
     }
 
     let (components, profiles, greeter, selected_apps) = if yes {
-        let components = manifest
-            .ecosystem
-            .components
-            .iter()
-            .filter(|id| id.as_str() != "noctalia-greeter")
-            .cloned()
-            .collect::<Vec<_>>();
-        (components, Vec::new(), false, Vec::new())
+        let components = manifest.ecosystem.components.clone();
+        let greeter = components.iter().any(|id| id == "noctalia-greeter");
+        (components, Vec::new(), greeter, Vec::new())
     } else {
         let component_choices = manifest
             .ecosystem
             .components
             .iter()
-            .filter(|id| id.as_str() != "noctalia-greeter")
             .filter_map(|id| {
                 manifest.components.get(id).map(|component| Choice {
                     value: id.clone(),
@@ -502,10 +496,9 @@ pub(super) fn wizard(
                 })
             })
             .collect::<Vec<_>>();
-        let component_defaults = component_choices
-            .iter()
-            .map(|choice| choice.value != "noctalia-greeter")
-            .collect::<Vec<_>>();
+        // The complete Noctalia ecosystem, including its Greeter, is selected
+        // by default. Users can opt out of any component by unticking it.
+        let component_defaults = vec![true; component_choices.len()];
         let selected = multi_select(
             "1/4 · Select Noctalia components",
             &component_choices,
@@ -534,7 +527,7 @@ pub(super) fn wizard(
             .map(|choice| choice.value == "all")
             .collect::<Vec<_>>();
         let selected = multi_select(
-            "2/4 · Select software profiles",
+            "2/3 · Select software profiles",
             &profile_choices,
             &profile_defaults,
         )?
@@ -547,16 +540,7 @@ pub(super) fn wizard(
             .map(|i| profile_choices[i].value.clone())
             .collect::<Vec<_>>();
 
-        let greeter_choices = vec![Choice {
-            value: "greeter".into(),
-            label: "Noctalia Greeter".into(),
-            description:
-                "Opt-in login screen integration; may change the display manager for the next boot"
-                    .into(),
-        }];
-        let greeter = !multi_select("3/4 · Optional login manager", &greeter_choices, &[false])?
-            .context("wizard cancelled")?
-            .is_empty();
+        let greeter = components.iter().any(|id| id == "noctalia-greeter");
 
         let available_apps = apps::load(apps_dir)?;
         let app_choices = available_apps
@@ -568,7 +552,7 @@ pub(super) fn wizard(
             })
             .collect::<Vec<_>>();
         let selected = multi_select(
-            "4/4 · Optional applications",
+            "3/3 · Optional applications",
             &app_choices,
             &vec![false; app_choices.len()],
         )?
@@ -685,17 +669,11 @@ mod tests {
     }
 
     #[test]
-    fn default_wizard_selection_skips_opt_in_greeter() {
+    fn default_wizard_selection_includes_greeter_with_ecosystem() {
         let manifest =
             crate::manifest::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("manifest")).unwrap();
-        let defaults = manifest
-            .ecosystem
-            .components
-            .iter()
-            .filter(|id| id.as_str() != "noctalia-greeter")
-            .cloned()
-            .collect::<Vec<_>>();
+        let defaults = manifest.ecosystem.components.clone();
         assert!(!defaults.is_empty());
-        assert!(!defaults.iter().any(|id| id == "noctalia-greeter"));
+        assert!(defaults.iter().any(|id| id == "noctalia-greeter"));
     }
 }
