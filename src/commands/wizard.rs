@@ -499,6 +499,13 @@ mod tests {
     use super::*;
 
     #[test]
+    fn fit_text_keeps_short_values_and_truncates_long_values() {
+        assert_eq!(fit_text("short", 8), "short");
+        assert_eq!(fit_text("long-value", 5), "long…");
+        assert_eq!(fit_text("abcdef", 1), "…");
+    }
+
+    #[test]
     fn default_wizard_selection_skips_opt_in_greeter() {
         let manifest =
             crate::manifest::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("manifest")).unwrap();
