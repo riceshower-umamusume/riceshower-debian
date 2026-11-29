@@ -222,7 +222,7 @@ fn dns_monitor_unit() -> &'static str {
 [Unit]
 Description=RiceShower active DoH upstream health check
 Wants=network-online.target
-After=network-online.target riceshower-dnsmasq.service
+After=network-online.target
 
 [Service]
 Type=oneshot
@@ -1227,6 +1227,7 @@ mod tests {
         assert!(config.contains("strict-order"));
         assert!(config.contains("proxy-dnssec"));
         assert!(dns_monitor_unit().contains("Type=oneshot"));
+        assert!(!dns_monitor_unit().contains("After=network-online.target riceshower-dnsmasq.service"));
         assert!(dns_monitor_timer().contains("OnUnitActiveSec=30s"));
         assert!(DNS_MONITOR_SCRIPT.contains("primary_successes"));
         assert!(DNS_MONITOR_SCRIPT.contains("dig -p 5353"));
