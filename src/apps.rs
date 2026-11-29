@@ -460,7 +460,10 @@ pub fn install(directory: &Path, id: &str, dry_run: bool, runner: &dyn Runner) -
             InstalledApp {
                 kind: app.kind,
                 version: version.clone(),
-                reference: app.git_commit.or(app.git_ref).unwrap_or_else(|| version.clone()),
+                reference: app
+                    .git_commit
+                    .or(app.git_ref)
+                    .unwrap_or_else(|| version.clone()),
                 architecture: arch,
                 installed_at: format!("{:?}", std::time::SystemTime::now()),
             },
