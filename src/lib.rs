@@ -18,6 +18,7 @@ pub mod process;
 mod profile;
 pub mod shell;
 pub mod source;
+pub mod zapret;
 mod state;
 mod system;
 mod version;
