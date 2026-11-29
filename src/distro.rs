@@ -46,7 +46,10 @@ fn installed_apt_suite() -> Option<&'static str> {
             }
         }
     }
-    let mut found = None;
+
+    let mut has_sid = false;
+    let mut has_testing = false;
+    let mut has_stable = false;
     for path in paths {
         let Ok(content) = fs::read_to_string(path) else {
             continue;
@@ -64,15 +67,26 @@ fn installed_apt_suite() -> Option<&'static str> {
             };
             for token in tokens {
                 match token.to_ascii_lowercase().as_str() {
-                    "unstable" | "sid" => return Some("unstable"),
-                    "testing" | "forky" => found = Some("testing"),
-                    "stable" | "trixie" => found = found.or(Some("stable")),
+                    "unstable" | "sid" => has_sid = true,
+                    "testing" | "forky" => has_testing = true,
+                    "stable" | "trixie" => has_stable = true,
                     _ => {}
                 }
             }
         }
     }
-    found
+
+    let suite_count = [has_sid, has_testing, has_stable]
+        .into_iter()
+        .filter(|present| *present)
+        .count();
+    match (suite_count, has_sid, has_testing, has_stable) {
+        (0, _, _, _) => None,
+        (1, true, _, _) => Some("unstable"),
+        (1, _, true, _) => Some("testing"),
+        (1, _, _, true) => Some("stable"),
+        _ => Some("mixed"),
+    }
 }
 
 fn debian_suite(values: &BTreeMap<String, String>) -> &'static str {
@@ -87,6 +101,8 @@ fn debian_suite(values: &BTreeMap<String, String>) -> &'static str {
             "unstable" | "sid" => "debian-sid",
             "testing" | "forky" => "debian-testing",
             "stable" | "trixie" => "debian-stable",
+            // Mixed APT suites are ambiguous; keep the host unsupported so
+            // installation cannot silently select Sid from a mixed setup.
             _ => "debian",
         };
     }
@@ -135,6 +151,14 @@ pub fn detect_distro(values: &BTreeMap<String, String>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mixed_apt_suites_are_not_misclassified_as_sid() {
+        let mixed = parse_os_release(
+            "ID=debian\\nVERSION_ID=14\\nVERSION_CODENAME=forky\\nDEBIAN_SUITE=mixed\\n",
+        );
+        assert_eq!(detect_distro(&mixed), "debian");
+    }
 
     #[test]
     fn detects_debian_suites() {
