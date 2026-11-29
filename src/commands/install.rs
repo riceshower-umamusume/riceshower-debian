@@ -116,6 +116,9 @@ pub(super) fn install_plan(
             "dry-run: would install packages, build {} component(s) and deploy to /usr/local, then apply dotfiles",
             resolved.components.len()
         );
+        if !options.no_greeter {
+            println!("dry-run: would configure greetd, switch to graphical.target and enable Noctalia Greeter");
+        }
         println!("dry-run: no changes made");
         return Ok(());
     }
@@ -242,6 +245,9 @@ pub(super) fn install_plan(
         false,
     )?;
     super::config::config(dotfiles_dir, false)?;
+    if !options.no_greeter {
+        crate::greetd::configure(&sudo, false)?;
+    }
     println!("install complete");
     Ok(())
 }
