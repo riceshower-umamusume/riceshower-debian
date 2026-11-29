@@ -78,6 +78,62 @@ fn fit_text(value: &str, width: usize) -> String {
     characters[..width - 1].iter().collect::<String>() + "…"
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct SystemOverview {
+    os: String,
+    cpu: String,
+    gpu: String,
+    storage: String,
+    wan_ip: String,
+}
+
+fn cpu_summary(cpuinfo: &str) -> String {
+    let model = cpuinfo.lines().find_map(|line| {
+        let (key, value) = line.split_once(':')?;
+        matches!(key.trim(), "model name" | "Hardware" | "Processor")
+            .then(|| value.trim().to_string())
+    }).unwrap_or_else(|| "Unknown CPU".to_string());
+    let threads = cpuinfo.lines().filter(|line| line.starts_with("processor") && line.contains(':')).count();
+    let cores = cpuinfo.lines().find_map(|line| {
+        let (key, value) = line.split_once(':')?;
+        (key.trim() == "cpu cores").then(|| value.trim().to_string())
+    });
+    match (cores, threads) {
+        (Some(cores), count) if count > 0 => format!("{model} ({cores}C/{count}T)"),
+        (_, count) if count > 0 => format!("{model} ({count} threads)"),
+        _ => model,
+    }
+}
+
+fn root_storage_summary(df_output: &str) -> String {
+    let Some(line) = df_output.lines().rev().find(|line| line.split_whitespace().last() == Some("/")) else {
+        return "Unavailable".into();
+    };
+    let fields = line.split_whitespace().collect::<Vec<_>>();
+    if fields.len() < 6 { return "Unavailable".into(); }
+    format!("{} total · {} free · {} used", fields[1], fields[3], fields[4])
+}
+
+fn collect_system_overview(os_name: &str, gpu_name: &str, runner: &dyn crate::process::Runner) -> SystemOverview {
+    let cpu = std::fs::read_to_string("/proc/cpuinfo").map(|text| cpu_summary(&text))
+        .unwrap_or_else(|_| "Unknown CPU".into());
+    let storage = runner.run_with_timeout("df", &["-hP", "/"], std::time::Duration::from_secs(2))
+        .ok().filter(|output| output.success).map(|output| root_storage_summary(&output.stdout))
+        .unwrap_or_else(|| "Unavailable".into());
+    let wan_ip = runner.run_with_timeout(
+        "curl",
+        &["-4", "-fsS", "--connect-timeout", "2", "--max-time", "3", "https://api.ipify.org"],
+        std::time::Duration::from_secs(4),
+    ).ok().filter(|output| output.success).map(|output| output.stdout.trim().to_string())
+        .filter(|value| value.parse::<std::net::Ipv4Addr>().is_ok())
+        .unwrap_or_else(|| "Unavailable".into());
+    SystemOverview { os: os_name.to_string(), cpu, gpu: gpu_name.to_string(), storage, wan_ip }
+}
+
+thread_local! {
+    static WIZARD_OVERVIEW: std::cell::RefCell<Option<SystemOverview>> = const { std::cell::RefCell::new(None) };
+}
+
 fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Option<Vec<usize>>> {
     if choices.is_empty() {
         return Ok(Some(Vec::new()));
@@ -93,7 +149,7 @@ fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Op
     let mut offset = 0usize;
 
     loop {
-        let visible_rows = height.saturating_sub(14).max(1);
+        let visible_rows = height.saturating_sub(20).max(1);
         if cursor < offset {
             offset = cursor;
         } else if cursor >= offset + visible_rows {
@@ -130,6 +186,13 @@ fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Op
             "",
             pad = inner.saturating_sub(22)
         )?;
+        let overview = WIZARD_OVERVIEW.with(|value| value.borrow().clone());
+        if let Some(info) = overview {
+            for (label, value) in [("OS", info.os.as_str()), ("CPU", info.cpu.as_str()), ("GPU", info.gpu.as_str()), ("Disk /", info.storage.as_str()), ("WAN", info.wan_ip.as_str())] {
+                let line = fit_text(&format!("  {label:<6} {value}"), inner.saturating_sub(2));
+                writeln!(out, "\x1b[1;36m│\x1b[0m {}{:pad$}\x1b[1;36m│\x1b[0m", line, "", pad = inner.saturating_sub(line.chars().count() + 1))?;
+            }
+        }
         writeln!(out, "\x1b[1;36m├{}┤\x1b[0m", rule)?;
         let step = title.split('·').next().unwrap_or(title).trim();
         let title_line = fit_text(title, inner);
@@ -332,6 +395,10 @@ pub(super) fn wizard(
         println!("suite: {} (tier {})", version.id, version.tier);
     }
     let detected = hardware::detect(&SystemRunner)?;
+    let gpu_summary = detected.gpu_devices.first().map(|device| format!("{} {} ({})", device.vendor, device.device_id.as_deref().unwrap_or("device id unknown"), device.driver.as_deref().unwrap_or("driver unknown"))).unwrap_or_else(|| detected.gpu.to_string());
+    let os_name = os.get("PRETTY_NAME").map(String::as_str).unwrap_or(&distro_id);
+    let overview = collect_system_overview(os_name, &gpu_summary, &SystemRunner);
+    WIZARD_OVERVIEW.with(|value| *value.borrow_mut() = Some(overview));
     println!("gpu: {}", detected.gpu);
     for device in &detected.gpu_devices {
         println!(
@@ -512,6 +579,18 @@ mod tests {
     use super::*;
 
     #[test]
+    #[test]
+    fn cpu_summary_reports_model_and_core_counts() {
+        let info = "processor : 0\nmodel name : Example CPU\ncpu cores : 4\nprocessor : 1\n";
+        assert_eq!(cpu_summary(info), "Example CPU (4C/2T)");
+    }
+
+    #[test]
+    fn root_storage_summary_parses_df_output() {
+        let output = "Filesystem Size Used Avail Use% Mounted on\n/dev/sda2 100G 40G 60G 40% /\n";
+        assert_eq!(root_storage_summary(output), "100G total · 60G free · 40% used");
+    }
+
     fn fit_text_keeps_short_values_and_truncates_long_values() {
         assert_eq!(fit_text("short", 8), "short");
         assert_eq!(fit_text("long-value", 5), "long…");
