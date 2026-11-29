@@ -39,6 +39,15 @@ pub(super) fn uninstall_plan(distro: &DistroManifest, dry_run: bool, purge: bool
     println!("  distro: {} ({})", distro.name, distro.id);
     println!("  installed components: {}", saved.components.len());
     println!("  tracked files: {}", files.len());
+    println!("  tracked packages: {}", saved.packages.len());
+    println!(
+        "  package ownership: {}",
+        if saved.package_ownership_tracked {
+            "verified"
+        } else {
+            "legacy/unknown"
+        }
+    );
     println!("  legacy/unhashed files will be preserved");
     println!("  purge dependencies: {purge}");
     for (file, expected) in &files {
