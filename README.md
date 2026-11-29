@@ -82,7 +82,7 @@ cd riceshower-debian
 ./install.sh install --yes --greeter --latest
 ```
 
-Lệnh `./install.sh` hoặc `./install.sh wizard` mở TUI tương tác bằng bàn phím: chọn từng component, profile, Greeter (opt-in) và ứng dụng tùy chọn. Dùng ↑/↓ để di chuyển, Space để bật/tắt, Enter để tiếp tục, `a`/`n` để chọn/bỏ chọn tất cả và `q` để hủy. Wizard hiển thị kế hoạch trước khi hỏi xác nhận cài đặt. Không có lựa chọn nào bị cài ngầm; Greeter và app catalog mặc định không được chọn.
+Lệnh `./install.sh` hoặc `./install.sh wizard` mở TUI tương tác bằng bàn phím: chọn component trong toàn bộ hệ sinh thái Noctalia (bao gồm Greeter), profile và ứng dụng tùy chọn. Mặc định cả 5 component Noctalia đều được tick; bỏ tick Greeter nếu không muốn cài màn hình đăng nhập. Dùng ↑/↓ để di chuyển, Space để bật/tắt, Enter để tiếp tục, `a`/`n` để chọn/bỏ chọn tất cả và `q` để hủy. Wizard hiển thị kế hoạch trước khi hỏi xác nhận cài đặt. App catalog vẫn mặc định không được chọn.
 
 `./install.sh --dry-run` mở cùng TUI và chỉ kiểm tra/in kế hoạch. `./install.sh --yes` dùng mặc định đã tài liệu hóa (tất cả component trừ Greeter, profile `all`, không cài app tùy chọn) mà không hỏi tương tác. Lệnh `install --yes` vẫn là đường CLI không tương tác.
 
@@ -340,7 +340,7 @@ Ví dụ chọn nhiều profile:
 ./install.sh install --yes --profile base,terminal
 ```
 
-Lưu ý: profile chỉ chọn nhóm package/source tools; component Noctalia vẫn được chọn theo install plan. Component Greeter vẫn opt-in qua `--greeter`.
+Lưu ý: profile chỉ chọn nhóm package/source tools; component Noctalia được chọn riêng trong bước đầu của Wizard. Wizard mặc định chọn cả Greeter; với CLI không tương tác, Greeter vẫn cần bật rõ ràng bằng `--greeter`.
 
 ## Cập nhật, sửa chữa và gỡ cài đặt
 
@@ -352,7 +352,7 @@ Lưu ý: profile chỉ chọn nhóm package/source tools; component Noctalia v�
 
 ### Repair
 
-`repair` chạy lại install plan theo lockfile hiện tại. Nếu state ghi nhận Greeter đã được cài opt-in, `update` và `repair` sẽ tiếp tục build/deploy Greeter; nếu chưa cài thì vẫn bỏ qua.
+`repair` chạy lại install plan theo lockfile hiện tại. Nếu state ghi nhận Greeter đã được cài, `update` và `repair` sẽ tiếp tục build/deploy Greeter; nếu chưa cài thì vẫn bỏ qua.
 
 ### Uninstall
 

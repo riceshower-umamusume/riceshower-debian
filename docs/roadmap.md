@@ -54,7 +54,7 @@ Giai đoạn 4 — Stable private dependency builder
 - [x] Wizard mặc định (không subcommand): distro/GPU/output/DNS/dotfiles/apps.
 - [x] `--dry-run` in kế hoạch; `--yes` áp dụng dotfiles/display.
 - [x] Wizard `--yes` chạy luôn full install.
-- [x] Greeter opt-in `--greeter`; mặc định bỏ qua; không tự đổi DM.
+- [x] Greeter được chọn mặc định cùng 5 component trong Wizard; có thể bỏ tick; không tự đổi DM.
 - [ ] PAM/getty rollback-safe trên máy thật.
 
 ## Giai đoạn 7 — Update/repair/uninstall

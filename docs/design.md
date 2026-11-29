@@ -33,7 +33,7 @@ Tài liệu này ghi các quyết định đã chốt cho repo mới. Repo cũ v
 
 - Mặc định là wizard; `--yes` chạy hoàn toàn tự động với default đã ghi trong README.
 - Sudo một lần qua kitty popup nếu có; fallback terminal.
-- Greeter là opt-in `--greeter`; mặc định không đổi display manager, không bật
+- Trong Wizard, Greeter được chọn mặc định cùng hệ sinh thái; người dùng có thể bỏ tick. CLI không tương tác vẫn yêu cầu `--greeter`. Không tự đổi display manager, không bật
   greetd/Noctalia Greeter, không disable getty.
 - Không tự migrate/xoá bản Noctalia cũ ở `/usr` trên host hiện tại. Test v1 trên VM
   sạch Debian stable/testing/sid.
