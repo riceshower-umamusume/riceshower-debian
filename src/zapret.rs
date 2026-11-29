@@ -350,9 +350,6 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
         .is_ok_and(|output| output.success);
     let mut runtime_start_attempted = false;
     let mut snapshots = Vec::new();
-    for path in [CONFIG, DOH_EXCLUDE, UNIT, CURRENT] {
-        snapshots.push((path.to_string(), snapshot_path(runner, path)?));
-    }
 
     let apply_result = (|| -> Result<()> {
         let release = ensure_source(runner)?;
@@ -360,28 +357,71 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
             .with_context(|| format!("reading {release}/config.default"))?;
         let generated_config = config_from_upstream(&default_config)?;
 
-        if let Ok(existing) = fs::read_to_string(CONFIG) {
+        let existing_config = if exists(runner, CONFIG)? {
+            Some(fs::read_to_string(CONFIG).with_context(|| format!("reading {CONFIG}"))?)
+        } else {
+            None
+        };
+        if let Some(existing) = existing_config.as_deref() {
             if !existing.contains(MARKER) {
                 bail!("{CONFIG} already exists and is not managed by RiceShower; preserving it");
             }
-            if !assignment_is_enabled(&existing, "NFQWS2_ENABLE", "1")
-                || !assignment_is_enabled(&existing, "FWTYPE", "nftables")
+            if !assignment_is_enabled(existing, "NFQWS2_ENABLE", "1")
+                || !assignment_is_enabled(existing, "FWTYPE", "nftables")
                 || !existing.contains("riceshower-doh-exclude.txt")
             {
                 bail!("{CONFIG} must enable NFQWS2 with nftables and exclude the DoH upstream list; preserving it");
             }
-        } else {
-            write_managed_file(runner, CONFIG, &generated_config)?;
         }
-        let active_config =
-            fs::read_to_string(CONFIG).with_context(|| format!("reading {CONFIG}"))?;
-        if let Ok(existing) = fs::read_to_string(DOH_EXCLUDE) {
+
+        let existing_unit = if exists(runner, UNIT)? {
+            Some(fs::read_to_string(UNIT).with_context(|| format!("reading {UNIT}"))?)
+        } else {
+            None
+        };
+        if existing_unit.as_deref().is_some_and(|current| current != unit_content()) {
+            bail!("{UNIT} already exists with custom content; preserving it");
+        }
+
+        let existing_exclude = if exists(runner, DOH_EXCLUDE)? {
+            Some(fs::read_to_string(DOH_EXCLUDE).with_context(|| format!("reading {DOH_EXCLUDE}"))?)
+        } else {
+            None
+        };
+        if let Some(existing) = existing_exclude.as_deref() {
             if !existing.contains("1.0.0.1") || !existing.contains("9.9.9.10") {
                 bail!("{DOH_EXCLUDE} must exclude the configured Cloudflare and Quad9 DoH IPs; preserving it");
             }
-        } else {
+        }
+
+        if exists(runner, CURRENT)? {
+            let current = runner.run("readlink", &["-f", CURRENT])?;
+            if !current.success
+                || !current
+                    .stdout
+                    .trim()
+                    .starts_with(&format!("{ROOT}/releases/"))
+            {
+                bail!("{CURRENT} is not a RiceShower-managed release link; preserving it");
+            }
+        }
+
+        for path in [CONFIG, DOH_EXCLUDE, UNIT, CURRENT] {
+            snapshots.push((path.to_string(), snapshot_path(runner, path)?));
+        }
+
+        if existing_config.is_none() {
+            write_managed_file(runner, CONFIG, &generated_config)?;
+        }
+        if existing_exclude.is_none() {
             write_managed_file(runner, DOH_EXCLUDE, "1.0.0.1\n9.9.9.10\n")?;
         }
+        if existing_unit.is_none() {
+            write_managed_file(runner, UNIT, unit_content())?;
+        }
+
+        let active_config =
+            fs::read_to_string(CONFIG).with_context(|| format!("reading {CONFIG}"))?;
         let nft_table = assignment_value(&active_config, "ZAPRET_NFT_TABLE").unwrap_or("zapret2");
         if nft_table.is_empty()
             || !nft_table
@@ -389,14 +429,6 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
                 .all(|character| character.is_ascii_alphanumeric() || character == '_')
         {
             bail!("invalid ZAPRET_NFT_TABLE value in {CONFIG}; preserving custom configuration");
-        }
-
-        if let Ok(existing) = fs::read_to_string(UNIT) {
-            if existing != unit_content() {
-                bail!("{UNIT} already exists with custom content; preserving it");
-            }
-        } else {
-            write_managed_file(runner, UNIT, unit_content())?;
         }
 
         ensure_current_link(runner, &release)?;
@@ -415,13 +447,13 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
         if !output.success {
             bail!("systemd daemon-reload failed: {}", output.stderr.trim());
         }
+        runtime_start_attempted = true;
         if was_active_before {
             let output = runner.run("systemctl", &["enable", "riceshower-zapret2.service"])?;
             if !output.success {
                 bail!("enabling zapret2 failed: {}", output.stderr.trim());
             }
         }
-        runtime_start_attempted = true;
         let output = if was_active_before {
             runner.run("systemctl", &["restart", "riceshower-zapret2.service"])?
         } else {
@@ -449,7 +481,7 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
             bail!("Zapret2 service is active but nftables table inet {nft_table} is missing");
         }
         println!("zapret2: built from pinned source and enabled with nftables");
-        println!("zapret2: tune ISP-specific strategies with 'sudo env ZAPRET_RW=/etc/zapret2 /opt/riceshower-zapret2/current/blockcheck2.sh'");
+        println!("zapret2: tune ISP-specific strategies with 'sudo systemctl stop riceshower-zapret2.service' then 'sudo env ZAPRET_RW=/etc/zapret2 /opt/riceshower-zapret2/current/blockcheck2.sh'");
         Ok(())
     })();
 
