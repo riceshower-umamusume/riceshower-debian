@@ -54,6 +54,17 @@ fn assignment_is_enabled(config: &str, key: &str, value: &str) -> bool {
     config.lines().any(|line| line.trim() == expected)
 }
 
+fn assignment_value<'a>(config: &'a str, key: &str) -> Option<&'a str> {
+    config.lines().find_map(|line| {
+        let line = line.trim();
+        if line.starts_with('#') {
+            return None;
+        }
+        let (name, value) = line.split_once('=')?;
+        (name.trim() == key).then(|| value.trim().trim_matches('"'))
+    })
+}
+
 fn exists(runner: &dyn Runner, path: &str) -> Result<bool> {
     let file = runner.run("test", &["-e", path])?;
     let link = runner.run("test", &["-L", path])?;
@@ -310,6 +321,16 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
         } else {
             write_managed_file(runner, CONFIG, &generated_config)?;
         }
+        let active_config =
+            fs::read_to_string(CONFIG).with_context(|| format!("reading {CONFIG}"))?;
+        let nft_table = assignment_value(&active_config, "ZAPRET_NFT_TABLE").unwrap_or("zapret2");
+        if nft_table.is_empty()
+            || !nft_table
+                .chars()
+                .all(|character| character.is_ascii_alphanumeric() || character == '_')
+        {
+            bail!("invalid ZAPRET_NFT_TABLE value in {CONFIG}; preserving custom configuration");
+        }
 
         if let Ok(existing) = fs::read_to_string(UNIT) {
             if existing != unit_content() {
@@ -325,6 +346,15 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
             bail!("nftables is unavailable; install the nftables package before enabling zapret2");
         }
         let _ = runner.run("modprobe", &["nfnetlink_queue"]);
+        let was_active = runner
+            .run("systemctl", &["is-active", "--quiet", "riceshower-zapret2.service"])?
+            .success;
+        let table_before = runner.run("nft", &["list", "table", "inet", nft_table])?;
+        if table_before.success && !was_active {
+            bail!(
+                "nftables table inet {nft_table} already exists outside the managed Zapret2 service; refusing to modify it"
+            );
+        }
         let output = runner.run("systemctl", &["daemon-reload"])?;
         if !output.success {
             bail!("systemd daemon-reload failed: {}", output.stderr.trim());
@@ -356,7 +386,18 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
         let rollback = restore_snapshots(runner, &snapshots);
         let _ = runner.run("systemctl", &["daemon-reload"]);
         return match rollback {
-            Ok(()) => Err(error).context("zapret2 setup failed; managed files were rolled back"),
+            Ok(()) => {
+                let previous_active = runner
+                    .run("systemctl", &["is-enabled", "--quiet", "riceshower-zapret2.service"])
+                    .is_ok_and(|output| output.success);
+                if previous_active {
+                    let _ = runner.run(
+                        "systemctl",
+                        &["enable", "--now", "riceshower-zapret2.service"],
+                    );
+                }
+                Err(error).context("zapret2 setup failed; managed files were rolled back")
+            },
             Err(rollback_error) => Err(error).context(format!(
                 "zapret2 setup failed and rollback was incomplete: {rollback_error:#}"
             )),
@@ -433,6 +474,7 @@ mod tests {
         assert!(config.contains("NFQWS2_ENABLE=1"));
         assert!(config.contains("FWTYPE=nftables"));
         assert!(config.contains("MODE_FILTER=none"));
+        assert_eq!(assignment_value(&config, "ZAPRET_NFT_TABLE"), None);
         assert!(config.contains("NFQWS2_PORTS_TCP=80,443"));
     }
 
