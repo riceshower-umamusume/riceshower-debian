@@ -165,7 +165,7 @@ fn read_key() -> Result<Key> {
 fn confirm_install() -> Result<bool> {
     let _terminal = RawTerminal::new()?;
     let mut out = io::stdout().lock();
-    write!(out, "\x1b[2J\x1b[H\x1b[1;36mInstallation summary\x1b[0m\n")?;
+    writeln!(out, "\x1b[2J\x1b[H\x1b[1;36mInstallation summary\x1b[0m")?;
     writeln!(
         out,
         "Press \x1b[1;32mY\x1b[0m to install, \x1b[1;31mN\x1b[0m to cancel."
