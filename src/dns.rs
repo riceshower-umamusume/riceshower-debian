@@ -127,13 +127,20 @@ fn snapshot_path(runner: &dyn Runner, path: &str) -> Result<Option<String>> {
     Ok(Some(backup))
 }
 
-fn restore_snapshots(runner: &dyn Runner, snapshots: &[(String, Option<String>)]) {
+fn restore_snapshots(runner: &dyn Runner, snapshots: &[(String, Option<String>)]) -> Result<()> {
     for (path, backup) in snapshots.iter().rev() {
-        let _ = runner.run("rm", &["-f", path]);
+        let output = runner.run("rm", &["-f", path])?;
+        if !output.success {
+            bail!("removing failed DNS target {path} during rollback: {}", output.stderr.trim());
+        }
         if let Some(backup) = backup {
-            let _ = runner.run("cp", &["-a", backup, path]);
+            let output = runner.run("cp", &["-a", backup, path])?;
+            if !output.success {
+                bail!("restoring {path} from {backup} failed: {}", output.stderr.trim());
+            }
         }
     }
+    Ok(())
 }
 
 fn write_managed_file(runner: &dyn Runner, path: &str, content: &str, marker: &str) -> Result<()> {
@@ -296,10 +303,15 @@ DNSStubListener=yes
     })();
 
     if let Err(error) = apply_result {
-        restore_snapshots(runner, &snapshots);
+        let rollback = restore_snapshots(runner, &snapshots);
         let _ = runner.run("systemctl", &["restart", "dnscrypt-proxy.service"]);
         let _ = runner.run("systemctl", &["restart", "systemd-resolved.service"]);
-        return Err(error).context("DNS setup failed; previous resolver files were restored");
+        return match rollback {
+            Ok(()) => Err(error).context("DNS setup failed; previous resolver files were restored"),
+            Err(rollback_error) => Err(error).context(format!(
+                "DNS setup failed and automatic rollback was incomplete: {rollback_error:#}"
+            )),
+        };
     }
     Ok(())
 }
