@@ -72,9 +72,7 @@ pub(super) fn install_plan(
         if let Some(component) = manifest.components.get(id) {
             println!(
                 "    - {} ({}) @ {}",
-                component.id,
-                component.name,
-                commits[id]
+                component.id, component.name, commits[id]
             );
         }
     }
