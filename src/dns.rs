@@ -512,12 +512,12 @@ pub fn configure_cloudflare(
             &["is-active", "--quiet", "riceshower-dnsmasq.service"],
         )?;
         let output = if dnsmasq_active.success {
-            let enabled = runner.run(
-                "systemctl",
-                &["enable", "riceshower-dnsmasq.service"],
-            )?;
+            let enabled = runner.run("systemctl", &["enable", "riceshower-dnsmasq.service"])?;
             if !enabled.success {
-                bail!("enabling RiceShower DNS failover proxy failed: {}", enabled.stderr.trim());
+                bail!(
+                    "enabling RiceShower DNS failover proxy failed: {}",
+                    enabled.stderr.trim()
+                );
             }
             runner.run("systemctl", &["restart", "riceshower-dnsmasq.service"])?
         } else {
