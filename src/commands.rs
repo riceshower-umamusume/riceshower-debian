@@ -80,7 +80,7 @@ pub fn run(cli: Cli) -> Result<()> {
         }
         Command::ConfigureGreeter => {
             crate::greetd::configure(&crate::process::SudoRunner::new(SystemRunner), dry_run)
-        },
+        }
         Command::Doctor => {
             let os = distro::read_os_release()?;
             let distro_id = distro::detect_distro(&os);
