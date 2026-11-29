@@ -23,9 +23,10 @@ pub(super) fn uninstall_plan(distro: &DistroManifest, dry_run: bool, purge: bool
         .components
         .values()
         .flat_map(|component| {
-            component.files.iter().map(|file| {
-                (file.clone(), component.file_hashes.get(file).cloned())
-            })
+            component
+                .files
+                .iter()
+                .map(|file| (file.clone(), component.file_hashes.get(file).cloned()))
         })
         .filter(|(file, _)| !Path::new(file).is_dir())
         .collect();
@@ -38,7 +39,11 @@ pub(super) fn uninstall_plan(distro: &DistroManifest, dry_run: bool, purge: bool
     for (file, expected) in &files {
         println!(
             "  {} {}",
-            if expected.is_some() { "verify/remove" } else { "preserve (no hash)" },
+            if expected.is_some() {
+                "verify/remove"
+            } else {
+                "preserve (no hash)"
+            },
             file
         );
     }
