@@ -93,7 +93,7 @@ pub fn configure(runner: &dyn Runner, dry_run: bool) -> Result<()> {
     let old_dm = old_dm.filter(|unit| unit != "greetd.service");
     if let Some(unit) = &old_dm {
         println!("  replacing display manager: {unit}");
-        checked(runner, "systemctl", &["disable", "--now", unit])
+        checked(runner, "systemctl", &["disable", unit])
             .with_context(|| format!("disabling previous display manager {unit}"))?;
     }
 
@@ -101,9 +101,9 @@ pub fn configure(runner: &dyn Runner, dry_run: bool) -> Result<()> {
         checked(runner, "systemctl", &["set-default", "graphical.target"])?;
     }
 
-    if let Err(error) = checked(runner, "systemctl", &["enable", "--now", "greetd.service"]) {
+    if let Err(error) = checked(runner, "systemctl", &["enable", "greetd.service"]) {
         if let Some(unit) = &old_dm {
-            let _ = runner.run("systemctl", &["enable", "--now", unit]);
+            let _ = runner.run("systemctl", &["enable", unit]);
         }
         if old_target != "graphical.target" {
             let _ = runner.run("systemctl", &["set-default", &old_target]);
@@ -112,7 +112,7 @@ pub fn configure(runner: &dyn Runner, dry_run: bool) -> Result<()> {
             .context("enabling greetd failed; attempted to restore the previous display manager");
     }
 
-    println!("Noctalia Greeter configured; greetd is enabled and started.");
+    println!("Noctalia Greeter configured; greetd is enabled for the next boot.");
     Ok(())
 }
 
