@@ -449,18 +449,18 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
     })();
 
     if let Err(error) = apply_result {
-        let _ = runner.run(
-            "systemctl",
-            &["disable", "--now", "riceshower-zapret2.service"],
-        );
         if runtime_start_attempted {
+            let _ = runner.run(
+                "systemctl",
+                &["disable", "--now", "riceshower-zapret2.service"],
+            );
             stop_managed_runtime(runner);
         }
         let rollback = restore_snapshots(runner, &snapshots);
         let _ = runner.run("systemctl", &["daemon-reload"]);
         return match rollback {
             Ok(()) => {
-                if was_active_before {
+                if runtime_start_attempted && was_active_before {
                     let _ = runner.run(
                         "systemctl",
                         &["enable", "--now", "riceshower-zapret2.service"],
@@ -480,9 +480,38 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
     if !exists(runner, UNIT)? {
         return Ok(false);
     }
+    let unit_current = fs::read_to_string(UNIT)?;
+    if unit_current != unit_content() {
+        println!("zapret2: preserving modified service unit {UNIT}; stop it manually before removing");
+        return Ok(true);
+    }
+    let current_source = if exists(runner, CURRENT)? {
+        let current = runner.run("readlink", &["-f", CURRENT])?;
+        if current.success && current.stdout.trim().starts_with(&format!("{ROOT}/releases/")) {
+            Some(current.stdout.trim().to_string())
+        } else {
+            println!("zapret2: preserving unmanaged release link {CURRENT}");
+            return Ok(true);
+        }
+    } else {
+        println!("zapret2: release link {CURRENT} is missing; preserving configuration for manual recovery");
+        return Ok(true);
+    };
     let was_active = runner
         .run("systemctl", &["is-active", "--quiet", "riceshower-zapret2.service"])
         .is_ok_and(|output| output.success);
+    let config_text = fs::read_to_string(CONFIG).unwrap_or_default();
+    let nft_table = assignment_value(&config_text, "ZAPRET_NFT_TABLE").unwrap_or("zapret2");
+    let table_exists = runner
+        .run("nft", &["list", "table", "inet", nft_table])
+        .is_ok_and(|output| output.success);
+    if table_exists && !was_active {
+        println!(
+            "zapret2: preserving files because nftables table inet {nft_table} exists while the managed service is inactive"
+        );
+        return Ok(true);
+    }
+
     let output = runner.run(
         "systemctl",
         &["disable", "--now", "riceshower-zapret2.service"],
@@ -493,69 +522,47 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
     if was_active {
         stop_managed_runtime(runner);
     }
-    let mut preserved = false;
-    match fs::read_to_string(UNIT) {
-        Ok(current) if current == unit_content() => {
-            let output = runner.run("rm", &["-f", UNIT])?;
-            if !output.success {
-                bail!("removing {UNIT} failed: {}", output.stderr.trim());
-            }
-        }
-        _ => {
-            println!("zapret2: preserving modified service unit {UNIT}");
-            preserved = true;
-        }
+
+    let output = runner.run("rm", &["-f", UNIT])?;
+    if !output.success {
+        bail!("removing {UNIT} failed: {}", output.stderr.trim());
     }
-    let current_source = if exists(runner, CURRENT)? {
-        let current = runner.run("readlink", &["-f", CURRENT])?;
-        if current.success
-            && current
-                .stdout
-                .trim()
-                .starts_with(&format!("{ROOT}/releases/"))
-        {
-            Some(current.stdout.trim().to_string())
-        } else {
-            println!("zapret2: preserving unmanaged release link {CURRENT}");
-            preserved = true;
-            None
+
+    let expected_config = current_source
+        .as_deref()
+        .and_then(|source| fs::read_to_string(format!("{source}/config.default")).ok())
+        .and_then(|default| config_from_upstream(&default).ok());
+    let mut preserved = false;
+    if fs::read_to_string(CONFIG).is_ok_and(|current| {
+        expected_config.as_deref() == Some(current.as_str())
+    }) {
+        let output = runner.run("rm", &["-f", CONFIG])?;
+        if !output.success {
+            bail!(
+                "removing default Zapret2 config failed: {}",
+                output.stderr.trim()
+            );
         }
-    } else {
-        None
-    };
-    if !preserved && exists(runner, CONFIG)? {
-        let expected_config = current_source
-            .as_deref()
-            .and_then(|source| fs::read_to_string(format!("{source}/config.default")).ok())
-            .and_then(|default| config_from_upstream(&default).ok());
-        let current_config = fs::read_to_string(CONFIG)?;
-        if expected_config.as_deref() == Some(current_config.as_str()) {
-            let output = runner.run("rm", &["-f", CONFIG])?;
+        if fs::read_to_string(DOH_EXCLUDE)
+            .is_ok_and(|content| content == "1.0.0.1\n9.9.9.10\n")
+        {
+            let output = runner.run("rm", &["-f", DOH_EXCLUDE])?;
             if !output.success {
                 bail!(
-                    "removing default Zapret2 config failed: {}",
+                    "removing default DoH exclusion list failed: {}",
                     output.stderr.trim()
                 );
             }
-            if fs::read_to_string(DOH_EXCLUDE).is_ok_and(|content| content == "1.0.0.1\n9.9.9.10\n")
-            {
-                let output = runner.run("rm", &["-f", DOH_EXCLUDE])?;
-                if !output.success {
-                    bail!(
-                        "removing default DoH exclusion list failed: {}",
-                        output.stderr.trim()
-                    );
-                }
-            } else if exists(runner, DOH_EXCLUDE)? {
-                println!("zapret2: preserving customized DoH exclusion list {DOH_EXCLUDE}");
-                preserved = true;
-            }
-        } else {
-            println!("zapret2: preserving customized configuration {CONFIG}");
+        } else if exists(runner, DOH_EXCLUDE)? {
+            println!("zapret2: preserving customized DoH exclusion list {DOH_EXCLUDE}");
             preserved = true;
         }
+    } else if exists(runner, CONFIG)? {
+        println!("zapret2: preserving customized configuration {CONFIG}");
+        preserved = true;
     }
-    if current_source.is_some() && !preserved {
+
+    if !preserved {
         let output = runner.run("rm", &["-f", CURRENT])?;
         if !output.success {
             bail!(
@@ -568,9 +575,7 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
     if !output.success {
         bail!("systemd daemon-reload failed: {}", output.stderr.trim());
     }
-    if exists(runner, format!("{ROOT}/releases").as_str())? {
-        println!("zapret2: keeping pinned source releases under {ROOT}/releases for rollback");
-    }
+    println!("zapret2: pinned source release retained under {ROOT}/releases for rollback");
     Ok(preserved)
 }
 
