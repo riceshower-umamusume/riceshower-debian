@@ -78,6 +78,49 @@ fn fit_text(value: &str, width: usize) -> String {
     characters[..width - 1].iter().collect::<String>() + "…"
 }
 
+fn render_rice_shower<W: Write>(out: &mut W, inner: usize) -> Result<()> {
+    const WIDTH: usize = 20;
+    const HEIGHT: usize = 14;
+    const RGB: &[u8] = include_bytes!("rice_shower.rgb");
+    if RGB.len() != WIDTH * HEIGHT * 2 * 3 {
+        bail!("invalid Rice Shower RGB artwork dimensions");
+    }
+
+    let left = inner.saturating_sub(WIDTH) / 2;
+    for row in 0..HEIGHT {
+        write!(out, "\x1b[1;36m│\x1b[0m{}", " ".repeat(left))?;
+        for column in 0..WIDTH {
+            let top = (row * 2 * WIDTH + column) * 3;
+            let bottom = ((row * 2 + 1) * WIDTH + column) * 3;
+            write!(
+                out,
+                "\x1b[38;2;{};{};{}m\x1b[48;2;{};{};{}m▀",
+                RGB[top],
+                RGB[top + 1],
+                RGB[top + 2],
+                RGB[bottom],
+                RGB[bottom + 1],
+                RGB[bottom + 2]
+            )?;
+        }
+        writeln!(
+            out,
+            "\x1b[0m{} \x1b[1;36m│\x1b[0m",
+            " ".repeat(inner.saturating_sub(left + WIDTH + 1))
+        )?;
+    }
+    let caption = "R I C E   S H O W E R  ·  Debian / Wayland / Noctalia";
+    let caption = fit_text(caption, inner.saturating_sub(2));
+    writeln!(
+        out,
+        "\x1b[1;36m│\x1b[0m \x1b[1;95m{}\x1b[0m{:pad$}\x1b[1;36m│\x1b[0m",
+        caption,
+        "",
+        pad = inner.saturating_sub(caption.chars().count() + 1)
+    )?;
+    Ok(())
+}
+
 fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Option<Vec<usize>>> {
     if choices.is_empty() {
         return Ok(Some(Vec::new()));
@@ -93,9 +136,9 @@ fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Op
     let mut offset = 0usize;
 
     loop {
-        let show_character = height >= 22 && width >= 64;
+        let show_character = height >= 34 && width >= 64;
         let visible_rows = height
-            .saturating_sub(if show_character { 18 } else { 11 })
+            .saturating_sub(if show_character { 26 } else { 11 })
             .max(1);
         if cursor < offset {
             offset = cursor;
@@ -116,36 +159,7 @@ fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Op
         )?;
         writeln!(out, "\x1b[1;36m├{}┤\x1b[0m", rule)?;
         if show_character {
-            let portrait = [
-                "        .-=========-.       ",
-                "       /  .-'''-.    \\      ",
-                "  ____/  /  _ _  \\    \\___ ",
-                " /    \\ |  (o o)  |   /   \\",
-                "/  .---\\|    ^   |  /---.  \\",
-                "\\_/  /  \\  '---' /  \\  \\_/",
-                "     /___/\\_____/\\___\\     ",
-            ];
-            for (index, line) in portrait.iter().enumerate() {
-                let line = fit_text(line, inner.saturating_sub(2));
-                let color = if index < 3 { "94" } else if index < 7 { "95" } else { "35" };
-                writeln!(
-                    out,
-                    "\x1b[1;36m│\x1b[0m \x1b[{}m{}\x1b[0m{:pad$}\x1b[1;36m│\x1b[0m",
-                    color,
-                    line,
-                    "",
-                    pad = inner.saturating_sub(line.chars().count() + 1)
-                )?;
-            }
-            let caption = "R I C E   S H O W E R   ·   Debian / Wayland / Noctalia";
-            let caption = fit_text(caption, inner.saturating_sub(2));
-            writeln!(
-                out,
-                "\x1b[1;36m│\x1b[0m \x1b[1;95m{}\x1b[0m{:pad$}\x1b[1;36m│\x1b[0m",
-                caption,
-                "",
-                pad = inner.saturating_sub(caption.chars().count() + 1)
-            )?;
+            render_rice_shower(&mut out, inner)?;
         }
         let step = title.split('·').next().unwrap_or(title).trim();
         let title_line = fit_text(title, inner);
