@@ -42,8 +42,50 @@ is_debian_source() {
   local base
   base=$(basename "$1")
   [[ $base == debian*.sources || $base == debian*.list ]] && return 0
-  grep -qE 'deb\.debian\.org|security\.debian\.org|ftp\.debian\.org' "$1"
+  grep -qE 'deb\\.debian\\.org|security\\.debian\\.org|ftp\\.debian\\.org' "$1"
 }
+
+has_active_debian_source() {
+  local file=$1
+  if [[ $file == *.sources ]]; then
+    awk '
+      function finish_stanza() {
+        if (has_debian_uri && !disabled) found=1
+        has_debian_uri=0
+        disabled=0
+        in_uris=0
+      }
+      /^[[:space:]]*#/ { next }
+      /^[[:space:]]*$/ { finish_stanza(); next }
+      {
+        lower=tolower($0)
+        if (lower ~ /^enabled:[[:space:]]*no([[:space:]]|$)/) {
+          disabled=1
+          next
+        }
+        if (lower ~ /^uris:[[:space:]]*/) {
+          value=$0
+          sub(/^[^:]*:/, "", value)
+          if (tolower(value) ~ /debian\\.org/) has_debian_uri=1
+          in_uris=1
+          next
+        }
+        if ($0 ~ /^[[:space:]]/) {
+          if (in_uris && lower ~ /debian\\.org/) has_debian_uri=1
+          next
+        }
+        in_uris=0
+      }
+      END {
+        finish_stanza()
+        exit !found
+      }
+    ' "$file"
+  else
+    grep -qE '^[[:space:]]*deb(-src)?[[:space:]].*(deb\\.debian\\.org|security\\.debian\\.org|ftp\\.debian\\.org)' "$file"
+  fi
+}
+
 
 has_deb822_suite() {
   local file=$1 pattern=$2
@@ -98,6 +140,7 @@ debian_source_seen=0
 for file in /etc/apt/sources.list /etc/apt/sources.list.d/*.sources /etc/apt/sources.list.d/*.list; do
   [[ -f $file ]] || continue
   is_debian_source "$file" || continue
+  has_active_debian_source "$file" || continue
   debian_source_seen=1
   if has_sid_source "$file"; then
     sid_source_seen=1
