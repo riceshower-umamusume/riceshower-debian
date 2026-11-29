@@ -56,7 +56,7 @@ pub fn cloudflare_config() -> &'static str {
 # Cloudflare and Quad9 are encrypted upstreams; unhealthy resolvers are excluded automatically.
 # Static stamps include resolver IPs, so startup does not depend on plaintext DNS bootstrap.
 server_names = ['cloudflare', 'quad9-doh-ip4-port443-nofilter-pri']
-listen_addresses = ['127.0.2.1:53']
+listen_addresses = []
 max_clients = 250
 ipv4_servers = true
 ipv6_servers = false
@@ -280,7 +280,11 @@ DNSStubListener=yes
             }
         }
 
-        for unit in ["systemd-resolved.service", "dnscrypt-proxy.service"] {
+        for unit in [
+            "systemd-resolved.service",
+            "dnscrypt-proxy.socket",
+            "dnscrypt-proxy.service",
+        ] {
             let output = runner.run("systemctl", &["enable", "--now", unit])?;
             if !output.success {
                 bail!("enabling {unit} failed: {}", output.stderr.trim());
@@ -347,7 +351,7 @@ mod tests {
             config.contains("server_names = ['cloudflare', 'quad9-doh-ip4-port443-nofilter-pri']")
         );
         assert!(config.contains("doh_servers = true"));
-        assert!(config.contains("listen_addresses = ['127.0.2.1:53']"));
+        assert!(config.contains("listen_addresses = []"));
         assert!(config.contains("[static.'cloudflare']"));
         assert!(config.contains("[static.'quad9-doh-ip4-port443-nofilter-pri']"));
         assert!(!config.contains("bootstrap_resolvers"));
