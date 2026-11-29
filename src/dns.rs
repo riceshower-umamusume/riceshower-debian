@@ -232,6 +232,7 @@ NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
+ReadWritePaths=/run
 ProtectKernelTunables=true
 ProtectKernelModules=true
 ProtectControlGroups=true
@@ -628,6 +629,10 @@ pub fn configure_cloudflare(
                 bail!("dnscrypt-proxy rejected {path}: {}", output.stderr.trim());
             }
         }
+        let output = runner.run(DNS_MONITOR_SCRIPT_PATH, &["--initialize"])?;
+        if !output.success {
+            bail!("initial DNS health probe failed: {}", output.stderr.trim());
+        }
         let output = runner.run("dnsmasq", &["--test", "--conf-file", DNSMASQ_CONFIG])?;
         if !output.success {
             bail!("dnsmasq rejected its config: {}", output.stderr.trim());
@@ -869,9 +874,9 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
             || (*path == DROP_IN && file_matches(path, legacy_resolved_config()))
     });
     let units = [
-        ("riceshower-dnsmasq.service", DNSMASQ_UNIT),
-        ("riceshower-dns-monitor.service", DNS_MONITOR_UNIT),
         ("riceshower-dns-monitor.timer", DNS_MONITOR_TIMER),
+        ("riceshower-dns-monitor.service", DNS_MONITOR_UNIT),
+        ("riceshower-dnsmasq.service", DNSMASQ_UNIT),
         ("riceshower-dnscrypt-cloudflare.service", CLOUDFLARE_UNIT),
         ("riceshower-dnscrypt-quad9.service", QUAD9_UNIT),
     ];
