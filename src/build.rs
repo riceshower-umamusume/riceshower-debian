@@ -78,6 +78,34 @@ pub fn build_component(
 
     let build_dir = cache_root.join("build").join(&component.id).join(commit);
     let staging_dir = cache_root.join("staging").join(&component.id).join(commit);
+    let inventory_path = cache_root
+        .join("inventory")
+        .join(&component.id)
+        .join(format!("{commit}.toml"));
+
+    // Reuse a completed build only when the cached inventory still exactly
+    // matches the staged files on disk. This prevents stale or partial cache
+    // entries from being deployed.
+    if build_dir.is_dir() && staging_dir.is_dir() && inventory_path.is_file() {
+        let cached_text = fs::read_to_string(&inventory_path)
+            .with_context(|| format!("reading cached inventory {}", inventory_path.display()))?;
+        if let Ok(cached) = toml::from_str::<StagingInventory>(&cached_text) {
+            if let Ok(current) = inventory_for(&component.id, commit, &staging_dir, prefix) {
+                if cached == current {
+                    return Ok(BuildOutcome {
+                        component: component.id.clone(),
+                        commit: commit.to_string(),
+                        source_dir: source_dir.to_path_buf(),
+                        build_dir,
+                        staging_dir,
+                        inventory: current,
+                        inventory_path,
+                    });
+                }
+            }
+        }
+    }
+
     reset_dir(&build_dir)?;
     reset_dir(&staging_dir)?;
 
@@ -166,10 +194,6 @@ pub fn build_component(
 
     validate_declared_artifacts(component, &staging_dir, prefix)?;
     let inventory = inventory_for(&component.id, commit, &staging_dir, prefix)?;
-    let inventory_path = cache_root
-        .join("inventory")
-        .join(&component.id)
-        .join(format!("{commit}.toml"));
     write_inventory(&inventory_path, &inventory)?;
 
     Ok(BuildOutcome {
