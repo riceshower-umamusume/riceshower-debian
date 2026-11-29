@@ -83,6 +83,10 @@ cache = true
 "#
 }
 
+fn is_custom_proxy_config(current: &str) -> bool {
+    current.contains(CLOUDFLARE_MARKER) && current != cloudflare_config()
+}
+
 fn backup_name(path: &str) -> String {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -214,9 +218,8 @@ DNSStubListener=yes
     let resolv = "/etc/resolv.conf";
     let target = "/run/systemd/resolve/stub-resolv.conf";
     let current_link = runner.run("readlink", &["-f", resolv])?;
-    let preserve_custom_proxy = fs::read_to_string(PROXY_CONFIG).is_ok_and(|current| {
-        current.contains(CLOUDFLARE_MARKER) && current != cloudflare_config()
-    });
+    let preserve_custom_proxy =
+        fs::read_to_string(PROXY_CONFIG).is_ok_and(|current| is_custom_proxy_config(&current));
     let mut snapshots = Vec::new();
     for (path, changed) in [
         (
@@ -363,6 +366,15 @@ mod tests {
     fn skips_resolved_stub() {
         let content = "nameserver 127.0.0.53\nnameserver 10.0.0.1\nnameserver fec0::1\n";
         assert_eq!(parse_nameservers(content), vec!["10.0.0.1", "fec0::1"]);
+    }
+
+    #[test]
+    fn preserves_user_customized_managed_dns_config() {
+        let mut custom = cloudflare_config().to_string();
+        custom.push_str("\n# private DoH endpoint configured by the user\n");
+        assert!(is_custom_proxy_config(&custom));
+        assert!(!is_custom_proxy_config(cloudflare_config()));
+        assert!(!is_custom_proxy_config("# unmanaged config"));
     }
 
     #[test]
