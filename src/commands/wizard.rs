@@ -626,6 +626,18 @@ pub(super) fn wizard(
         return Ok(());
     }
     println!("Starting installation. Privileged operations will be shown and require sudo authorization.");
+
+    // Optional applications are independent of the desktop component build.
+    // Attempt every selected app before a later Greeter integration error can
+    // abort the wizard and silently skip the app stage.
+    let mut app_failures = Vec::new();
+    for id in &selected_apps {
+        if let Err(error) = apps::install(apps_dir, id, false, &SystemRunner) {
+            eprintln!("application {id} failed: {error:#}");
+            app_failures.push(id.clone());
+        }
+    }
+
     super::install::install_plan(
         manifest,
         distro,
@@ -635,8 +647,13 @@ pub(super) fn wizard(
         profiles_dir,
         options,
     )?;
-    for id in selected_apps {
-        apps::install(apps_dir, &id, false, &SystemRunner)?;
+
+    if !app_failures.is_empty() {
+        bail!(
+            "desktop components installed, but {} optional application(s) failed: {}",
+            app_failures.len(),
+            app_failures.join(", ")
+        );
     }
     Ok(())
 }

@@ -24,6 +24,14 @@ pub(super) struct InstallOptions<'a> {
     pub yes: bool,
 }
 
+fn requested_components(requested: &[String], no_greeter: bool) -> Vec<String> {
+    let mut selected = requested.to_vec();
+    if !no_greeter && !selected.iter().any(|id| id == "noctalia-greeter") {
+        selected.push("noctalia-greeter".to_string());
+    }
+    selected
+}
+
 pub(super) fn install_plan(
     manifest: &Manifest,
     distro: &DistroManifest,
@@ -34,7 +42,8 @@ pub(super) fn install_plan(
     options: InstallOptions<'_>,
 ) -> Result<()> {
     let version = require_supported_version(distro, os)?;
-    let resolved = resolve_install_plan(manifest, distro, options.requested, options.no_greeter)?;
+    let requested = requested_components(options.requested, options.no_greeter);
+    let resolved = resolve_install_plan(manifest, distro, &requested, options.no_greeter)?;
     let profiles = profile::resolve(profiles_dir, options.profiles)?;
     println!("install plan");
     println!(
@@ -275,4 +284,24 @@ pub(super) fn install_plan(
     }
     println!("install complete");
     Ok(())
+}
+
+#[cfg(test)]
+mod greeter_selection_tests {
+    use super::requested_components;
+
+    #[test]
+    fn explicitly_selected_greeter_is_added_to_component_request() {
+        let requested = vec!["umbriel".to_string(), "noctalia".to_string()];
+        let selected = requested_components(&requested, false);
+        assert!(selected.contains(&"noctalia-greeter".to_string()));
+        assert_eq!(selected.len(), 3);
+    }
+
+    #[test]
+    fn greeter_remains_opt_in_when_disabled() {
+        let requested = vec!["umbriel".to_string()];
+        let selected = requested_components(&requested, true);
+        assert_eq!(selected, requested);
+    }
 }
