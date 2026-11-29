@@ -1,5 +1,6 @@
 #!/bin/sh
-# RiceShower DNS health monitor. No plaintext resolver is ever added.
+# Managed by riceshower-debian: Cloudflare DoH
+# Active DNS health monitor. No plaintext resolver is ever added.
 set -eu
 
 PRIMARY="127.0.2.2"
