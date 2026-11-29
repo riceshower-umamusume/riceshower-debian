@@ -129,6 +129,7 @@ pub(super) fn install_plan(
     if options.cloudflare_dns {
         declared.extend([
             "bind9-dnsutils".to_string(),
+            "bind9-dnsutils".to_string(),
             "ca-certificates".to_string(),
             "dnscrypt-proxy".to_string(),
             "dnsmasq-base".to_string(),
@@ -208,6 +209,7 @@ pub(super) fn install_plan(
     packages.extend(distro.private_build_packages.iter().cloned());
     if options.cloudflare_dns {
         packages.extend([
+            "bind9-dnsutils".to_string(),
             "ca-certificates".to_string(),
             "dnscrypt-proxy".to_string(),
             "dnsmasq-base".to_string(),
