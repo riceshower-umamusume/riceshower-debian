@@ -75,10 +75,7 @@ fn fit_text(value: &str, width: usize) -> String {
     if width == 1 {
         return "…".to_string();
     }
-    characters[..width - 1]
-        .iter()
-        .collect::<String>()
-        + "…"
+    characters[..width - 1].iter().collect::<String>() + "…"
 }
 
 fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Option<Vec<usize>>> {
@@ -97,7 +94,9 @@ fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Op
 
     loop {
         let show_character = height >= 22 && width >= 64;
-        let visible_rows = height.saturating_sub(if show_character { 18 } else { 11 }).max(1);
+        let visible_rows = height
+            .saturating_sub(if show_character { 18 } else { 11 })
+            .max(1);
         if cursor < offset {
             offset = cursor;
         } else if cursor >= offset + visible_rows {
@@ -118,16 +117,13 @@ fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Op
         writeln!(out, "\x1b[1;36m├{}┤\x1b[0m", rule)?;
         if show_character {
             let portrait = [
-                "                 .-=========-.          ",
-                "                /  .-'''-.   \\         ",
-                "          _____/  /  _ _  \\   \\_____   ",
-                "         /     \\ |  (o o)  |  /     \\  ",
-                "        /  .----\\|   ^    | /----.  \\ ",
-                "       /  /  .---'\\  ___  /'---.  \\  \\",
-                "      /__/  /  /\\  '.___.'  /\\  \\  \\__\\",
-                "          _/__/  \\   | |   /  \\__\\_    ",
-                "         /____\\   \\  | |  /   /____\\    ",
-                "             \\____\\_| |_/____/          ",
+                "        .-=========-.       ",
+                "       /  .-'''-.    \\      ",
+                "  ____/  /  _ _  \\    \\___ ",
+                " /    \\ |  (o o)  |   /   \\",
+                "/  .---\\|    ^   |  /---.  \\",
+                "\\_/  /  \\  '---' /  \\  \\_/",
+                "     /___/\\_____/\\___\\     ",
             ];
             for (index, line) in portrait.iter().enumerate() {
                 let line = fit_text(line, inner.saturating_sub(2));
@@ -161,7 +157,7 @@ fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Op
             pad = inner.saturating_sub(title_line.chars().count() + 1)
         )?;
         let progress = match step {
-            "1/4" => "[■■□□]  STEP 1 OF 4",
+            "1/4" => "[■□□□]  STEP 1 OF 4",
             "2/4" => "[■■□□]  STEP 2 OF 4",
             "3/4" => "[■■■□]  STEP 3 OF 4",
             "4/4" => "[■■■■]  STEP 4 OF 4",
@@ -191,10 +187,7 @@ fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Op
                 format!("  ·  {}", choice.description)
             };
             let available = inner.saturating_sub(prefix.chars().count() + 1);
-            let label = fit_text(
-                &format!("{}{}", choice.label, description),
-                available,
-            );
+            let label = fit_text(&format!("{}{}", choice.label, description), available);
             let line = format!("{prefix}{label}");
             let padding = inner.saturating_sub(line.chars().count() + 1);
             if index == cursor {
