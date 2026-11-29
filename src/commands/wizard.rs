@@ -257,10 +257,11 @@ fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Op
             pad = inner.saturating_sub(title_line.chars().count() + 1)
         )?;
         let progress = match step {
-            "1/3" => "[#--]  STEP 1 OF 3",
-            "2/3" => "[##-]  STEP 2 OF 3",
-            "3/3" => "[###]  STEP 3 OF 3",
-            _ => "[---]  SETUP",
+            "1/4" => "[#---]  STEP 1 OF 4",
+            "2/4" => "[##--]  STEP 2 OF 4",
+            "3/4" => "[###-]  STEP 3 OF 4",
+            "4/4" => "[####]  STEP 4 OF 4",
+            _ => "[----]  SETUP",
         };
         let progress = fit_text(progress, inner.saturating_sub(2));
         writeln!(
@@ -475,10 +476,17 @@ pub(super) fn wizard(
         );
     }
 
-    let (components, profiles, greeter, selected_apps, cloudflare_dns) = if yes {
+    let (components, profiles, greeter, selected_apps, cloudflare_dns, zapret2) = if yes {
         let components = manifest.ecosystem.components.clone();
         let greeter = components.iter().any(|id| id == "noctalia-greeter");
-        (components, Vec::new(), greeter, Vec::new(), true)
+        (
+            components,
+            Vec::new(),
+            greeter,
+            Vec::new(),
+            true,
+            crate::zapret::is_installed(),
+        )
     } else {
         let component_choices = manifest
             .ecosystem
@@ -557,16 +565,36 @@ pub(super) fn wizard(
             .into_iter()
             .map(|i| app_choices[i].value.clone())
             .collect::<Vec<_>>();
-        let network_choices = vec![Choice {
-            value: "cloudflare-doh".to_string(),
-            label: "Cloudflare DNS-over-HTTPS".to_string(),
-            description: "dnscrypt-proxy · Quad9 DoH failover · systemd-resolved".to_string(),
-        }];
-        let network_selected =
-            multi_select("4/4 · Network privacy and DNS", &network_choices, &[true])?
-                .context("wizard cancelled")?;
+        let network_choices = vec![
+            Choice {
+                value: "cloudflare-doh".to_string(),
+                label: "Cloudflare DNS-over-HTTPS".to_string(),
+                description: "dnscrypt-proxy · Quad9 DoH retry/failover · systemd-resolved"
+                    .to_string(),
+            },
+            Choice {
+                value: "zapret2".to_string(),
+                label: "Zapret2 DPI bypass".to_string(),
+                description: "optional source build · nftables · ISP-specific tuning".to_string(),
+            },
+        ];
+        let network_defaults = [true, crate::zapret::is_installed()];
+        let network_selected = multi_select(
+            "4/4 · Network privacy and DPI bypass",
+            &network_choices,
+            &network_defaults,
+        )?
+        .context("wizard cancelled")?;
         let cloudflare_dns = network_selected.contains(&0);
-        (components, profiles, greeter, selected_apps, cloudflare_dns)
+        let zapret2 = network_selected.contains(&1);
+        (
+            components,
+            profiles,
+            greeter,
+            selected_apps,
+            cloudflare_dns,
+            zapret2,
+        )
     };
 
     let profile_summary = if profiles.is_empty() {
@@ -587,6 +615,10 @@ pub(super) fn wizard(
         "Cloudflare DoH DNS: {}",
         if cloudflare_dns { "enabled" } else { "skipped" }
     );
+    println!(
+        "Zapret2 DPI bypass: {}",
+        if zapret2 { "enabled" } else { "skipped" }
+    );
 
     let options = super::install::InstallOptions {
         requested: &components,
@@ -595,6 +627,7 @@ pub(super) fn wizard(
         latest: false,
         yes: true,
         cloudflare_dns,
+        zapret2,
     };
     super::install::install_plan(
         manifest,
