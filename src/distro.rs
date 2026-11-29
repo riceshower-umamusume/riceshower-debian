@@ -239,12 +239,9 @@ fn debian_suite(values: &BTreeMap<String, String>) -> &'static str {
     };
 
     if let Some(suite) = values.get("DEBIAN_SUITE").map(|value| value.as_str()) {
-        // A Sid OS release paired with Stable/Testing APT sources is a
-        // contradictory configuration. Refuse to select a potentially
-        // incompatible package map rather than trusting either side.
-        if os_identifies_sid && !matches!(suite, "unstable" | "sid") {
-            return "debian";
-        }
+        // Active Debian APT suites determine which package set this host
+        // actually installs from. The shared next-release codename can appear
+        // in both Testing and Sid base-files, so os-release is only a fallback.
         return match suite {
             "unstable" | "sid" => "debian-sid",
             "testing" | "forky" => "debian-testing",
@@ -331,27 +328,11 @@ mod tests {
     }
 
     #[test]
-    fn sid_os_release_with_stable_apt_sources_is_unsupported() {
+    fn apt_testing_suite_is_authoritative_for_shared_forky_sid_codename() {
         let os = parse_os_release(
-            "ID=debian\nVERSION_ID=14\nVERSION_CODENAME=forky\nPRETTY_NAME=\"Debian GNU/Linux forky/sid\"\nDEBIAN_SUITE=stable\n",
-        );
-        assert_eq!(detect_distro(&os), "debian");
-    }
-
-    #[test]
-    fn testing_release_with_forky_debian_version_is_not_misread_as_sid() {
-        let os = parse_os_release(
-            "ID=debian\nVERSION_ID=14\nVERSION_CODENAME=forky\nPRETTY_NAME=\"Debian GNU/Linux forky/sid\"\nDEBIAN_VERSION=forky\nDEBIAN_SUITE=testing\n",
+            "ID=debian\nVERSION_ID=14\nVERSION_CODENAME=forky\nPRETTY_NAME=\"Debian GNU/Linux forky/sid\"\nDEBIAN_VERSION=forky/sid\nDEBIAN_SUITE=testing\n",
         );
         assert_eq!(detect_distro(&os), "debian-testing");
-    }
-
-    #[test]
-    fn sid_os_release_with_testing_apt_sources_is_unsupported() {
-        let os = parse_os_release(
-            "ID=debian\nVERSION_ID=14\nVERSION_CODENAME=forky\nPRETTY_NAME=\"Debian GNU/Linux forky/sid\"\nDEBIAN_SUITE=testing\n",
-        );
-        assert_eq!(detect_distro(&os), "debian");
     }
 
     #[test]
