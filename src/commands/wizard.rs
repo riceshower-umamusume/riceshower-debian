@@ -174,7 +174,6 @@ fn confirm_install() -> Result<bool> {
     drop(out);
     loop {
         match read_key()? {
-            Key::Other => {}
             Key::ConfirmYes => return Ok(true),
             Key::Cancel | Key::SelectNone => return Ok(false),
             Key::SelectAll => {}
