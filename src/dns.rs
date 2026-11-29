@@ -39,7 +39,7 @@ fn parse_nameservers(content: &str) -> Vec<String> {
 }
 
 pub fn apply(runner: &dyn Runner, dry_run: bool) -> Result<()> {
-    if fs::read_to_string(PROXY_CONFIG).is_ok_and(|content| content.contains(CLOUDFLARE_MARKER)) {
+    if is_installed() {
         println!("dns: encrypted DNS is managed; preserving its resolver configuration");
         return Ok(());
     }
