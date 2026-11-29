@@ -155,7 +155,7 @@ mod tests {
     #[test]
     fn mixed_apt_suites_are_not_misclassified_as_sid() {
         let mixed = parse_os_release(
-            "ID=debian\\nVERSION_ID=14\\nVERSION_CODENAME=forky\\nDEBIAN_SUITE=mixed\\n",
+            "ID=debian\nVERSION_ID=14\nVERSION_CODENAME=forky\nDEBIAN_SUITE=mixed\n",
         );
         assert_eq!(detect_distro(&mixed), "debian");
     }
