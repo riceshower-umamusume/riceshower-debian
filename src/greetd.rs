@@ -14,9 +14,7 @@ pub fn configure(runner: &dyn Runner, dry_run: bool) -> Result<()> {
     let greeter_user = configured_user(&current)?.unwrap_or(detect_greeter_user()?);
     let greeter_group = primary_group(&greeter_user)?;
     let updated = merge_default_session(&current, &session, &greeter_user)?;
-    let tmpfiles = format!(
-        "d {GREETER_STATE} 0750 {greeter_user} {greeter_group} -\n"
-    );
+    let tmpfiles = format!("d {GREETER_STATE} 0750 {greeter_user} {greeter_group} -\n");
 
     println!("greeter integration:");
     println!("  session: {session}");
@@ -39,7 +37,11 @@ pub fn configure(runner: &dyn Runner, dry_run: bool) -> Result<()> {
         if Path::new(GREETD_CONFIG).exists() {
             backup_file(runner, GREETD_CONFIG)?;
         } else {
-            checked(runner, "install", &["-d", "-m", "0755", "--", "/etc/greetd"])?;
+            checked(
+                runner,
+                "install",
+                &["-d", "-m", "0755", "--", "/etc/greetd"],
+            )?;
         }
         write_file(runner, GREETD_CONFIG, &updated)?;
     }
@@ -48,7 +50,11 @@ pub fn configure(runner: &dyn Runner, dry_run: bool) -> Result<()> {
         if Path::new(TMPFILES_CONFIG).exists() {
             backup_file(runner, TMPFILES_CONFIG)?;
         }
-        checked(runner, "install", &["-d", "-m", "0755", "--", "/etc/tmpfiles.d"])?;
+        checked(
+            runner,
+            "install",
+            &["-d", "-m", "0755", "--", "/etc/tmpfiles.d"],
+        )?;
         write_file(runner, TMPFILES_CONFIG, &tmpfiles)?;
     }
 
@@ -67,11 +73,7 @@ pub fn configure(runner: &dyn Runner, dry_run: bool) -> Result<()> {
             GREETER_STATE,
         ],
     )?;
-    checked(
-        runner,
-        "systemd-tmpfiles",
-        &["--create", TMPFILES_CONFIG],
-    )?;
+    checked(runner, "systemd-tmpfiles", &["--create", TMPFILES_CONFIG])?;
 
     if let Some(helper) = find_program("noctalia-greeter-apply-appearance")? {
         checked(
@@ -96,11 +98,7 @@ pub fn configure(runner: &dyn Runner, dry_run: bool) -> Result<()> {
     }
 
     if old_target != "graphical.target" {
-        checked(
-            runner,
-            "systemctl",
-            &["set-default", "graphical.target"],
-        )?;
+        checked(runner, "systemctl", &["set-default", "graphical.target"])?;
     }
 
     if let Err(error) = checked(runner, "systemctl", &["enable", "--now", "greetd.service"]) {
@@ -110,7 +108,8 @@ pub fn configure(runner: &dyn Runner, dry_run: bool) -> Result<()> {
         if old_target != "graphical.target" {
             let _ = runner.run("systemctl", &["set-default", &old_target]);
         }
-        return Err(error).context("enabling greetd failed; attempted to restore the previous display manager");
+        return Err(error)
+            .context("enabling greetd failed; attempted to restore the previous display manager");
     }
 
     println!("Noctalia Greeter configured; greetd is enabled and started.");
@@ -288,11 +287,7 @@ fn merge_default_session(config: &str, session: &str, user: &str) -> Result<Stri
         if !lines.is_empty() && !lines.last().is_some_and(String::is_empty) {
             lines.push(String::new());
         }
-        lines.extend([
-            "[default_session]".to_string(),
-            command,
-            user_line,
-        ]);
+        lines.extend(["[default_session]".to_string(), command, user_line]);
     }
 
     let mut result = lines.join("\n");
@@ -307,7 +302,12 @@ fn merge_default_session(config: &str, session: &str, user: &str) -> Result<Stri
 fn display_manager_unit(runner: &dyn Runner) -> Result<Option<String>> {
     let output = runner.run(
         "systemctl",
-        &["show", "--property=Id", "--value", "display-manager.service"],
+        &[
+            "show",
+            "--property=Id",
+            "--value",
+            "display-manager.service",
+        ],
     )?;
     if !output.success {
         return Ok(None);
@@ -367,12 +367,11 @@ mod tests {
     #[test]
     fn merge_preserves_other_sections_and_existing_user() {
         let input = "[terminal]\nvt = 7\n\n[default_session]\nuser = \"_greetd\"\n\n[initial_session]\ncommand = \"old\"\n";
-        let result = merge_default_session(input, "/usr/local/bin/noctalia-greeter-session", "_greetd").unwrap();
+        let result =
+            merge_default_session(input, "/usr/local/bin/noctalia-greeter-session", "_greetd")
+                .unwrap();
         let parsed: toml::Value = toml::from_str(&result).unwrap();
-        assert_eq!(
-            parsed["terminal"]["vt"].as_integer(),
-            Some(7)
-        );
+        assert_eq!(parsed["terminal"]["vt"].as_integer(), Some(7));
         assert_eq!(
             parsed["default_session"]["command"].as_str(),
             Some("/usr/local/bin/noctalia-greeter-session")
@@ -383,7 +382,12 @@ mod tests {
 
     #[test]
     fn merge_adds_missing_default_session() {
-        let result = merge_default_session("[terminal]\nvt = 1\n", "/usr/bin/noctalia-greeter-session", "greeter").unwrap();
+        let result = merge_default_session(
+            "[terminal]\nvt = 1\n",
+            "/usr/bin/noctalia-greeter-session",
+            "greeter",
+        )
+        .unwrap();
         let parsed: toml::Value = toml::from_str(&result).unwrap();
         assert_eq!(parsed["default_session"]["user"].as_str(), Some("greeter"));
     }
