@@ -515,24 +515,31 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
 
 pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
     if !exists(runner, UNIT)? {
+        let config = fs::read_to_string(CONFIG).unwrap_or_default();
+        let table = assignment_value(&config, "ZAPRET_NFT_TABLE").unwrap_or("zapret2");
+        if runner
+            .run("nft", &["list", "table", "inet", table])
+            .is_ok_and(|output| output.success)
+        {
+            bail!(
+                "nftables table inet {table} exists but the managed Zapret2 unit is missing; refusing to purge its dependencies"
+            );
+        }
         return Ok(false);
     }
     let unit_current = fs::read_to_string(UNIT)?;
     if unit_current != unit_content() {
-        println!("zapret2: preserving modified service unit {UNIT}; stop it manually before removing");
-        return Ok(true);
+        bail!("zapret2 service unit {UNIT} was modified; refusing to stop or purge its dependencies");
     }
     let current_source = if exists(runner, CURRENT)? {
         let current = runner.run("readlink", &["-f", CURRENT])?;
         if current.success && current.stdout.trim().starts_with(&format!("{ROOT}/releases/")) {
             Some(current.stdout.trim().to_string())
         } else {
-            println!("zapret2: preserving unmanaged release link {CURRENT}");
-            return Ok(true);
+            bail!("zapret2 release link {CURRENT} is unmanaged; refusing to stop or purge its dependencies");
         }
     } else {
-        println!("zapret2: release link {CURRENT} is missing; preserving configuration for manual recovery");
-        return Ok(true);
+        bail!("zapret2 release link {CURRENT} is missing; refusing to purge dependencies before manual recovery");
     };
     let was_active = runner
         .run("systemctl", &["is-active", "--quiet", "riceshower-zapret2.service"])
@@ -543,10 +550,9 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
         .run("nft", &["list", "table", "inet", nft_table])
         .is_ok_and(|output| output.success);
     if table_exists && !was_active {
-        println!(
-            "zapret2: preserving files because nftables table inet {nft_table} exists while the managed service is inactive"
+        bail!(
+            "nftables table inet {nft_table} exists while the managed Zapret2 service is inactive; refusing to remove files or purge dependencies"
         );
-        return Ok(true);
     }
 
     let output = runner.run(
