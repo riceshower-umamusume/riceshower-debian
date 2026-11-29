@@ -359,10 +359,23 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
         if !output.success {
             bail!("systemd daemon-reload failed: {}", output.stderr.trim());
         }
-        let output = runner.run(
-            "systemctl",
-            &["enable", "--now", "riceshower-zapret2.service"],
-        )?;
+        if was_active_before {
+            let output = runner.run(
+                "systemctl",
+                &["enable", "riceshower-zapret2.service"],
+            )?;
+            if !output.success {
+                bail!("enabling zapret2 failed: {}", output.stderr.trim());
+            }
+        }
+        let output = if was_active_before {
+            runner.run("systemctl", &["restart", "riceshower-zapret2.service"])?
+        } else {
+            runner.run(
+                "systemctl",
+                &["enable", "--now", "riceshower-zapret2.service"],
+            )?
+        };
         if !output.success {
             bail!("starting zapret2 failed: {}", output.stderr.trim());
         }
@@ -372,6 +385,14 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
         )?;
         if !output.success {
             bail!("riceshower-zapret2.service is not active after startup");
+        }
+        let output = runner.run("pgrep", &["-x", "nfqws2"])?;
+        if !output.success {
+            bail!("Zapret2 service is active but the nfqws2 worker is not running");
+        }
+        let output = runner.run("nft", &["list", "table", "inet", nft_table])?;
+        if !output.success {
+            bail!("Zapret2 service is active but nftables table inet {nft_table} is missing");
         }
         println!("zapret2: built from pinned source and enabled with nftables");
         println!("zapret2: tune ISP-specific strategies with 'sudo env ZAPRET_RW=/etc/zapret2 /opt/riceshower-zapret2/current/blockcheck2.sh'");
