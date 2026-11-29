@@ -46,7 +46,7 @@ fn config_from_upstream(default: &str) -> Result<String> {
     }
     let enabled = default.replace("NFQWS2_ENABLE=0", "NFQWS2_ENABLE=1");
     Ok(format!(
-        "{MARKER}\n{enabled}\n# RiceShower desktop defaults\nFWTYPE=nftables\nMODE_FILTER=none\nNFQWS2_OPT=\\"$NFQWS2_OPT --ipset-exclude=$ZAPRET_RW/riceshower-doh-exclude.txt\\"\n"
+        "{MARKER}\n{enabled}\n# RiceShower desktop defaults\nFWTYPE=nftables\nMODE_FILTER=none\nNFQWS2_OPT=\""$NFQWS2_OPT --ipset-exclude=$ZAPRET_RW/riceshower-doh-exclude.txt\""\n"
     ))
 }
 
