@@ -444,9 +444,28 @@ pub fn configure_cloudflare(
         return Ok(());
     }
 
-    let persistent_resolv_backup = preinstall_resolv_backup
-        .map(str::to_string)
-        .or_else(existing_resolv_backup);
+    let existing_state = fs::read_to_string(DNS_STATE).ok();
+    if let Some(current) = existing_state.as_deref() {
+        if !current.starts_with(CLOUDFLARE_MARKER) {
+            bail!("{DNS_STATE} exists but is not managed by RiceShower; refusing to replace it");
+        }
+    }
+    let resolv_path = "/etc/resolv.conf";
+    let stub_target = "/run/systemd/resolve/stub-resolv.conf";
+    let current_resolv = runner
+        .run("readlink", &["-f", resolv_path])
+        .ok()
+        .filter(|output| output.success)
+        .map(|output| output.stdout.trim().to_string())
+        .unwrap_or_default();
+    if existing_state.is_some() && current_resolv != stub_target {
+        bail!("/etc/resolv.conf changed after RiceShower DNS installation; preserving the user's resolver configuration");
+    }
+    let persistent_resolv_backup = if existing_state.is_some() {
+        existing_resolv_backup()
+    } else {
+        preinstall_resolv_backup.map(str::to_string)
+    };
     let files = [
         (CLOUDFLARE_CONFIG, cloudflare_instance_config()),
         (QUAD9_CONFIG, quad9_instance_config()),
@@ -458,14 +477,6 @@ pub fn configure_cloudflare(
         (RESOLVED_DROP_IN, resolved_service_drop_in()),
     ];
     let mut snapshots = Vec::new();
-    let resolv_path = "/etc/resolv.conf";
-    let stub_target = "/run/systemd/resolve/stub-resolv.conf";
-    let current_resolv = runner
-        .run("readlink", &["-f", resolv_path])
-        .ok()
-        .filter(|output| output.success)
-        .map(|output| output.stdout.trim().to_string())
-        .unwrap_or_default();
     if let Some(backup) = preinstall_resolv_backup {
         snapshots.push((resolv_path.to_string(), Some(backup.to_string())));
     } else if current_resolv != stub_target {
@@ -483,17 +494,7 @@ pub fn configure_cloudflare(
             snapshots.push((path.to_string(), snapshot_path(runner, path)?));
         }
     }
-    if let Ok(current) = fs::read_to_string(DNS_STATE) {
-        if !current.starts_with(CLOUDFLARE_MARKER) {
-            bail!("{DNS_STATE} exists but is not managed by RiceShower; refusing to replace it");
-        }
-    }
-    if fs::read_to_string(DNS_STATE).map_or(true, |current| {
-        !current.contains(&format!(
-            "resolv_backup={}",
-            persistent_resolv_backup.as_deref().unwrap_or("")
-        ))
-    }) {
+    if existing_state.is_none() {
         snapshots.push((DNS_STATE.to_string(), snapshot_path(runner, DNS_STATE)?));
     }
 
@@ -513,15 +514,18 @@ pub fn configure_cloudflare(
             bail!("dnsmasq rejected its config: {}", output.stderr.trim());
         }
 
-        let default_proxy_hash = fs::read(PROXY_CONFIG)
-            .map(|bytes| sha256_hex(&bytes))
-            .unwrap_or_default();
-        let state_content = format!(
-            "{CLOUDFLARE_MARKER}\nresolv_backup={}\ndefault_proxy_config_sha256={}\n",
-            persistent_resolv_backup.as_deref().unwrap_or(""),
-            default_proxy_hash
-        );
-        write_managed_file(runner, DNS_STATE, &state_content, CLOUDFLARE_MARKER)?;
+        if existing_state.is_none() {
+            let default_proxy_hash = fs::read(PROXY_CONFIG)
+                .map(|bytes| sha256_hex(&bytes))
+                .unwrap_or_default();
+            let state_content = format!(
+                "{CLOUDFLARE_MARKER}\nresolv_backup={}\ndefault_proxy_config_sha256={}\ndefault_proxy_config_preexisting={}\n",
+                persistent_resolv_backup.as_deref().unwrap_or(""),
+                default_proxy_hash,
+                default_proxy_config_preexisting
+            );
+            write_managed_file(runner, DNS_STATE, &state_content, CLOUDFLARE_MARKER)?;
+        }
 
         let output = runner.run("systemctl", &["daemon-reload"])?;
         if !output.success {
