@@ -91,6 +91,7 @@ pub fn run(cli: Cli) -> Result<()> {
             components,
             greeter,
             latest,
+            zapret2,
             profiles,
         } => {
             let os = distro::read_os_release()?;
@@ -110,6 +111,7 @@ pub fn run(cli: Cli) -> Result<()> {
                     latest,
                     yes,
                     cloudflare_dns: true,
+                    zapret2,
                 },
             )
         }
@@ -137,6 +139,7 @@ pub fn run(cli: Cli) -> Result<()> {
                     latest: false,
                     yes,
                     cloudflare_dns: true,
+                    zapret2: crate::zapret::is_installed(),
                 },
             )
         }
@@ -160,6 +163,7 @@ pub fn run(cli: Cli) -> Result<()> {
                     latest: false,
                     yes: true,
                     cloudflare_dns: true,
+                    zapret2: crate::zapret::is_installed(),
                 },
             )
         }
