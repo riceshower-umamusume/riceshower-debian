@@ -219,6 +219,25 @@ fn configure_grub_wallpaper(
         bail!("downloaded Dropbox file is not a valid JPEG image");
     }
 
+    let grub_defaults = Path::new("/etc/default/grub");
+    let original = fs::read_to_string(grub_defaults)
+        .context("reading /etc/default/grub before wallpaper configuration")?;
+    let backup = format!(
+        "/etc/default/grub.riceshower-backup-{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos()
+    );
+    let backup_output = sudo.run("cp", &["-a", "/etc/default/grub", &backup])?;
+    if !backup_output.success {
+        let _ = fs::remove_file(&temp);
+        bail!(
+            "backing up /etc/default/grub failed: {}",
+            backup_output.stderr.trim()
+        );
+    }
+
     let wallpaper_backup = format!(
         "{}.riceshower-backup-{}",
         GRUB_WALLPAPER_PATH,
@@ -245,15 +264,16 @@ fn configure_grub_wallpaper(
     )?;
     let _ = fs::remove_file(&temp);
     if !install.success {
+        if let Some(wallpaper) = wallpaper_exists.then_some(wallpaper_backup.as_str()) {
+            let _ = sudo.run("cp", &["-a", wallpaper, GRUB_WALLPAPER_PATH]);
+        } else {
+            let _ = sudo.run("rm", &["-f", "--", GRUB_WALLPAPER_PATH]);
+        }
         bail!(
             "installing GRUB wallpaper failed: {}",
             install.stderr.trim()
         );
     }
-
-    let grub_defaults = Path::new("/etc/default/grub");
-    let original = fs::read_to_string(grub_defaults)
-        .context("reading /etc/default/grub before wallpaper configuration")?;
     let mut updated = original
         .lines()
         .filter(|line| !line.trim_start().starts_with("GRUB_BACKGROUND="))
@@ -263,21 +283,6 @@ fn configure_grub_wallpaper(
         updated.push('\n');
     }
     updated.push_str(&format!("GRUB_BACKGROUND=\"{}\"\n", GRUB_WALLPAPER_PATH));
-
-    let backup = format!(
-        "/etc/default/grub.riceshower-backup-{}",
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_nanos()
-    );
-    let backup_output = sudo.run("cp", &["-a", "/etc/default/grub", &backup])?;
-    if !backup_output.success {
-        bail!(
-            "backing up /etc/default/grub failed: {}",
-            backup_output.stderr.trim()
-        );
-    }
 
     let config_temp =
         std::env::temp_dir().join(format!("riceshower-grub-defaults-{}", std::process::id()));
@@ -297,6 +302,11 @@ fn configure_grub_wallpaper(
     let _ = fs::remove_file(&config_temp);
     if !config_output.success {
         let _ = sudo.run("cp", &["-a", &backup, "/etc/default/grub"]);
+        if let Some(wallpaper) = wallpaper_exists.then_some(wallpaper_backup.as_str()) {
+            let _ = sudo.run("cp", &["-a", wallpaper, GRUB_WALLPAPER_PATH]);
+        } else {
+            let _ = sudo.run("rm", &["-f", "--", GRUB_WALLPAPER_PATH]);
+        }
         bail!(
             "writing /etc/default/grub failed: {}",
             config_output.stderr.trim()
