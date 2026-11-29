@@ -118,7 +118,7 @@ Nếu không chỉ định `--profile`, installer dùng profile `all`, bao gồm
 | `curl`, `wget`, `git`, `ca-certificates`, `gnupg` | Công cụ tải và xác minh nguồn |
 | `btop`, `fastfetch` | Theo dõi và hiển thị thông tin hệ thống |
 
-Profile này bật APT components `contrib` và `non-free`.
+Profile này bật APT components `contrib`, `non-free` và `non-free-firmware` để cài firmware cho GPU/thiết bị trên Debian 12 trở lên.
 
 #### Terminal
 
@@ -151,7 +151,7 @@ Các package và thư viện chính:
 - Các gói Mesa/Vulkan i386 để hỗ trợ game 32-bit.
 - Bộ thư viện phát triển cần thiết để build Gamescope, MangoHud, GameMode và các component desktop.
 
-Profile bật APT `contrib`/ `non-free`, thêm kiến trúc `i386`, sau đó chạy `apt-get update`. Các source tool Gamescope, MangoHud và GameMode có recipe build từ source; package APT được giữ làm phương án dự phòng. Danh sách đầy đủ, bao gồm các gói `-dev`, nằm trong `profiles/gaming.toml`.
+Profile bật APT `contrib`, `non-free` và `non-free-firmware`, thêm kiến trúc `i386`, sau đó chạy `apt-get update`. Các source tool Gamescope, MangoHud và GameMode có recipe build từ source; package APT được giữ làm phương án dự phòng. Danh sách đầy đủ, bao gồm các gói `-dev`, nằm trong `profiles/gaming.toml`.
 
 ### 3. Source tools
 
