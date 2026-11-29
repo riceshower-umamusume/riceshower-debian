@@ -541,16 +541,14 @@ pub fn configure_cloudflare(
     }
     for (path, expected) in files {
         match fs::read_to_string(path) {
-            Ok(current) => {
-                if is_managed_custom_file(current.as_str(), CLOUDFLARE_MARKER, expected)
-                    && !(path == DROP_IN && current == legacy_resolved_config())
-                {
-                    bail!("{path} contains user edits; preserving it instead of overwriting");
-                }
-                if current != expected {
-                    snapshots.push((path.to_string(), snapshot_path(runner, path)?));
-                }
+            Ok(current) if current == expected => {}
+            Ok(current) if path == DROP_IN && current == legacy_resolved_config() => {
+                snapshots.push((path.to_string(), snapshot_path(runner, path)?));
             }
+            Ok(current) if is_managed_custom_file(&current, CLOUDFLARE_MARKER, expected) => {
+                bail!("{path} contains user edits; preserving it instead of overwriting");
+            }
+            Ok(_) => bail!("{path} already exists with unmanaged content; refusing to overwrite it"),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                 snapshots.push((path.to_string(), None));
             }
