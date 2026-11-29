@@ -29,10 +29,12 @@ pub(super) struct InstallOptions<'a> {
 fn zapret_packages() -> &'static [&'static str] {
     &[
         "build-essential",
+        "bind9-dnsutils",
         "ca-certificates",
         "curl",
         "git",
         "iproute2",
+        "iputils-ping",
         "kmod",
         "libcap-dev",
         "libluajit-5.1-dev",
