@@ -229,7 +229,7 @@ Wizard chọn Cloudflare DoH mặc định. Khi được bật, installer cài `
 - Dùng Cloudflare DoH cùng Quad9 DoH no-filter làm các upstream mã hóa; dnscrypt-proxy tự phân phối truy vấn giữa các resolver đang khỏe và chuyển sang resolver còn hoạt động khi một upstream lỗi.
 - Pin IP và TLS hostname của Cloudflare/Quad9 trong DNS stamps; không cần bootstrap DNS plaintext hoặc tải resolver list lúc khởi động.
 - Trỏ systemd-resolved tới proxy local và dùng stub `127.0.0.53` cho ứng dụng.
-- Backup cấu hình DNS cũ trước khi thay đổi; xác minh cấu hình dnscrypt-proxy và thực hiện truy vấn kiểm tra sau khi bật dịch vụ.
+- Backup cấu hình DNS cũ trước khi thay đổi; xác minh cấu hình dnscrypt-proxy và thực hiện truy vấn kiểm tra sau khi bật dịch vụ. Nếu bạn chỉnh sửa file DNSCrypt do repo quản lý và giữ marker, các lần update sau sẽ bảo toàn cấu hình DoH riêng của bạn.
 
 Các file cấu hình được quản lý:
 
