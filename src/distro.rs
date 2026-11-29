@@ -27,6 +27,9 @@ pub fn parse_os_release(input: &str) -> BTreeMap<String, String> {
 pub fn read_os_release() -> Result<BTreeMap<String, String>> {
     let content = fs::read_to_string("/etc/os-release").context("reading /etc/os-release")?;
     let mut values = parse_os_release(&content);
+    if let Ok(debian_version) = fs::read_to_string("/etc/debian_version") {
+        values.insert("DEBIAN_VERSION".to_string(), debian_version.trim().to_string());
+    }
     if let Some(suite) = installed_apt_suite() {
         values.insert("DEBIAN_SUITE".to_string(), suite.to_string());
     }
@@ -217,13 +220,20 @@ fn debian_suite(values: &BTreeMap<String, String>) -> &'static str {
         .get("PRETTY_NAME")
         .map(|value| value.to_ascii_lowercase())
         .unwrap_or_default();
-    let os_identifies_sid = codename
-        .as_deref()
-        .is_some_and(|value| value == "sid" || value == "unstable")
-        || pretty.contains("/sid")
-        || pretty
+    let os_identifies_sid = if let Some(debian_version) = values.get("DEBIAN_VERSION") {
+        debian_version
+            .to_ascii_lowercase()
             .split(|character: char| !character.is_ascii_alphanumeric())
-            .any(|token| token == "sid");
+            .any(|token| token == "sid")
+    } else {
+        codename
+            .as_deref()
+            .is_some_and(|value| value == "sid" || value == "unstable")
+            || pretty.contains("/sid")
+            || pretty
+                .split(|character: char| !character.is_ascii_alphanumeric())
+                .any(|token| token == "sid")
+    };
 
     if let Some(suite) = values.get("DEBIAN_SUITE").map(|value| value.as_str()) {
         // A Sid OS release paired with Stable/Testing APT sources is a
@@ -241,11 +251,7 @@ fn debian_suite(values: &BTreeMap<String, String>) -> &'static str {
             _ => "debian",
         };
     }
-    if pretty.contains("/sid")
-        || pretty
-            .split(|character: char| !character.is_ascii_alphanumeric())
-            .any(|token| token == "sid")
-    {
+    if os_identifies_sid {
         return "debian-sid";
     }
     if version
@@ -327,6 +333,14 @@ mod tests {
             "ID=debian\nVERSION_ID=14\nVERSION_CODENAME=forky\nPRETTY_NAME=\"Debian GNU/Linux forky/sid\"\nDEBIAN_SUITE=stable\n",
         );
         assert_eq!(detect_distro(&os), "debian");
+    }
+
+    #[test]
+    fn testing_release_with_forky_debian_version_is_not_misread_as_sid() {
+        let os = parse_os_release(
+            "ID=debian\\nVERSION_ID=14\\nVERSION_CODENAME=forky\\nPRETTY_NAME=\\\"Debian GNU/Linux forky/sid\\\"\\nDEBIAN_VERSION=forky\\nDEBIAN_SUITE=testing\\n",
+        );
+        assert_eq!(detect_distro(&os), "debian-testing");
     }
 
     #[test]
