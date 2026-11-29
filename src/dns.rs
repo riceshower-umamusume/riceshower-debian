@@ -532,6 +532,135 @@ pub fn configure_cloudflare(
     Ok(())
 }
 
+fn legacy_resolved_config() -> &'static str {
+    r#"# Managed by riceshower-debian: Cloudflare DoH
+[Resolve]
+DNS=127.0.2.1
+Domains=~.
+FallbackDNS=
+DNSSEC=no
+DNSOverTLS=no
+DNSStubListener=yes
+"#
+}
+
+fn remove_managed_file(
+    runner: &dyn Runner,
+    path: &str,
+    expected: &[&str],
+) -> Result<bool> {
+    let current = match fs::read_to_string(path) {
+        Ok(current) => current,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(error).with_context(|| format!("reading {path}")),
+    };
+    if !expected.iter().any(|content| current == *content) {
+        println!("dns: preserving modified or unmanaged file {path}");
+        return Ok(true);
+    }
+    let output = runner.run("rm", &["-f", path])?;
+    if !output.success {
+        bail!("removing {path} failed: {}", output.stderr.trim());
+    }
+    Ok(false)
+}
+
+pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
+    let mut preserved = false;
+    for (unit, path) in [
+        (
+            "riceshower-dnsmasq.service",
+            DNSMASQ_UNIT,
+        ),
+        (
+            "riceshower-dnscrypt-cloudflare.service",
+            CLOUDFLARE_UNIT,
+        ),
+        (
+            "riceshower-dnscrypt-quad9.service",
+            QUAD9_UNIT,
+        ),
+    ] {
+        if exists(runner, path)? {
+            let output = runner.run("systemctl", &["disable", "--now", unit])?;
+            if !output.success {
+                bail!("stopping {unit} failed: {}", output.stderr.trim());
+            }
+        }
+    }
+
+    for (path, expected) in [
+        (DNSMASQ_CONFIG, dnsmasq_config()),
+        (CLOUDFLARE_CONFIG, cloudflare_instance_config()),
+        (QUAD9_CONFIG, quad9_instance_config()),
+        (CLOUDFLARE_UNIT, cloudflare_unit()),
+        (QUAD9_UNIT, quad9_unit()),
+        (DNSMASQ_UNIT, dnsmasq_unit()),
+        (
+            DROP_IN,
+            resolved_config(),
+        ),
+        (
+            DROP_IN,
+            legacy_resolved_config(),
+        ),
+        (
+            RESOLVED_DROP_IN,
+            resolved_service_drop_in(),
+        ),
+    ] {
+        preserved |= remove_managed_file(runner, path, &[expected])?;
+    }
+
+    let state_content = fs::read_to_string(DNS_STATE).ok();
+    if let Some(content) = state_content.as_deref() {
+        let backup = content
+            .lines()
+            .find_map(|line| line.strip_prefix("resolv_backup="))
+            .filter(|value| !value.is_empty());
+        if let Some(backup) = backup {
+            if exists(runner, backup)? {
+                let output = runner.run("rm", &["-f", "/etc/resolv.conf"])?;
+                if !output.success {
+                    bail!("removing managed /etc/resolv.conf failed: {}", output.stderr.trim());
+                }
+                let output = runner.run("cp", &["-a", backup, "/etc/resolv.conf"])?;
+                if !output.success {
+                    bail!(
+                        "restoring /etc/resolv.conf from {backup} failed: {}",
+                        output.stderr.trim()
+                    );
+                }
+            }
+        }
+        let expected_lines = content.lines().count() == 2
+            && content.lines().next() == Some(CLOUDFLARE_MARKER)
+            && content.lines().nth(1).is_some_and(|line| line.starts_with("resolv_backup="));
+        if expected_lines {
+            let output = runner.run("rm", &["-f", DNS_STATE])?;
+            if !output.success {
+                bail!("removing {DNS_STATE} failed: {}", output.stderr.trim());
+            }
+        } else {
+            println!("dns: preserving modified DNS state file {DNS_STATE}");
+            preserved = true;
+        }
+    }
+
+    let output = runner.run("systemctl", &["daemon-reload"])?;
+    if !output.success {
+        bail!("systemd daemon-reload failed: {}", output.stderr.trim());
+    }
+    let output = runner.run("systemctl", &["restart", "systemd-resolved.service"])?;
+    if !output.success {
+        eprintln!(
+            "warning: systemd-resolved restart failed during DNS uninstall: {}",
+            output.stderr.trim()
+        );
+    }
+    Ok(preserved)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
