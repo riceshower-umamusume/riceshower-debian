@@ -82,9 +82,9 @@ cd riceshower-debian
 ./install.sh install --yes --greeter --latest
 ```
 
-Lệnh `./install.sh` không có subcommand là màn hình tổng quan/định hướng, không phải wizard tương tác nhiều bước. Nó hiển thị distro, GPU, màn hình, DNS và app catalog; sau đó hướng dẫn chạy `install --dry-run` và `install --yes`.
+Lệnh `./install.sh` hoặc `./install.sh wizard` mở TUI tương tác bằng bàn phím: chọn từng component, profile, Greeter (opt-in) và ứng dụng tùy chọn. Dùng ↑/↓ để di chuyển, Space để bật/tắt, Enter để tiếp tục, `a`/`n` để chọn/bỏ chọn tất cả và `q` để hủy. Wizard hiển thị kế hoạch trước khi hỏi xác nhận cài đặt. Không có lựa chọn nào bị cài ngầm; Greeter và app catalog mặc định không được chọn.
 
-`install --yes` thực hiện cài đặt thật. Không có `--yes`, lệnh install thật sẽ dừng; hãy dùng `--dry-run` để xem kế hoạch trước.
+`./install.sh --dry-run` mở cùng TUI và chỉ kiểm tra/in kế hoạch. `./install.sh --yes` dùng mặc định đã tài liệu hóa (tất cả component trừ Greeter, profile `all`, không cài app tùy chọn) mà không hỏi tương tác. Lệnh `install --yes` vẫn là đường CLI không tương tác.
 
 ## Repo cài những gì
 

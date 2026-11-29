@@ -38,6 +38,8 @@ pub struct Cli {
 
 #[derive(Debug, Subcommand)]
 pub enum Command {
+    /// Launch the interactive component/profile/app installation wizard
+    Wizard,
     /// Install selected components for the detected distribution
     Install {
         #[arg(long, value_delimiter = ',')]
