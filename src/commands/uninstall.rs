@@ -98,7 +98,8 @@ pub(super) fn uninstall_plan(distro: &DistroManifest, dry_run: bool, purge: bool
     let dns_tracked = saved.packages.iter().any(|package| {
         package == "dnscrypt-proxy" || package == "dnsmasq-base" || package == "systemd-resolved"
     });
-    let dns_preserved = if dns_tracked || dns::is_installed() {
+    let dns_preserved =
+        if dns_tracked || dns::is_installed() || dns::has_residual_state() {
         dns::uninstall(&sudo)?
     } else {
         false
