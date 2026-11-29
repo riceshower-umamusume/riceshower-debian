@@ -548,7 +548,9 @@ pub fn configure_cloudflare(
             Ok(current) if is_managed_custom_file(&current, CLOUDFLARE_MARKER, expected) => {
                 bail!("{path} contains user edits; preserving it instead of overwriting");
             }
-            Ok(_) => bail!("{path} already exists with unmanaged content; refusing to overwrite it"),
+            Ok(_) => {
+                bail!("{path} already exists with unmanaged content; refusing to overwrite it")
+            }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                 snapshots.push((path.to_string(), None));
             }
