@@ -658,7 +658,9 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
                         );
                     }
                 } else {
-                    println!("dns: backup {backup} is missing; preserving current /etc/resolv.conf");
+                    println!(
+                        "dns: backup {backup} is missing; preserving current /etc/resolv.conf"
+                    );
                     preserved = true;
                 }
             } else {
