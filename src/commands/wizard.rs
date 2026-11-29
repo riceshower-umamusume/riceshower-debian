@@ -105,32 +105,32 @@ fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Op
         let rule = "─".repeat(inner);
         let brand = fit_text("RICESHOWER", inner);
         let subtitle = fit_text("✦  DEBIAN DESKTOP INSTALLER  ✦", inner);
-        writeln!(out, "\\x1b[1;36m┌{}┐\\x1b[0m", rule)?;
+        writeln!(out, "\x1b[1;36m┌{}┐\x1b[0m", rule)?;
         writeln!(
             out,
-            "\\x1b[1;36m│\\x1b[0m\\x1b[1;95m{:^width$}\\x1b[0m\\x1b[1;36m│\\x1b[0m",
+            "\x1b[1;36m│\x1b[0m\x1b[1;95m{:^width$}\x1b[0m\x1b[1;36m│\x1b[0m",
             brand,
             width = inner
         )?;
         writeln!(
             out,
-            "\\x1b[1;36m│\\x1b[0m\\x1b[95m{:^width$}\\x1b[0m\\x1b[1;36m│\\x1b[0m",
+            "\x1b[1;36m│\x1b[0m\x1b[95m{:^width$}\x1b[0m\x1b[1;36m│\x1b[0m",
             subtitle,
             width = inner
         )?;
         writeln!(
             out,
-            "\\x1b[1;36m│\\x1b[0m  \\x1b[1;32m●\\x1b[0m \\x1b[32mSystem detected\\x1b[0m{:pad$}\\x1b[1;36m│\\x1b[0m",
+            "\x1b[1;36m│\x1b[0m  \x1b[1;32m●\x1b[0m \x1b[32mSystem detected\x1b[0m{:pad$}\x1b[1;36m│\x1b[0m",
             "",
             pad = inner.saturating_sub(20)
         )?;
         writeln!(
             out,
-            "\\x1b[1;36m│\\x1b[0m  \\x1b[1;36m●\\x1b[0m \\x1b[36mReady to configure\\x1b[0m{:pad$}\\x1b[1;36m│\\x1b[0m",
+            "\x1b[1;36m│\x1b[0m  \x1b[1;36m●\x1b[0m \x1b[36mReady to configure\x1b[0m{:pad$}\x1b[1;36m│\x1b[0m",
             "",
-            pad = inner.saturating_sub(21)
+            pad = inner.saturating_sub(22)
         )?;
-        writeln!(out, "\\x1b[1;36m├{}┤\\x1b[0m", rule)?;
+        writeln!(out, "\x1b[1;36m├{}┤\x1b[0m", rule)?;
         let step = title.split('·').next().unwrap_or(title).trim();
         let title_line = fit_text(title, inner);
         writeln!(
