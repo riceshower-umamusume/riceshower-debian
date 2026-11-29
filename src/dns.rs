@@ -192,11 +192,11 @@ DNSStubListener=yes
     for (path, changed) in [
         (
             PROXY_CONFIG,
-            fs::read_to_string(PROXY_CONFIG).is_err_or(|current| current != cloudflare_config()),
+            fs::read_to_string(PROXY_CONFIG).map_or(true, |current| current != cloudflare_config()),
         ),
         (
             DROP_IN,
-            fs::read_to_string(DROP_IN).is_err_or(|current| current != resolved),
+            fs::read_to_string(DROP_IN).map_or(true, |current| current != resolved),
         ),
         (resolv, current_link.stdout.trim() != target),
     ] {
