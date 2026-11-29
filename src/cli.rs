@@ -60,6 +60,8 @@ pub enum Command {
         #[arg(long = "profile", value_delimiter = ',')]
         profiles: Vec<String>,
     },
+    /// Configure greetd to use an already installed Noctalia Greeter
+    ConfigureGreeter,
     /// Inspect the detected distro, manifest, lockfile and state
     Doctor,
     /// Reconcile the installation with the lockfile and state
