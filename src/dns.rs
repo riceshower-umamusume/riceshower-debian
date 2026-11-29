@@ -6,6 +6,15 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const DROP_IN: &str = "/etc/systemd/resolved.conf.d/90-riceshower-debian.conf";
 pub const PROXY_CONFIG: &str = "/etc/dnscrypt-proxy/dnscrypt-proxy.toml";
+const DNS_STATE: &str = "/etc/riceshower-debian/dns-state";
+const DNSMASQ_CONFIG: &str = "/etc/riceshower-debian/dnsmasq.conf";
+const CLOUDFLARE_CONFIG: &str = "/etc/dnscrypt-proxy/riceshower-cloudflare.toml";
+const QUAD9_CONFIG: &str = "/etc/dnscrypt-proxy/riceshower-quad9.toml";
+const CLOUDFLARE_UNIT: &str = "/etc/systemd/system/riceshower-dnscrypt-cloudflare.service";
+const QUAD9_UNIT: &str = "/etc/systemd/system/riceshower-dnscrypt-quad9.service";
+const DNSMASQ_UNIT: &str = "/etc/systemd/system/riceshower-dnsmasq.service";
+const RESOLVED_DROP_IN: &str =
+    "/etc/systemd/system/systemd-resolved.service.d/90-riceshower-dns.conf";
 const CLOUDFLARE_MARKER: &str = "# Managed by riceshower-debian: Cloudflare DoH";
 
 pub fn nameservers() -> Vec<String> {
@@ -30,7 +39,7 @@ fn parse_nameservers(content: &str) -> Vec<String> {
 
 pub fn apply(runner: &dyn Runner, dry_run: bool) -> Result<()> {
     if fs::read_to_string(PROXY_CONFIG).is_ok_and(|content| content.contains(CLOUDFLARE_MARKER)) {
-        println!("dns: Cloudflare DoH proxy is managed; preserving its resolver configuration");
+        println!("dns: encrypted DNS is managed; preserving its resolver configuration");
         return Ok(());
     }
     let servers = nameservers();
@@ -51,13 +60,11 @@ pub fn apply(runner: &dyn Runner, dry_run: bool) -> Result<()> {
     Ok(())
 }
 
-pub fn cloudflare_config() -> &'static str {
+fn cloudflare_instance_config() -> &'static str {
     r#"# Managed by riceshower-debian: Cloudflare DoH
-# Cloudflare and Quad9 are encrypted upstreams; unhealthy resolvers are excluded automatically.
-# Static stamps include resolver IPs, so startup does not depend on plaintext DNS bootstrap.
-server_names = ['cloudflare', 'quad9-doh-ip4-port443-nofilter-pri']
-listen_addresses = []
-max_clients = 250
+server_names = ['cloudflare']
+listen_addresses = ['127.0.2.2:5353']
+max_clients = 128
 ipv4_servers = true
 ipv6_servers = false
 dnscrypt_servers = false
@@ -68,25 +75,163 @@ require_nolog = true
 require_nofilter = true
 disabled_server_names = []
 ignore_system_dns = true
-netprobe_timeout = 15
-netprobe_address = '1.1.1.1:443'
-timeout = 5000
+netprobe_timeout = 10
+netprobe_address = '1.0.0.1:443'
+timeout = 3000
 keepalive = 30
 cache = true
-lb_strategy = 'wp2'
-lb_estimator = true
 
 [static]
   [static.'cloudflare']
   stamp = 'sdns://AgcAAAAAAAAABzEuMC4wLjEAEmRucy5jbG91ZGZsYXJlLmNvbQovZG5zLXF1ZXJ5'
+"#
+}
 
+fn quad9_instance_config() -> &'static str {
+    r#"# Managed by riceshower-debian: Cloudflare DoH
+server_names = ['quad9-doh-ip4-port443-nofilter-pri']
+listen_addresses = ['127.0.2.3:5353']
+max_clients = 128
+ipv4_servers = true
+ipv6_servers = false
+dnscrypt_servers = false
+doh_servers = true
+odoh_servers = false
+require_dnssec = false
+require_nolog = true
+require_nofilter = true
+disabled_server_names = []
+ignore_system_dns = true
+netprobe_timeout = 10
+netprobe_address = '9.9.9.10:443'
+timeout = 3000
+keepalive = 30
+cache = true
+
+[static]
   [static.'quad9-doh-ip4-port443-nofilter-pri']
   stamp = 'sdns://AgYAAAAAAAAACDkuOS45LjEwILAZIHRLu3bJqwU-AeB7fgUORz0g95976kNfr-Q8nSQvE2RuczEwLnF1YWQ5Lm5ldDo0NDMKL2Rucy1xdWVyeQ'
 "#
 }
 
-fn is_custom_proxy_config(current: &str) -> bool {
-    current.contains(CLOUDFLARE_MARKER) && current != cloudflare_config()
+fn dnsmasq_config() -> &'static str {
+    r#"# Managed by riceshower-debian: Cloudflare DoH
+port=53
+listen-address=127.0.2.10
+bind-interfaces
+no-resolv
+no-poll
+server=127.0.2.2#5353
+server=127.0.2.3#5353
+cache-size=1000
+dns-forward-max=150
+fast-dns-retry=500,5000
+dns-loop-detect
+"#
+}
+
+fn cloudflare_unit() -> &'static str {
+    r#"# Managed by riceshower-debian: Cloudflare DoH
+[Unit]
+Description=RiceShower Cloudflare DNS-over-HTTPS upstream
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=_dnscrypt-proxy
+Group=_dnscrypt-proxy
+ExecStart=/usr/sbin/dnscrypt-proxy -config /etc/dnscrypt-proxy/riceshower-cloudflare.toml
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target
+"#
+}
+
+fn quad9_unit() -> &'static str {
+    r#"# Managed by riceshower-debian: Cloudflare DoH
+[Unit]
+Description=RiceShower Quad9 DNS-over-HTTPS fallback
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=_dnscrypt-proxy
+Group=_dnscrypt-proxy
+ExecStart=/usr/sbin/dnscrypt-proxy -config /etc/dnscrypt-proxy/riceshower-quad9.toml
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target
+"#
+}
+
+fn dnsmasq_unit() -> &'static str {
+    r#"# Managed by riceshower-debian: Cloudflare DoH
+[Unit]
+Description=RiceShower DNS failover proxy
+Wants=network-online.target riceshower-dnscrypt-cloudflare.service riceshower-dnscrypt-quad9.service
+After=network-online.target riceshower-dnscrypt-cloudflare.service riceshower-dnscrypt-quad9.service
+
+[Service]
+Type=simple
+ExecStart=/usr/sbin/dnsmasq --keep-in-foreground --conf-file=/etc/riceshower-debian/dnsmasq.conf --pid-file=/run/riceshower-dnsmasq.pid
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+
+[Install]
+WantedBy=multi-user.target
+"#
+}
+
+fn resolved_config() -> &'static str {
+    r#"# Managed by riceshower-debian: Cloudflare DoH
+[Resolve]
+DNS=127.0.2.10
+Domains=~.
+FallbackDNS=
+DNSSEC=no
+DNSOverTLS=no
+DNSStubListener=yes
+"#
+}
+
+fn resolved_service_drop_in() -> &'static str {
+    r#"# Managed by riceshower-debian: Cloudflare DoH
+[Unit]
+Wants=riceshower-dnsmasq.service
+After=riceshower-dnsmasq.service
+"#
+}
+
+fn is_managed_custom_file(current: &str, marker: &str, expected: &str) -> bool {
+    current.contains(marker) && current != expected
 }
 
 fn backup_name(path: &str) -> String {
@@ -101,22 +246,6 @@ fn exists(runner: &dyn Runner, path: &str) -> Result<bool> {
     let file = runner.run("test", &["-e", path])?;
     let link = runner.run("test", &["-L", path])?;
     Ok(file.success || link.success)
-}
-
-fn backup_unmanaged(runner: &dyn Runner, path: &str, marker: &str) -> Result<Option<PathBuf>> {
-    if !exists(runner, path)? {
-        return Ok(None);
-    }
-    if fs::read_to_string(path).is_ok_and(|content| content.contains(marker)) {
-        return Ok(None);
-    }
-    let backup = backup_name(path);
-    let output = runner.run("cp", &["-a", path, &backup])?;
-    if !output.success {
-        bail!("backing up {path} failed: {}", output.stderr.trim());
-    }
-    println!("dns: backed up existing {path} to {backup}");
-    Ok(Some(PathBuf::from(backup)))
 }
 
 fn snapshot_path(runner: &dyn Runner, path: &str) -> Result<Option<String>> {
@@ -153,9 +282,32 @@ fn restore_snapshots(runner: &dyn Runner, snapshots: &[(String, Option<String>)]
     Ok(())
 }
 
+fn backup_unmanaged(runner: &dyn Runner, path: &str, marker: &str) -> Result<Option<PathBuf>> {
+    if !exists(runner, path)? {
+        return Ok(None);
+    }
+    if fs::read_to_string(path).is_ok_and(|content| content.contains(marker)) {
+        return Ok(None);
+    }
+    let backup = backup_name(path);
+    let output = runner.run("cp", &["-a", path, &backup])?;
+    if !output.success {
+        bail!("backing up {path} failed: {}", output.stderr.trim());
+    }
+    println!("dns: backed up existing {path} to {backup}");
+    Ok(Some(PathBuf::from(backup)))
+}
+
 fn write_managed_file(runner: &dyn Runner, path: &str, content: &str, marker: &str) -> Result<()> {
-    if fs::read_to_string(path).is_ok_and(|current| current == content) {
-        return Ok(());
+    if let Ok(current) = fs::read_to_string(path) {
+        if current == content {
+            return Ok(());
+        }
+        if current.contains(marker) {
+            bail!(
+                "{path} was modified after RiceShower managed it; preserving the custom file"
+            );
+        }
     }
     backup_unmanaged(runner, path, marker)?;
     let parent = Path::new(path)
@@ -186,15 +338,30 @@ fn write_managed_file(runner: &dyn Runner, path: &str, content: &str, marker: &s
     Ok(())
 }
 
+fn existing_resolv_backup() -> Option<String> {
+    let content = fs::read_to_string(DNS_STATE).ok()?;
+    content.lines().find_map(|line| {
+        let value = line.strip_prefix("resolv_backup=")?.trim();
+        (!value.is_empty()).then(|| value.to_string())
+    })
+}
+
 pub fn backup_resolv_conf(runner: &dyn Runner) -> Result<Option<String>> {
+    if let Some(backup) = existing_resolv_backup() {
+        return Ok(Some(backup));
+    }
     let path = "/etc/resolv.conf";
     let target = "/run/systemd/resolve/stub-resolv.conf";
-    let current_link = runner.run("readlink", &["-f", path])?;
-    if current_link.stdout.trim() != target {
-        return backup_unmanaged(runner, path, target)
-            .map(|backup| backup.map(|path| path.display().to_string()));
+    let current_link = runner
+        .run("readlink", &["-f", path])
+        .ok()
+        .filter(|output| output.success)
+        .map(|output| output.stdout.trim().to_string())
+        .unwrap_or_default();
+    if current_link == target {
+        return Ok(None);
     }
-    Ok(None)
+    snapshot_path(runner, path)
 }
 
 pub fn configure_cloudflare(
@@ -202,160 +369,158 @@ pub fn configure_cloudflare(
     dry_run: bool,
     preinstall_resolv_backup: Option<&str>,
 ) -> Result<()> {
-    let resolved = r#"# Managed by riceshower-debian: Cloudflare DoH
-[Resolve]
-DNS=127.0.2.1
-Domains=~.
-FallbackDNS=
-DNSSEC=no
-DNSOverTLS=no
-DNSStubListener=yes
-"#;
     if dry_run {
-        println!("dns: would install dnscrypt-proxy with Cloudflare DoH and Quad9 DoH failover");
-        println!("dns: would point systemd-resolved to 127.0.2.1 and enable its local stub");
+        println!("dns: would install two independent DNSCrypt DoH upstreams (Cloudflare and Quad9)");
+        println!("dns: would put dnsmasq in front with same-query retries and failover");
+        println!("dns: would point systemd-resolved to 127.0.2.10 (no plaintext DNS fallback)");
         return Ok(());
     }
 
-    let resolv = "/etc/resolv.conf";
-    let target = "/run/systemd/resolve/stub-resolv.conf";
-    let current_link = runner.run("readlink", &["-f", resolv])?;
-    let preserve_custom_proxy =
-        fs::read_to_string(PROXY_CONFIG).is_ok_and(|current| is_custom_proxy_config(&current));
+    let files = [
+        (CLOUDFLARE_CONFIG, cloudflare_instance_config()),
+        (QUAD9_CONFIG, quad9_instance_config()),
+        (DNSMASQ_CONFIG, dnsmasq_config()),
+        (CLOUDFLARE_UNIT, cloudflare_unit()),
+        (QUAD9_UNIT, quad9_unit()),
+        (DNSMASQ_UNIT, dnsmasq_unit()),
+        (DROP_IN, resolved_config()),
+        (RESOLVED_DROP_IN, resolved_service_drop_in()),
+    ];
     let mut snapshots = Vec::new();
-    for (path, changed) in [
-        (
-            PROXY_CONFIG,
-            !preserve_custom_proxy
-                && fs::read_to_string(PROXY_CONFIG)
-                    .map_or(true, |current| current != cloudflare_config()),
-        ),
-        (
-            DROP_IN,
-            fs::read_to_string(DROP_IN).map_or(true, |current| current != resolved),
-        ),
-        (
-            resolv,
-            preinstall_resolv_backup.is_none() && current_link.stdout.trim() != target,
-        ),
-    ] {
-        if changed {
+    for (path, expected) in files {
+        if let Ok(current) = fs::read_to_string(path) {
+            if is_managed_custom_file(current.as_str(), CLOUDFLARE_MARKER, expected) {
+                bail!("{path} contains user edits; preserving it instead of overwriting");
+            }
+        }
+        if fs::read_to_string(path).map_or(true, |current| current != expected) {
             snapshots.push((path.to_string(), snapshot_path(runner, path)?));
         }
     }
-    if let Some(backup) = preinstall_resolv_backup {
-        snapshots.push((resolv.to_string(), Some(backup.to_string())));
+    if let Ok(current) = fs::read_to_string(DNS_STATE) {
+        if !current.starts_with(CLOUDFLARE_MARKER) {
+            bail!("{DNS_STATE} exists but is not managed by RiceShower; refusing to replace it");
+        }
+    }
+    if fs::read_to_string(DNS_STATE).map_or(true, |current| {
+        !current.contains(&format!(
+            "resolv_backup={}",
+            preinstall_resolv_backup.unwrap_or("")
+        ))
+    }) {
+        snapshots.push((
+            DNS_STATE.to_string(),
+            snapshot_path(runner, DNS_STATE)?,
+        ));
     }
 
     let apply_result = (|| -> Result<()> {
+        for (path, content) in files {
+            write_managed_file(runner, path, content, CLOUDFLARE_MARKER)?;
+        }
+
+        for (path, content) in [
+            (CLOUDFLARE_CONFIG, cloudflare_instance_config()),
+            (QUAD9_CONFIG, quad9_instance_config()),
+        ] {
+            let output = runner.run("dnscrypt-proxy", &["-check", "-config", path])?;
+            if !output.success {
+                bail!(
+                    "dnscrypt-proxy rejected {path}: {}",
+                    output.stderr.trim()
+                );
+            }
+        }
         let output = runner.run(
-            "mkdir",
-            &["-p", "/etc/dnscrypt-proxy", "/var/cache/dnscrypt-proxy"],
+            "dnsmasq",
+            &["--test", "--conf-file", DNSMASQ_CONFIG],
         )?;
         if !output.success {
-            bail!(
-                "preparing dnscrypt-proxy directories failed: {}",
-                output.stderr.trim()
-            );
-        }
-        if preserve_custom_proxy {
-            println!("dns: preserving user-customized dnscrypt-proxy configuration");
-            let output = runner.run("dnscrypt-proxy", &["-check", "-config", PROXY_CONFIG])?;
-            if !output.success {
-                bail!(
-                    "user-customized dnscrypt-proxy configuration is invalid: {}",
-                    output.stderr.trim()
-                );
-            }
-        } else {
-            let config_temp = format!("{PROXY_CONFIG}.riceshower-tmp");
-            backup_unmanaged(runner, PROXY_CONFIG, CLOUDFLARE_MARKER)?;
-            let output =
-                runner.run_with_stdin("tee", &[config_temp.as_str()], cloudflare_config())?;
-            if !output.success {
-                bail!("writing {config_temp} failed: {}", output.stderr.trim());
-            }
-            let output = runner.run("chmod", &["0644", &config_temp])?;
-            if !output.success {
-                bail!(
-                    "setting permissions on {config_temp} failed: {}",
-                    output.stderr.trim()
-                );
-            }
-            let output = runner.run("dnscrypt-proxy", &["-check", "-config", &config_temp])?;
-            if !output.success {
-                let _ = runner.run("rm", &["-f", &config_temp]);
-                bail!(
-                    "dnscrypt-proxy rejected its configuration: {}",
-                    output.stderr.trim()
-                );
-            }
-            let output = runner.run("mv", &[config_temp.as_str(), PROXY_CONFIG])?;
-            if !output.success {
-                bail!("installing {PROXY_CONFIG} failed: {}", output.stderr.trim());
-            }
+            bail!("dnsmasq rejected its config: {}", output.stderr.trim());
         }
 
+        let state_content = format!(
+            "{CLOUDFLARE_MARKER}\nresolv_backup={}\n",
+            preinstall_resolv_backup.unwrap_or("")
+        );
         write_managed_file(
             runner,
-            DROP_IN,
-            resolved,
-            "# Managed by riceshower-debian: Cloudflare DoH",
+            DNS_STATE,
+            &state_content,
+            CLOUDFLARE_MARKER,
         )?;
-        if current_link.stdout.trim() != target {
-            backup_unmanaged(runner, resolv, target)?;
-            let output = runner.run("ln", &["-sfn", target, resolv])?;
-            if !output.success {
-                bail!(
-                    "linking {resolv} to systemd-resolved stub failed: {}",
-                    output.stderr.trim()
-                );
-            }
-        }
 
+        let output = runner.run("systemctl", &["daemon-reload"])?;
+        if !output.success {
+            bail!("systemd daemon-reload failed: {}", output.stderr.trim());
+        }
         for unit in [
-            "systemd-resolved.service",
-            "dnscrypt-proxy.socket",
-            "dnscrypt-proxy.service",
+            "riceshower-dnscrypt-cloudflare.service",
+            "riceshower-dnscrypt-quad9.service",
         ] {
             let output = runner.run("systemctl", &["enable", "--now", unit])?;
             if !output.success {
-                bail!("enabling {unit} failed: {}", output.stderr.trim());
+                eprintln!(
+                    "warning: {unit} could not start: {}",
+                    output.stderr.trim()
+                );
             }
         }
-        let output = runner.run("systemctl", &["restart", "dnscrypt-proxy.service"])?;
-        if !output.success {
-            bail!("restarting dnscrypt-proxy failed: {}", output.stderr.trim());
+        let cloudflare_active = runner.run(
+            "systemctl",
+            &["is-active", "--quiet", "riceshower-dnscrypt-cloudflare.service"],
+        )?;
+        let quad9_active = runner.run(
+            "systemctl",
+            &["is-active", "--quiet", "riceshower-dnscrypt-quad9.service"],
+        )?;
+        if !cloudflare_active.success && !quad9_active.success {
+            bail!("both encrypted DNS upstreams are unavailable");
         }
-        let output = runner.run("systemctl", &["restart", "systemd-resolved.service"])?;
+
+        let output = runner.run("systemctl", &["enable", "--now", "riceshower-dnsmasq.service"])?;
         if !output.success {
             bail!(
-                "restarting systemd-resolved failed: {}",
+                "starting RiceShower DNS failover proxy failed: {}",
                 output.stderr.trim()
             );
         }
-        let output = runner.run(
-            "systemctl",
-            &["is-active", "--quiet", "dnscrypt-proxy.service"],
-        )?;
+        let output = runner.run("systemctl", &["enable", "--now", "systemd-resolved.service"])?;
         if !output.success {
-            bail!("dnscrypt-proxy.service is not active after configuration");
+            bail!("enabling systemd-resolved failed: {}", output.stderr.trim());
+        }
+        let output = runner.run("systemctl", &["restart", "systemd-resolved.service"])?;
+        if !output.success {
+            bail!("restarting systemd-resolved failed: {}", output.stderr.trim());
+        }
+        let output = runner.run("resolvectl", &["flush-caches"])?;
+        if !output.success {
+            eprintln!("warning: could not flush systemd-resolved cache");
         }
         let output = runner.run_with_timeout(
             "resolvectl",
             &["query", "example.com"],
-            std::time::Duration::from_secs(10),
+            std::time::Duration::from_secs(12),
         )?;
         if !output.success {
-            bail!("DNS health check failed after enabling Cloudflare DoH; inspect 'journalctl -u dnscrypt-proxy -u systemd-resolved'");
+            bail!("DNS health check failed; inspect 'journalctl -u riceshower-dnsmasq -u riceshower-dnscrypt-cloudflare -u riceshower-dnscrypt-quad9'");
         }
-        println!("dns: Cloudflare DoH enabled; Quad9 DoH is configured as an alternate resolver");
+        println!("dns: encrypted Cloudflare + Quad9 DoH active behind local failover proxy");
         Ok(())
     })();
 
     if let Err(error) = apply_result {
+        let _ = runner.run("systemctl", &["disable", "--now", "riceshower-dnsmasq.service"]);
+        let _ = runner.run(
+            "systemctl",
+            &["disable", "--now", "riceshower-dnscrypt-cloudflare.service"],
+        );
+        let _ = runner.run(
+            "systemctl",
+            &["disable", "--now", "riceshower-dnscrypt-quad9.service"],
+        );
         let rollback = restore_snapshots(runner, &snapshots);
-        let _ = runner.run("systemctl", &["restart", "dnscrypt-proxy.service"]);
+        let _ = runner.run("systemctl", &["daemon-reload"]);
         let _ = runner.run("systemctl", &["restart", "systemd-resolved.service"]);
         return match rollback {
             Ok(()) => Err(error).context("DNS setup failed; previous resolver files were restored"),
@@ -378,37 +543,71 @@ mod tests {
     }
 
     #[test]
-    fn preserves_user_customized_managed_dns_config() {
-        let mut custom = cloudflare_config().to_string();
+    fn custom_managed_files_are_detected_and_preserved() {
+        let mut custom = cloudflare_instance_config().to_string();
         custom.push_str("\n# private DoH endpoint configured by the user\n");
-        assert!(is_custom_proxy_config(&custom));
-        assert!(!is_custom_proxy_config(cloudflare_config()));
-        assert!(!is_custom_proxy_config("# unmanaged config"));
+        assert!(is_managed_custom_file(
+            &custom,
+            CLOUDFLARE_MARKER,
+            cloudflare_instance_config()
+        ));
+        assert!(!is_managed_custom_file(
+            cloudflare_instance_config(),
+            CLOUDFLARE_MARKER,
+            cloudflare_instance_config()
+        ));
+        assert!(!is_managed_custom_file(
+            "# unmanaged config",
+            CLOUDFLARE_MARKER,
+            cloudflare_instance_config()
+        ));
     }
 
     #[test]
-    fn cloudflare_config_uses_encrypted_upstreams_and_local_listener() {
-        let config = cloudflare_config();
-        assert!(
-            config.contains("server_names = ['cloudflare', 'quad9-doh-ip4-port443-nofilter-pri']")
+    fn dnscrypt_instance_configs_are_valid_and_isolated() {
+        let cloudflare: toml::Value =
+            toml::from_str(cloudflare_instance_config()).expect("valid Cloudflare TOML");
+        let quad9: toml::Value =
+            toml::from_str(quad9_instance_config()).expect("valid Quad9 TOML");
+        assert_eq!(
+            cloudflare["listen_addresses"][0].as_str(),
+            Some("127.0.2.2:5353")
         );
-        assert!(config.contains("doh_servers = true"));
-        assert!(config.contains("lb_strategy = 'wp2'"));
-        assert!(config.contains("listen_addresses = []"));
-        assert!(config.contains("[static.'cloudflare']"));
-        assert!(config.contains("[static.'quad9-doh-ip4-port443-nofilter-pri']"));
-        assert!(!config.contains("bootstrap_resolvers"));
-        assert!(!config.contains("[sources]"));
-
-        let parsed: toml::Value = toml::from_str(config).expect("valid dnscrypt-proxy TOML");
-        assert_eq!(parsed["doh_servers"].as_bool(), Some(true));
-        assert!(parsed["static"]["cloudflare"]["stamp"]
+        assert_eq!(
+            quad9["listen_addresses"][0].as_str(),
+            Some("127.0.2.3:5353")
+        );
+        assert_eq!(cloudflare["server_names"][0].as_str(), Some("cloudflare"));
+        assert_eq!(
+            quad9["server_names"][0].as_str(),
+            Some("quad9-doh-ip4-port443-nofilter-pri")
+        );
+        assert_eq!(cloudflare["doh_servers"].as_bool(), Some(true));
+        assert_eq!(quad9["doh_servers"].as_bool(), Some(true));
+        assert!(cloudflare["static"]["cloudflare"]["stamp"]
             .as_str()
             .is_some_and(|stamp| stamp.starts_with("sdns://")));
-        assert!(
-            parsed["static"]["quad9-doh-ip4-port443-nofilter-pri"]["stamp"]
-                .as_str()
-                .is_some_and(|stamp| stamp.starts_with("sdns://"))
-        );
+        assert!(quad9["static"]["quad9-doh-ip4-port443-nofilter-pri"]["stamp"]
+            .as_str()
+            .is_some_and(|stamp| stamp.starts_with("sdns://")));
+        assert!(!cloudflare_instance_config().contains("bootstrap_resolvers"));
+        assert!(!quad9_instance_config().contains("bootstrap_resolvers"));
+    }
+
+    #[test]
+    fn dnsmasq_retries_and_forwards_to_both_encrypted_upstreams() {
+        let config = dnsmasq_config();
+        assert!(config.contains("fast-dns-retry=500,5000"));
+        assert!(config.contains("server=127.0.2.2#5353"));
+        assert!(config.contains("server=127.0.2.3#5353"));
+        assert!(config.contains("no-resolv"));
+        assert!(!config.contains("1.1.1.1#53"));
+    }
+
+    #[test]
+    fn resolved_uses_local_proxy_without_plaintext_fallback() {
+        let config = resolved_config();
+        assert!(config.contains("DNS=127.0.2.10"));
+        assert!(config.contains("FallbackDNS="));
     }
 }
