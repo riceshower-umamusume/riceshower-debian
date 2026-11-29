@@ -141,7 +141,7 @@ fn configure_grub_wallpaper(sudo: &SudoRunner<SystemRunner>) -> Result<bool> {
         ],
     );
     match download {
-        Ok(output) if output.success => {},
+        Ok(output) if output.success => {}
         Ok(output) => {
             eprintln!(
                 "warning: Dropbox wallpaper download failed: {}",
