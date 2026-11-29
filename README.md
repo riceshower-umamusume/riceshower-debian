@@ -257,7 +257,8 @@ Wizard có mục **Zapret2 DPI bypass**, mặc định tắt. Khi bật, install
 
 - Cài build dependencies và tải một commit upstream `bol-van/zapret2` đã pin.
 - Build `nfqws2` từ source với systemd support.
-- Dùng nftables và unit riêng `riceshower-zapret2.service`; không flush toàn bộ ruleset nftables.
+- Dùng nftables và unit riêng `riceshower-zapret2.service`; chỉ quản lý table `inet zapret2`, không flush toàn bộ ruleset nftables.
+- Loại trừ IP DoH mặc định `1.0.0.1` và `9.9.9.10` khỏi NFQUEUE để Zapret2 không can thiệp kết nối DNS mã hóa. Nếu đổi sang DoH server riêng, thêm IP của server đó vào `/etc/zapret2/riceshower-doh-exclude.txt`.
 - Giữ cấu hình trong `/etc/zapret2/config`, tách khỏi source tree tại `/opt/riceshower-zapret2`.
 - Nếu config hoặc service unit đã được người dùng chỉnh sửa, installer sẽ bảo toàn thay vì ghi đè.
 
@@ -265,7 +266,10 @@ Cấu hình mặc định áp dụng chiến lược upstream trên các cổng 
 
 ```bash
 sudo systemctl status riceshower-zapret2.service
+sudo systemctl stop riceshower-zapret2.service
 sudo env ZAPRET_RW=/etc/zapret2 /opt/riceshower-zapret2/current/blockcheck2.sh
+# Sau khi tinh chỉnh /etc/zapret2/config:
+sudo systemctl start riceshower-zapret2.service
 ```
 
 Nên thực hiện kiểm tra chiến lược khi không có phiên tải xuống quan trọng. Nếu service gây lỗi kết nối, tắt ngay bằng:
