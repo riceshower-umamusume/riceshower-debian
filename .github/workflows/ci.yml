@@ -26,7 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: sudo apt-get update && sudo apt-get install -y shellcheck
-      - run: shellcheck install.sh
+      - run: shellcheck install.sh scripts/upgrade-to-sid.sh
 
   debian:
     name: Debian ${{ matrix.image }}
