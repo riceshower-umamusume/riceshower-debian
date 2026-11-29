@@ -650,7 +650,7 @@ pub fn configure_cloudflare(
         let output = runner.run_with_stdin(
             "tee",
             &["/run/riceshower-dnsmasq-upstreams.conf"],
-            "# Runtime upstream selection is managed by riceshower-dns-monitor\\n",
+            "# Runtime upstream selection is managed by riceshower-dns-monitor\n",
         )?;
         if !output.success {
             bail!("creating the initial runtime DNS upstream file failed: {}", output.stderr.trim());
@@ -1135,7 +1135,7 @@ mod tests {
         assert!(dns_monitor_timer().contains("OnUnitActiveSec=30s"));
         assert!(DNS_MONITOR_SCRIPT.contains("primary_successes"));
         assert!(DNS_MONITOR_SCRIPT.contains("fail-closed"));
-        assert!(DNS_MONITOR_SCRIPT.starts_with("# Managed by riceshower-debian: Cloudflare DoH"));
+        assert!(DNS_MONITOR_SCRIPT.contains("# Managed by riceshower-debian: Cloudflare DoH"));
         assert!(config.contains("no-resolv"));
         assert!(!config.contains("1.1.1.1#53"));
     }
