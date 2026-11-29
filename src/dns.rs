@@ -345,6 +345,23 @@ fn existing_resolv_backup() -> Option<String> {
     })
 }
 
+pub fn is_installed() -> bool {
+    [
+        DNS_STATE,
+        DROP_IN,
+        RESOLVED_DROP_IN,
+        DNSMASQ_UNIT,
+        CLOUDFLARE_UNIT,
+        QUAD9_UNIT,
+        PROXY_CONFIG,
+    ]
+    .iter()
+    .any(|path| {
+        fs::read_to_string(path)
+            .is_ok_and(|content| content.contains(CLOUDFLARE_MARKER))
+    })
+}
+
 pub fn backup_resolv_conf(runner: &dyn Runner) -> Result<Option<String>> {
     let path = "/etc/resolv.conf";
     let target = "/run/systemd/resolve/stub-resolv.conf";
