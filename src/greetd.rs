@@ -119,8 +119,8 @@ pub fn configure(runner: &dyn Runner, dry_run: bool) -> Result<()> {
             .context("enabling greetd failed; attempted to restore the previous display manager");
     }
 
-    let selected_dm = display_manager_unit(runner)?;
-    if selected_dm.as_deref() != Some("greetd.service") {
+    let selected_dm = display_manager_unit(runner).ok().flatten();
+    if !is_greetd_display_manager(selected_dm.as_deref()) {
         let _ = runner.run("systemctl", &["disable", "greetd.service"]);
         if let Some(unit) = &old_dm {
             let _ = runner.run("systemctl", &["enable", unit]);
@@ -360,6 +360,10 @@ fn merge_default_session(config: &str, session: &str, user: &str) -> Result<Stri
     Ok(result)
 }
 
+fn is_greetd_display_manager(unit: Option<&str>) -> bool {
+    unit == Some("greetd.service")
+}
+
 fn display_manager_unit(runner: &dyn Runner) -> Result<Option<String>> {
     let output = runner.run(
         "systemctl",
@@ -457,6 +461,13 @@ mod tests {
                 .is_none()
         );
         assert!(find_program("../noctalia-greeter-session").is_err());
+    }
+
+    #[test]
+    fn only_greetd_is_accepted_as_the_selected_display_manager() {
+        assert!(is_greetd_display_manager(Some("greetd.service")));
+        assert!(!is_greetd_display_manager(Some("gdm.service")));
+        assert!(!is_greetd_display_manager(None));
     }
 
     #[test]
