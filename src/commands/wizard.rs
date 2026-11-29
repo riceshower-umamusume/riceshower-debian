@@ -79,8 +79,8 @@ fn fit_text(value: &str, width: usize) -> String {
 }
 
 fn render_rice_shower<W: Write>(out: &mut W, inner: usize) -> Result<()> {
-    const WIDTH: usize = 20;
-    const HEIGHT: usize = 14;
+    const WIDTH: usize = 32;
+    const HEIGHT: usize = 24;
     const RGB: &[u8] = include_bytes!("rice_shower.rgb");
     if RGB.len() != WIDTH * HEIGHT * 2 * 3 {
         bail!("invalid Rice Shower RGB artwork dimensions");
@@ -138,7 +138,7 @@ fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Op
     loop {
         let show_character = height >= 34 && width >= 64;
         let visible_rows = height
-            .saturating_sub(if show_character { 26 } else { 11 })
+            .saturating_sub(if show_character { 36 } else { 11 })
             .max(1);
         if cursor < offset {
             offset = cursor;
