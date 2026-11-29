@@ -65,7 +65,7 @@ fn detect_apt_suite(contents: &[String]) -> Option<&'static str> {
                 .split_once(':')
                 .is_some_and(|(field, _)| field.eq_ignore_ascii_case("URIs"))
         }) {
-            for stanza in content.split("\\n\\n") {
+            for stanza in content.split("\n\n") {
                 let fields = deb822_fields(stanza);
                 if fields
                     .get("enabled")
@@ -272,8 +272,8 @@ mod tests {
     #[test]
     fn ignores_third_party_and_disabled_sid_sources() {
         let sources = vec![
-            "Types: deb\\nURIs: https://packages.example.com/debian\\nSuites: sid\\nComponents: main\\n".to_string(),
-            "Types: deb\\nURIs: https://deb.debian.org/debian\\nSuites: sid\\nEnabled: no\\nComponents: main\\n".to_string(),
+            "Types: deb\nURIs: https://packages.example.com/debian\nSuites: sid\nComponents: main\n".to_string(),
+            "Types: deb\nURIs: https://deb.debian.org/debian\nSuites: sid\nEnabled: no\nComponents: main\n".to_string(),
         ];
         assert_eq!(detect_apt_suite(&sources), None);
     }
@@ -281,7 +281,7 @@ mod tests {
     #[test]
     fn detects_enabled_debian_sid_in_deb822_with_continuations() {
         let sources = vec![
-            "Types: deb\\nURIs: https://deb.debian.org/debian\\nSuites:\\n sid\\nComponents: main\\n".to_string(),
+            "Types: deb\nURIs: https://deb.debian.org/debian\nSuites:\n sid\nComponents: main\n".to_string(),
         ];
         assert_eq!(detect_apt_suite(&sources), Some("unstable"));
     }
@@ -289,7 +289,7 @@ mod tests {
     #[test]
     fn detects_sid_from_traditional_sources_with_options() {
         let sources = vec![
-            "deb [arch=amd64 signed-by=/etc/apt/keyrings/debian.gpg] https://deb.debian.org/debian sid main\\n".to_string(),
+            "deb [arch=amd64 signed-by=/etc/apt/keyrings/debian.gpg] https://deb.debian.org/debian sid main\n".to_string(),
         ];
         assert_eq!(detect_apt_suite(&sources), Some("unstable"));
     }
@@ -297,11 +297,11 @@ mod tests {
     #[test]
     fn detects_mixed_debian_suites_but_groups_security_aliases() {
         let sources = vec![
-            "deb https://deb.debian.org/debian trixie main\\ndeb https://security.debian.org/debian-security trixie-security main\\n".to_string(),
+            "deb https://deb.debian.org/debian trixie main\ndeb https://security.debian.org/debian-security trixie-security main\n".to_string(),
         ];
         assert_eq!(detect_apt_suite(&sources), Some("stable"));
         let mixed = vec![
-            "deb https://deb.debian.org/debian sid main\\ndeb https://deb.debian.org/debian trixie main\\n".to_string(),
+            "deb https://deb.debian.org/debian sid main\ndeb https://deb.debian.org/debian trixie main\n".to_string(),
         ];
         assert_eq!(detect_apt_suite(&mixed), Some("mixed"));
     }
