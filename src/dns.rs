@@ -456,7 +456,9 @@ pub fn backup_resolv_conf(runner: &dyn Runner) -> Result<Option<String>> {
         .map(|output| output.stdout.trim().to_string())
         .unwrap_or_default();
     if fs::read_to_string(DNS_STATE).is_ok() && current_link != target {
-        bail!("/etc/resolv.conf changed after RiceShower DNS installation; refusing to overwrite it");
+        bail!(
+            "/etc/resolv.conf changed after RiceShower DNS installation; refusing to overwrite it"
+        );
     }
     if current_link == target {
         return Ok(None);
@@ -556,7 +558,9 @@ pub fn configure_cloudflare(
 
         if existing_state.is_none() {
             let default_proxy_hash = if exists(runner, PROXY_CONFIG)? {
-                sha256_hex(&fs::read(PROXY_CONFIG).with_context(|| format!("reading {PROXY_CONFIG}"))?)
+                sha256_hex(
+                    &fs::read(PROXY_CONFIG).with_context(|| format!("reading {PROXY_CONFIG}"))?,
+                )
             } else {
                 String::new()
             };
@@ -793,9 +797,7 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
         preserved = true;
     }
     if state_content.is_none() && exists(runner, PROXY_CONFIG)? {
-        println!(
-            "dns: preserving {PROXY_CONFIG} because its original ownership state is missing"
-        );
+        println!("dns: preserving {PROXY_CONFIG} because its original ownership state is missing");
         preserved = true;
     }
     if let Some(content) = state_content.as_deref() {
@@ -861,8 +863,7 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
             let proxy_preexisting = dns_state_value(content, "default_proxy_config_preexisting")
                 == Some("true");
             let current_hash = sha256_hex(
-                &fs::read(PROXY_CONFIG)
-                    .with_context(|| format!("reading {PROXY_CONFIG}"))?,
+                &fs::read(PROXY_CONFIG).with_context(|| format!("reading {PROXY_CONFIG}"))?,
             );
             let baseline_hash = dns_state_value(content, "default_proxy_config_sha256");
             if proxy_preexisting || baseline_hash != Some(current_hash.as_str()) {
