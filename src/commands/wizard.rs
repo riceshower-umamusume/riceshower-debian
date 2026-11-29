@@ -331,7 +331,7 @@ pub(super) fn wizard(
     } else {
         selected_apps.join(", ")
     };
-    println!("\\nSelected components: {}", components.join(", "));
+    println!("\nSelected components: {}", components.join(", "));
     println!("Selected profiles: {profile_summary}");
     println!("Greeter: {}", if greeter { "yes" } else { "no" });
     println!("Optional apps: {app_summary}");
