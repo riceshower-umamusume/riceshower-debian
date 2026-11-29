@@ -78,7 +78,11 @@ pub fn run(cli: Cli) -> Result<()> {
             let distro = require_distro(&manifest, &distro_id)?;
             crate::boot::boot(distro, disk.as_deref(), &efi_dir, dry_run, yes)
         }
-        Command::ConfigureGreeter => crate::greetd::configure(\n            &crate::process::SudoRunner::new(SystemRunner),\n            dry_run,\n        ),\n        Command::Doctor => {
+        Command::ConfigureGreeter => crate::greetd::configure(
+            &crate::process::SudoRunner::new(SystemRunner),
+            dry_run,
+        ),
+        Command::Doctor => {
             let os = distro::read_os_release()?;
             let distro_id = distro::detect_distro(&os);
             let distro = manifest.distros.get(&distro_id);
