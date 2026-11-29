@@ -225,8 +225,15 @@ pub(super) fn install_plan(
     } else {
         None
     };
+    let previous_packages = state::load(&state::state_path())?
+        .map(|saved| saved.packages)
+        .unwrap_or_default();
     println!("installing host packages...");
     let newly_installed_packages = deploy::install_packages(distro, &packages, &sudo)?;
+    let mut tracked_packages = previous_packages;
+    tracked_packages.extend(newly_installed_packages);
+    tracked_packages.sort();
+    tracked_packages.dedup();
     let report = preflight::check(manifest, distro, &resolved.components, &SystemRunner)?;
     report.print();
     if report.has_blocking() {
@@ -272,7 +279,7 @@ pub(super) fn install_plan(
                 deploy::deploy_components(
                     Path::new("/"),
                     &files,
-                    &newly_installed_packages,
+                    &tracked_packages,
                     &distro.id,
                     &state::state_path(),
                     &writer,
@@ -320,7 +327,7 @@ pub(super) fn install_plan(
     deploy::deploy_components(
         Path::new("/"),
         &components,
-        &newly_installed_packages,
+        &tracked_packages,
         &distro.id,
         &state::state_path(),
         &writer,
