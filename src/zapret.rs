@@ -541,7 +541,9 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
             );
         }
         if exists(runner, CONFIG)? || exists(runner, DOH_EXCLUDE)? || exists(runner, CURRENT)? {
-            println!("zapret2: preserving residual configuration or release files for manual review");
+            println!(
+                "zapret2: preserving residual configuration or release files for manual review"
+            );
             return Ok(true);
         }
         return Ok(false);
