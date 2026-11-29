@@ -117,7 +117,11 @@ pub fn detect(runner: &dyn Runner) -> Result<Hardware> {
 
 /// Compatibility helper returning the first recognized GPU vendor.
 pub fn detect_gpu(drm_root: &Path) -> GpuVendor {
-    detect_gpu_devices(drm_root, Path::new("/sys/bus/pci/devices"))
+    // This compatibility helper intentionally tests the DRM-only path.
+    // Production detection uses detect_gpu_devices() with the real PCI sysfs
+    // root; using it here made synthetic DRM tests depend on the host machine.
+    let no_pci_root = drm_root.join(".no-pci-sysfs");
+    detect_gpu_devices(drm_root, &no_pci_root)
         .into_iter()
         .find(|device| device.vendor != GpuVendor::Unknown)
         .map(|device| device.vendor)
