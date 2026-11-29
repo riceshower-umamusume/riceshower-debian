@@ -69,16 +69,21 @@ libgl1-mesa-dri:i386 / libglx-mesa0:i386 / libvulkan1:i386 installed
 ~/.config/starship.toml, ~/.zshrc, ~/.config/environment.d/90-gaming.conf applied
 ```
 
-Stable/testing dry-runs both print `blocking: no`.
+A preconfigured VM dry-run printed `blocking: no`. On a fresh image,
+`blocking: yes` can be shown for build tools that are not installed yet but
+are included in the planned APT package set. A real install installs those
+packages and reruns preflight before building or deploying.
 
 ## Automated CI refresh (2026-11-29)
 
-The latest Rust CI run passed formatting, Clippy with warnings denied, all 86
-unit tests, release build, and `install.sh list-components`. ShellCheck passed
-for both installer shell scripts. Debian 13 and Testing container runs also
-passed Rust build/test and installer dry-run checks; the Sid container run was
-still completing when this verification entry was refreshed. CI now checks the
-Sid conversion script in dry-run mode against the Sid and non-Sid images.
+[CI run 167](https://github.com/riceshower-umamusume/riceshower-debian/actions/runs/46229010385)
+completed successfully. It passed Rust formatting, Clippy with warnings
+denied, all 86 unit tests, release build, and `install.sh list-components`.
+ShellCheck passed for both installer shell scripts. Debian 13, Testing and Sid
+containers all passed the Rust checks and ran
+`install.sh install --dry-run --greeter --latest` as an unprivileged user.
+The matrix also asserts that `upgrade-to-sid.sh --dry-run` refuses to run
+`full-upgrade` on Sid while still showing a conversion plan on Stable/Testing.
 
 ## Source builds for gaming tools
 
