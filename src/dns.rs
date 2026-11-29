@@ -350,8 +350,11 @@ pub fn is_installed() -> bool {
         DNS_STATE,
         DROP_IN,
         RESOLVED_DROP_IN,
+        DNSMASQ_CONFIG,
         DNSMASQ_UNIT,
+        CLOUDFLARE_CONFIG,
         CLOUDFLARE_UNIT,
+        QUAD9_CONFIG,
         QUAD9_UNIT,
         PROXY_CONFIG,
     ]
