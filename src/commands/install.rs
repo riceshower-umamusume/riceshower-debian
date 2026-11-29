@@ -179,7 +179,7 @@ pub(super) fn install_plan(
             resolved.components.len()
         );
         if options.cloudflare_dns {
-            crate::dns::configure_cloudflare(&SudoRunner::new(SystemRunner), true, None)?;
+            crate::dns::configure_cloudflare(&SudoRunner::new(SystemRunner), true, None, false)?;
         }
         if options.zapret2 {
             crate::zapret::install(&SudoRunner::new(SystemRunner), true)?;
@@ -224,6 +224,8 @@ pub(super) fn install_plan(
     );
     packages.sort();
     packages.dedup();
+    let preserve_default_dnscrypt = options.cloudflare_dns
+        && crate::dns::default_dnscrypt_was_configured(&sudo);
     let resolv_backup = if options.cloudflare_dns {
         crate::dns::backup_resolv_conf(&sudo)?
     } else {
@@ -373,7 +375,12 @@ pub(super) fn install_plan(
     }
     super::config::config(dotfiles_dir, false)?;
     if options.cloudflare_dns {
-        crate::dns::configure_cloudflare(&sudo, false, resolv_backup.as_deref())?;
+        crate::dns::configure_cloudflare(
+            &sudo,
+            false,
+            resolv_backup.as_deref(),
+            preserve_default_dnscrypt,
+        )?;
     }
     if options.zapret2 {
         crate::zapret::install(&sudo, false)?;
