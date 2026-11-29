@@ -78,7 +78,7 @@ Các mục còn lại: app build-from-source, login/greeter thật, release có 
 - [x] Active health monitor probe trực tiếp hai upstream; failover, 3-success recovery và fail-closed.
 - [x] systemd timer 30 giây, trạng thái runtime và hiển thị trong `doctor`.
 - [x] Tùy biến Private DoH bằng DNS stamp trong instance primary; installer giữ file người dùng đã chỉnh.
-- [ ] Chạy shellcheck, cargo fmt/clippy/test và CI matrix Debian 13/testing/sid cho nhánh monitor.
+- [x] ShellCheck, cargo fmt/clippy/test/build và CI matrix Debian 13/testing/sid cho nhánh monitor đã pass.
 - [ ] Kiểm thử thật: SERVFAIL, timeout, DNSSEC, reconnect mạng, reboot và đồng thời bật Zapret2.
 - [ ] Xác minh uninstall/rollback khi monitor timer đang chạy và khi upstream offline.
 
