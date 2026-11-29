@@ -7,6 +7,11 @@ PRIMARY="127.0.2.2"
 SECONDARY="127.0.2.3"
 UPSTREAMS="/run/riceshower-dnsmasq-upstreams.conf"
 STATE="/run/riceshower-dns-monitor.state"
+# Serialize timer checks with dnsmasq's ExecStartPre initialization.
+if [ "${1:-}" != "--locked" ]; then
+    exec flock -x /run/riceshower-dns-monitor.lock "$0" --locked "$@"
+fi
+shift
 MODE="${1:-check}"
 
 probe() {
