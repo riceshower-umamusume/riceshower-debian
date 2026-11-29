@@ -81,6 +81,8 @@ pub(super) fn uninstall_plan(distro: &DistroManifest, dry_run: bool, purge: bool
             failures.push(format!("{file}: {}", output.stderr.trim()));
         }
     }
+    preserved |= dns::uninstall(&sudo)?;
+
     if purge && !saved.packages.is_empty() {
         let mut args = vec!["remove", "-y"];
         args.extend(saved.packages.iter().map(String::as_str));
@@ -91,14 +93,6 @@ pub(super) fn uninstall_plan(distro: &DistroManifest, dry_run: bool, purge: bool
     }
     if !failures.is_empty() {
         bail!("uninstall incomplete:\n{}", failures.join("\n"));
-    }
-    let output = sudo.run("rm", &["-f", "--", dns::DROP_IN])?;
-    if !output.success {
-        failures.push(format!(
-            "removing {}: {}",
-            dns::DROP_IN,
-            output.stderr.trim()
-        ));
     }
     if preserved {
         println!(
