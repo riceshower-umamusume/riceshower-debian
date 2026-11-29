@@ -138,7 +138,7 @@ pub fn run(cli: Cli) -> Result<()> {
                     no_greeter,
                     latest: false,
                     yes,
-                    cloudflare_dns: true,
+                    cloudflare_dns: crate::dns::is_installed(),
                     zapret2: crate::zapret::is_installed(),
                 },
             )
