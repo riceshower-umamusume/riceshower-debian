@@ -98,7 +98,14 @@ pub fn configure(runner: &dyn Runner, dry_run: bool) -> Result<()> {
     }
 
     if old_target != "graphical.target" {
-        checked(runner, "systemctl", &["set-default", "graphical.target"])?;
+        if let Err(error) = checked(runner, "systemctl", &["set-default", "graphical.target"]) {
+            if let Some(unit) = &old_dm {
+                let _ = runner.run("systemctl", &["enable", unit]);
+            }
+            return Err(error).context(
+                "setting graphical.target failed; attempted to restore the previous display manager",
+            );
+        }
     }
 
     if let Err(error) = checked(runner, "systemctl", &["enable", "greetd.service"]) {
