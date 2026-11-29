@@ -357,7 +357,6 @@ fn sha256_hex(bytes: &[u8]) -> String {
 
 pub fn is_installed() -> bool {
     [
-        DNS_STATE,
         DROP_IN,
         RESOLVED_DROP_IN,
         DNSMASQ_CONFIG,
@@ -417,6 +416,23 @@ fn disable_package_default_dnscrypt(runner: &dyn Runner) -> Result<()> {
         }
     }
     Ok(())
+}
+
+pub fn has_residual_state() -> bool {
+    [
+        DNS_STATE,
+        DROP_IN,
+        RESOLVED_DROP_IN,
+        DNSMASQ_CONFIG,
+        DNSMASQ_UNIT,
+        CLOUDFLARE_CONFIG,
+        CLOUDFLARE_UNIT,
+        QUAD9_CONFIG,
+        QUAD9_UNIT,
+        PROXY_CONFIG,
+    ]
+    .iter()
+    .any(|path| fs::symlink_metadata(path).is_ok())
 }
 
 pub fn backup_resolv_conf(runner: &dyn Runner) -> Result<Option<String>> {
