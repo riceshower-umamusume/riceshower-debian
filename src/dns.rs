@@ -475,18 +475,20 @@ pub fn configure_cloudflare(
             "riceshower-dnscrypt-quad9.service",
         ] {
             let active = runner.run("systemctl", &["is-active", "--quiet", unit])?;
-            let output = if active.success {
+            if active.success {
                 let enabled = runner.run("systemctl", &["enable", unit])?;
                 if !enabled.success {
-                    eprintln!("warning: {unit} could not be enabled: {}", enabled.stderr.trim());
-                    continue;
+                    bail!("enabling {unit} failed: {}", enabled.stderr.trim());
                 }
-                runner.run("systemctl", &["restart", unit])?
+                let output = runner.run("systemctl", &["restart", unit])?;
+                if !output.success {
+                    bail!("restarting {unit} failed: {}", output.stderr.trim());
+                }
             } else {
-                runner.run("systemctl", &["enable", "--now", unit])?
-            };
-            if !output.success {
-                eprintln!("warning: {unit} could not start: {}", output.stderr.trim());
+                let output = runner.run("systemctl", &["enable", "--now", unit])?;
+                if !output.success {
+                    eprintln!("warning: {unit} could not start: {}", output.stderr.trim());
+                }
             }
         }
         let cloudflare_active = runner.run(
