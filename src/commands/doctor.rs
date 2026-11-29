@@ -21,6 +21,14 @@ pub(super) fn doctor(
             .unwrap_or("unknown")
     );
     println!("detected distro: {distro_id}");
+    println!(
+        "Zapret2 DPI bypass: {}",
+        if crate::zapret::is_installed() {
+            "managed service installed"
+        } else {
+            "not installed"
+        }
+    );
     if let Some(distro) = distro {
         println!("package manager: {}", distro.package_manager);
         let matched = matching_version(distro, os);
