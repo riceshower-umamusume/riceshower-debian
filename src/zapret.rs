@@ -287,7 +287,12 @@ fn stop_managed_runtime(runner: &dyn Runner) {
     let Ok(current) = runner.run("readlink", &["-f", CURRENT]) else {
         return;
     };
-    if current.success && current.stdout.trim().starts_with(&format!("{ROOT}/releases/")) {
+    if current.success
+        && current
+            .stdout
+            .trim()
+            .starts_with(&format!("{ROOT}/releases/"))
+    {
         let script = format!("{CURRENT}/init.d/sysv/zapret2");
         let _ = runner.run("env", &["ZAPRET_RW=/etc/zapret2", &script, "stop"]);
     }
@@ -591,7 +596,10 @@ mod tests {
         assert!(config.contains("FWTYPE=nftables"));
         assert!(config.contains("riceshower-doh-exclude.txt"));
         assert!(config.contains("MODE_FILTER=none"));
-        assert_eq!(assignment_value(&config, "ZAPRET_NFT_TABLE"), Some("zapret2"));
+        assert_eq!(
+            assignment_value(&config, "ZAPRET_NFT_TABLE"),
+            Some("zapret2")
+        );
         assert!(config.contains("NFQWS2_PORTS_TCP=80,443"));
     }
 
