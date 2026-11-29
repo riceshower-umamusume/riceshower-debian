@@ -3,6 +3,7 @@ use crate::cli::{Cli, Command};
 use crate::distro;
 use crate::manifest::{self, DistroManifest, Manifest};
 use crate::process::SystemRunner;
+use crate::state;
 use anyhow::{Context, Result};
 mod build;
 mod config;
@@ -104,7 +105,9 @@ pub fn run(cli: Cli) -> Result<()> {
             let os = distro::read_os_release()?;
             let distro_id = distro::detect_distro(&os);
             let distro = require_distro(&manifest, &distro_id)?;
-            update_plan(&manifest, distro, &os, dry_run, latest, true)?;
+            let no_greeter = !state::load(&state::state_path())?
+                .is_some_and(|saved| saved.components.contains_key("noctalia-greeter"));
+            update_plan(&manifest, distro, &os, dry_run, latest, no_greeter)?;
             if dry_run {
                 return Ok(());
             }
@@ -118,7 +121,7 @@ pub fn run(cli: Cli) -> Result<()> {
                 InstallOptions {
                     requested: &[],
                     profiles: &profiles,
-                    no_greeter: true,
+                    no_greeter,
                     latest: false,
                     yes,
                 },
@@ -128,6 +131,8 @@ pub fn run(cli: Cli) -> Result<()> {
             let os = distro::read_os_release()?;
             let distro_id = distro::detect_distro(&os);
             let distro = require_distro(&manifest, &distro_id)?;
+            let no_greeter = !state::load(&state::state_path())?
+                .is_some_and(|saved| saved.components.contains_key("noctalia-greeter"));
             install_plan(
                 &manifest,
                 distro,
@@ -138,7 +143,7 @@ pub fn run(cli: Cli) -> Result<()> {
                 InstallOptions {
                     requested: &[],
                     profiles: &[],
-                    no_greeter: true,
+                    no_greeter,
                     latest: false,
                     yes: true,
                 },
