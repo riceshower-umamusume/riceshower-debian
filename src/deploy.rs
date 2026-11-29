@@ -5,7 +5,7 @@ use crate::manifest::DistroManifest;
 use crate::process::Runner;
 use crate::state::{self, InstalledComponent};
 use anyhow::{bail, Context, Result};
-#[cfg(test)]
+use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -210,7 +210,11 @@ pub fn deploy_components(
                         }
                     }
                     StagedKind::File | StagedKind::Symlink => {
-                        let existed = target.exists();
+                        let existed = target.symlink_metadata().is_ok();
+                        if existed && matches_staged_file(&target, file)? {
+                            println!("  unchanged {}", target.display());
+                            continue;
+                        }
                         let backup = if existed {
                             let path = backup_root.join(&component.id).join(relative);
                             if !dry_run {
@@ -306,6 +310,25 @@ pub fn deploy_components(
         }
     }
     result
+}
+
+fn matches_staged_file(path: &Path, staged: &crate::build::StagedFile) -> Result<bool> {
+    let metadata = match fs::symlink_metadata(path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(error).with_context(|| format!("reading metadata for {}", path.display())),
+    };
+    let digest = if metadata.file_type().is_symlink() {
+        let target = fs::read_link(path)
+            .with_context(|| format!("reading symlink {}", path.display()))?;
+        format!("{:x}", Sha256::digest(target.to_string_lossy().as_bytes()))
+    } else if metadata.is_file() {
+        let bytes = fs::read(path).with_context(|| format!("reading {}", path.display()))?;
+        format!("{:x}", Sha256::digest(&bytes))
+    } else {
+        return Ok(false);
+    };
+    Ok(digest == staged.sha256)
 }
 
 pub fn install_packages(
