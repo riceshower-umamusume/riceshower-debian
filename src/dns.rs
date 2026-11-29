@@ -205,6 +205,10 @@ DNSStubListener=yes
             bail!("enabling {unit} failed: {}", output.stderr.trim());
         }
     }
+    let output = runner.run("systemctl", &["restart", "dnscrypt-proxy.service"])?;
+    if !output.success {
+        bail!("restarting dnscrypt-proxy failed: {}", output.stderr.trim());
+    }
     let output = runner.run("systemctl", &["restart", "systemd-resolved.service"])?;
     if !output.success {
         bail!("restarting systemd-resolved failed: {}", output.stderr.trim());
