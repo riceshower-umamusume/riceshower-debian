@@ -321,24 +321,20 @@ pub(super) fn wizard(
         (components, profiles, greeter, selected_apps)
     };
 
-    println!("\nSelected components: {}", components.join(", "));
-    println!(
-        "Selected profiles: {}",
-        if profiles.is_empty() {
-            "all (default)"
-        } else {
-            &profiles.join(", ")
-        }
-    );
+    let profile_summary = if profiles.is_empty() {
+        "all (default)".to_string()
+    } else {
+        profiles.join(", ")
+    };
+    let app_summary = if selected_apps.is_empty() {
+        "none".to_string()
+    } else {
+        selected_apps.join(", ")
+    };
+    println!("\\nSelected components: {}", components.join(", "));
+    println!("Selected profiles: {profile_summary}");
     println!("Greeter: {}", if greeter { "yes" } else { "no" });
-    println!(
-        "Optional apps: {}",
-        if selected_apps.is_empty() {
-            "none"
-        } else {
-            &selected_apps.join(", ")
-        }
-    );
+    println!("Optional apps: {app_summary}");
 
     let options = super::install::InstallOptions {
         requested: &components,
