@@ -95,7 +95,7 @@ fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Op
     }
 }
 
-enum Key { Up, Down, Space, Enter, SelectAll, SelectNone, ConfirmYes, ConfirmNo, Cancel, Other }
+enum Key { Up, Down, Space, Enter, SelectAll, SelectNone, ConfirmYes, Cancel, Other }
 
 fn read_key() -> Result<Key> {
     let mut stdin = io::stdin().lock();
@@ -135,8 +135,8 @@ fn confirm_install() -> Result<bool> {
         match read_key()? {
             Key::Other => {}
             Key::ConfirmYes => return Ok(true),
-            Key::ConfirmNo | Key::Cancel => return Ok(false),
-            Key::SelectAll | Key::SelectNone => {}
+            Key::Cancel | Key::SelectNone => return Ok(false),
+            Key::SelectAll => {}
             Key::Enter | Key::Space | Key::Up | Key::Down | Key::Other => {}
         }
     }
