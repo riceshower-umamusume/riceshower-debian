@@ -923,7 +923,10 @@ fn remove_managed_file(runner: &dyn Runner, path: &str, expected: &[&str]) -> Re
 fn remove_runtime_state(runner: &dyn Runner) -> Result<()> {
     let output = runner.run("rm", &["-f", DNS_RUNTIME_UPSTREAMS, DNS_RUNTIME_STATE])?;
     if !output.success {
-        bail!("removing temporary DNS runtime state failed: {}", output.stderr.trim());
+        bail!(
+            "removing temporary DNS runtime state failed: {}",
+            output.stderr.trim()
+        );
     }
     Ok(())
 }
