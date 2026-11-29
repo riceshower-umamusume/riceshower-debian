@@ -141,7 +141,7 @@ pub(super) fn install_plan(
             resolved.components.len()
         );
         if options.cloudflare_dns {
-            crate::dns::configure_cloudflare(&SudoRunner::new(SystemRunner), true)?;
+            crate::dns::configure_cloudflare(&SudoRunner::new(SystemRunner), true, None)?;
         }
         if !options.no_greeter {
             println!("dry-run: would configure greetd, switch to graphical.target and enable Noctalia Greeter");
@@ -171,9 +171,11 @@ pub(super) fn install_plan(
     );
     packages.sort();
     packages.dedup();
-    if options.cloudflare_dns {
-        crate::dns::backup_resolv_conf(&sudo)?;
-    }
+    let resolv_backup = if options.cloudflare_dns {
+        crate::dns::backup_resolv_conf(&sudo)?
+    } else {
+        None
+    };
     println!("installing host packages...");
     deploy::install_packages(distro, &packages, &sudo)?;
     let report = preflight::check(manifest, distro, &resolved.components, &SystemRunner)?;
@@ -293,7 +295,7 @@ pub(super) fn install_plan(
     }
     super::config::config(dotfiles_dir, false)?;
     if options.cloudflare_dns {
-        crate::dns::configure_cloudflare(&sudo, false)?;
+        crate::dns::configure_cloudflare(&sudo, false, resolv_backup.as_deref())?;
     }
     if !options.no_greeter {
         crate::greetd::configure(&sudo, false)?;
