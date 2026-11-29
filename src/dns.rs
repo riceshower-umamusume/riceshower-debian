@@ -383,15 +383,15 @@ pub fn default_dnscrypt_was_configured(runner: &dyn Runner) -> bool {
         "dnscrypt-proxy-resolvconf.socket",
         "dnscrypt-proxy-eth.socket",
     ]
-        .iter()
-        .any(|unit| {
-            runner
-                .run("systemctl", &["is-enabled", "--quiet", unit])
+    .iter()
+    .any(|unit| {
+        runner
+            .run("systemctl", &["is-enabled", "--quiet", unit])
+            .is_ok_and(|output| output.success)
+            || runner
+                .run("systemctl", &["is-active", "--quiet", unit])
                 .is_ok_and(|output| output.success)
-                || runner
-                    .run("systemctl", &["is-active", "--quiet", unit])
-                    .is_ok_and(|output| output.success)
-        })
+    })
 }
 
 fn disable_package_default_dnscrypt(runner: &dyn Runner) -> Result<()> {
@@ -793,7 +793,9 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
         Err(error) => return Err(error).with_context(|| format!("reading {DNS_STATE}")),
     };
     if state_content.is_none() && default_dnscrypt_was_configured(runner) {
-        println!("dns: preserving package-default DNSCrypt services because ownership state is missing");
+        println!(
+            "dns: preserving package-default DNSCrypt services because ownership state is missing"
+        );
         preserved = true;
     }
     if state_content.is_none() && exists(runner, PROXY_CONFIG)? {
@@ -850,8 +852,7 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
                     || line.starts_with("default_proxy_config_preexisting=")
                     || line.starts_with("default_dnscrypt_preexisting=")
             });
-        let default_dnscrypt_preexisting =
-            dns_state_value(content, "default_dnscrypt_preexisting");
+        let default_dnscrypt_preexisting = dns_state_value(content, "default_dnscrypt_preexisting");
         if default_dnscrypt_preexisting == Some("true")
             || (default_dnscrypt_preexisting != Some("true")
                 && default_dnscrypt_was_configured(runner))
@@ -860,8 +861,8 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
             preserved = true;
         }
         if exists(runner, PROXY_CONFIG)? {
-            let proxy_preexisting = dns_state_value(content, "default_proxy_config_preexisting")
-                == Some("true");
+            let proxy_preexisting =
+                dns_state_value(content, "default_proxy_config_preexisting") == Some("true");
             let current_hash = sha256_hex(
                 &fs::read(PROXY_CONFIG).with_context(|| format!("reading {PROXY_CONFIG}"))?,
             );
