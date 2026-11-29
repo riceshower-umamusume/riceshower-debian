@@ -217,7 +217,6 @@ WantedBy=multi-user.target
 "#
 }
 
-
 fn dns_monitor_unit() -> &'static str {
     r#"# Managed by riceshower-debian: Cloudflare DoH
 [Unit]
@@ -441,7 +440,10 @@ pub fn report(runner: &dyn Runner) -> Result<()> {
         ("riceshower-dns-monitor.timer", "DNS health monitor timer"),
     ] {
         let output = runner.run("systemctl", &["is-active", "--quiet", unit])?;
-        println!("  {label}: {}", if output.success { "active" } else { "inactive" });
+        println!(
+            "  {label}: {}",
+            if output.success { "active" } else { "inactive" }
+        );
     }
     let selected = fs::read_to_string("/run/riceshower-dns-monitor.state")
         .ok()
@@ -638,7 +640,10 @@ pub fn configure_cloudflare(
         }
         let output = runner.run("chmod", &["0755", DNS_MONITOR_SCRIPT_PATH])?;
         if !output.success {
-            bail!("setting executable permissions on {DNS_MONITOR_SCRIPT_PATH} failed: {}", output.stderr.trim());
+            bail!(
+                "setting executable permissions on {DNS_MONITOR_SCRIPT_PATH} failed: {}",
+                output.stderr.trim()
+            );
         }
 
         for path in [CLOUDFLARE_CONFIG, QUAD9_CONFIG] {
@@ -653,11 +658,17 @@ pub fn configure_cloudflare(
             "# Runtime upstream selection is managed by riceshower-dns-monitor\n",
         )?;
         if !output.success {
-            bail!("creating the initial runtime DNS upstream file failed: {}", output.stderr.trim());
+            bail!(
+                "creating the initial runtime DNS upstream file failed: {}",
+                output.stderr.trim()
+            );
         }
         let output = runner.run("chmod", &["0644", "/run/riceshower-dnsmasq-upstreams.conf"])?;
         if !output.success {
-            bail!("setting runtime DNS upstream permissions failed: {}", output.stderr.trim());
+            bail!(
+                "setting runtime DNS upstream permissions failed: {}",
+                output.stderr.trim()
+            );
         }
         let output = runner.run("dnsmasq", &["--test", "--conf-file", DNSMASQ_CONFIG])?;
         if !output.success {
@@ -751,13 +762,22 @@ pub fn configure_cloudflare(
                 output.stderr.trim()
             );
         }
-        let output = runner.run("systemctl", &["enable", "--now", "riceshower-dns-monitor.timer"])?;
+        let output = runner.run(
+            "systemctl",
+            &["enable", "--now", "riceshower-dns-monitor.timer"],
+        )?;
         if !output.success {
-            bail!("enabling DNS health monitor timer failed: {}", output.stderr.trim());
+            bail!(
+                "enabling DNS health monitor timer failed: {}",
+                output.stderr.trim()
+            );
         }
         let output = runner.run("systemctl", &["start", "riceshower-dns-monitor.service"])?;
         if !output.success {
-            bail!("running DNS health monitor failed: {}", output.stderr.trim());
+            bail!(
+                "running DNS health monitor failed: {}",
+                output.stderr.trim()
+            );
         }
         let output = runner.run(
             "systemctl",
