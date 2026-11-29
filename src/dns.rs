@@ -1,5 +1,6 @@
 use crate::process::Runner;
 use anyhow::{bail, Context, Result};
+use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -337,12 +338,21 @@ fn write_managed_file(runner: &dyn Runner, path: &str, content: &str, marker: &s
     Ok(())
 }
 
+fn dns_state_value<'a>(content: &'a str, key: &str) -> Option<&'a str> {
+    content
+        .lines()
+        .find_map(|line| line.strip_prefix(&format!("{key}=")))
+}
+
 fn existing_resolv_backup() -> Option<String> {
     let content = fs::read_to_string(DNS_STATE).ok()?;
-    content.lines().find_map(|line| {
-        let value = line.strip_prefix("resolv_backup=")?.trim();
-        (!value.is_empty()).then(|| value.to_string())
-    })
+    dns_state_value(&content, "resolv_backup")
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    format!("{:x}", Sha256::digest(bytes))
 }
 
 pub fn is_installed() -> bool {
@@ -498,9 +508,13 @@ pub fn configure_cloudflare(
             bail!("dnsmasq rejected its config: {}", output.stderr.trim());
         }
 
+        let default_proxy_hash = fs::read(PROXY_CONFIG)
+            .map(|bytes| sha256_hex(&bytes))
+            .unwrap_or_default();
         let state_content = format!(
-            "{CLOUDFLARE_MARKER}\nresolv_backup={}\n",
-            persistent_resolv_backup.as_deref().unwrap_or("")
+            "{CLOUDFLARE_MARKER}\nresolv_backup={}\ndefault_proxy_config_sha256={}\n",
+            persistent_resolv_backup.as_deref().unwrap_or(""),
+            default_proxy_hash
         );
         write_managed_file(runner, DNS_STATE, &state_content, CLOUDFLARE_MARKER)?;
 
@@ -760,13 +774,23 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
                 }
             }
         }
-        let expected_lines = content.lines().count() == 2
-            && content.lines().next() == Some(CLOUDFLARE_MARKER)
-            && content
-                .lines()
-                .nth(1)
-                .is_some_and(|line| line.starts_with("resolv_backup="));
-        if expected_lines && !preserved {
+        let state_is_managed = content.lines().next() == Some(CLOUDFLARE_MARKER)
+            && content.lines().all(|line| {
+                line == CLOUDFLARE_MARKER
+                    || line.starts_with("resolv_backup=")
+                    || line.starts_with("default_proxy_config_sha256=")
+            });
+        if exists(runner, PROXY_CONFIG)? {
+            let current_hash = sha256_hex(&fs::read(PROXY_CONFIG)?);
+            let baseline_hash = dns_state_value(content, "default_proxy_config_sha256");
+            if baseline_hash != Some(current_hash.as_str()) {
+                println!(
+                    "dns: preserving customized package-default DNSCrypt config {PROXY_CONFIG}"
+                );
+                preserved = true;
+            }
+        }
+        if state_is_managed && !preserved {
             let output = runner.run("rm", &["-f", DNS_STATE])?;
             if !output.success {
                 bail!("removing {DNS_STATE} failed: {}", output.stderr.trim());
