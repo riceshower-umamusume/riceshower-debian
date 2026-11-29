@@ -22,6 +22,14 @@ pub(super) fn doctor(
     );
     println!("detected distro: {distro_id}");
     println!(
+        "Cloudflare/Quad9 DoH: {}",
+        if crate::dns::is_installed() {
+            "managed DNS stack installed"
+        } else {
+            "not installed"
+        }
+    );
+    println!(
         "Zapret2 DPI bypass: {}",
         if crate::zapret::is_installed() {
             "managed service installed"
