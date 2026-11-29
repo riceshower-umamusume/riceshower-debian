@@ -348,13 +348,13 @@ Lưu ý: profile chỉ chọn nhóm package/source tools; component Noctalia v�
 
 ### Repair
 
-`repair` chạy lại install plan theo lockfile hiện tại, không bật Greeter mặc định. Dùng `--dry-run` trước nếu muốn xem kế hoạch.
+`repair` chạy lại install plan theo lockfile hiện tại. Nếu state ghi nhận Greeter đã được cài opt-in, `update` và `repair` sẽ tiếp tục build/deploy Greeter; nếu chưa cài thì vẫn bỏ qua.
 
 ### Uninstall
 
 Uninstaller dựa trên state tại `/var/lib/noctalia-setup/state.toml`. Nó xóa các file component đã được ghi nhận và drop-in DNS của repo. `--purge` yêu cầu APT remove các package được ghi trong state.
 
-Uninstall hiện không phải công cụ khôi phục toàn bộ máy về trạng thái ban đầu: dotfiles trong HOME, backup, app catalog installs/state, source/build cache và thay đổi login shell không được tự động hoàn nguyên. Kiểm tra kế hoạch và backup trước khi gỡ.
+Uninstall hiện không phải công cụ khôi phục toàn bộ máy về trạng thái ban đầu: dotfiles trong HOME, backup, app catalog installs/state, source/build cache và thay đổi login shell không được tự động hoàn nguyên. Đặc biệt, nếu đã bật Noctalia Greeter, uninstaller chưa tự khôi phục display manager/greetd config. Trước khi gỡ Greeter, hãy phục hồi backup `/etc/greetd/config.toml.noctalia-setup.*.bak`, disable `greetd.service` và enable lại display manager cũ. Kiểm tra kế hoạch và backup trước khi gỡ.
 
 ## Nâng cấp Debian lên Sid
 
