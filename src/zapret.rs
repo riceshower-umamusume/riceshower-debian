@@ -280,7 +280,10 @@ fn ensure_source(runner: &dyn Runner) -> Result<String> {
 }
 
 fn stop_managed_runtime(runner: &dyn Runner) {
-    if exists(runner, CURRENT).unwrap_or(false) {
+    let Ok(current) = runner.run("readlink", &["-f", CURRENT]) else {
+        return;
+    };
+    if current.success && current.stdout.trim().starts_with(&format!("{ROOT}/releases/")) {
         let script = format!("{CURRENT}/init.d/sysv/zapret2");
         let _ = runner.run("env", &["ZAPRET_RW=/etc/zapret2", &script, "stop"]);
     }
