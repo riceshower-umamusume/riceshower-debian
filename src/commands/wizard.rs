@@ -95,7 +95,7 @@ fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Op
     }
 }
 
-enum Key { Up, Down, Space, Enter, SelectAll, SelectNone, Cancel, Other }
+enum Key { Up, Down, Space, Enter, SelectAll, SelectNone, ConfirmYes, ConfirmNo, Cancel, Other }
 
 fn read_key() -> Result<Key> {
     let mut stdin = io::stdin().lock();
@@ -106,7 +106,8 @@ fn read_key() -> Result<Key> {
         b'\r' | b'\n' => Ok(Key::Enter),
         b'a' | b'A' => Ok(Key::SelectAll),
         b'n' | b'N' => Ok(Key::SelectNone),
-        b'q' | b'Q' | 3 | 27 => {
+        b'y' | b'Y' => Ok(Key::ConfirmYes),
+        b'q' | b'Q' | b'n' | b'N' | 3 | 27 => {
             if byte[0] == 27 {
                 let mut sequence = [0u8; 2];
                 if stdin.read_exact(&mut sequence).is_ok() && sequence[0] == b'[' {
@@ -133,10 +134,10 @@ fn confirm_install() -> Result<bool> {
     loop {
         match read_key()? {
             Key::Other => {}
-            Key::SelectAll => return Ok(true),
-            Key::Cancel | Key::SelectNone => return Ok(false),
-            Key::Enter | Key::Space => return Ok(false),
-            Key::Up | Key::Down => {}
+            Key::ConfirmYes => return Ok(true),
+            Key::ConfirmNo | Key::Cancel => return Ok(false),
+            Key::SelectAll | Key::SelectNone => {}
+            Key::Enter | Key::Space | Key::Up | Key::Down | Key::Other => {}
         }
     }
 }
@@ -181,7 +182,7 @@ pub(super) fn wizard(
             .cloned().collect::<Vec<_>>();
         (components, Vec::new(), false, Vec::new())
     } else {
-        let component_choices = manifest.ecosystem.components.iter().filter_map(|id| {
+        let component_choices = manifest.ecosystem.components.iter().filter(|id| id.as_str() != "noctalia-greeter").filter_map(|id| {
             manifest.components.get(id).map(|component| Choice {
                 value: id.clone(),
                 label: component.name.clone(),
