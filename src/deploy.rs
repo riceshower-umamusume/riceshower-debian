@@ -511,7 +511,6 @@ mod tests {
         }
     }
 
-
     struct FakePreinstalledPackages;
 
     impl Runner for FakePreinstalledPackages {
