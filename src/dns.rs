@@ -182,6 +182,16 @@ fn write_managed_file(runner: &dyn Runner, path: &str, content: &str, marker: &s
     Ok(())
 }
 
+pub fn backup_resolv_conf(runner: &dyn Runner) -> Result<()> {
+    let path = "/etc/resolv.conf";
+    let target = "/run/systemd/resolve/stub-resolv.conf";
+    let current_link = runner.run("readlink", &["-f", path])?;
+    if current_link.stdout.trim() != target {
+        backup_unmanaged(runner, path, target)?;
+    }
+    Ok(())
+}
+
 pub fn configure_cloudflare(runner: &dyn Runner, dry_run: bool) -> Result<()> {
     let resolved = r#"# Managed by riceshower-debian: Cloudflare DoH
 [Resolve]
