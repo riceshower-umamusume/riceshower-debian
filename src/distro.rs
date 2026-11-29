@@ -352,6 +352,6 @@ mod tests {
         let sid = parse_os_release("ID=debian\nVERSION_ID=14\nVERSION_CODENAME=forky\nPRETTY_NAME=\"Debian GNU/Linux forky/sid\"\n");
         assert_eq!(detect_distro(&sid), "debian-sid");
         let testing_apt = parse_os_release("ID=debian\nVERSION_ID=14\nVERSION_CODENAME=forky\nPRETTY_NAME=\"Debian GNU/Linux forky/sid\"\nDEBIAN_SUITE=testing\n");
-        assert_eq!(detect_distro(&testing_apt), "debian");
+        assert_eq!(detect_distro(&testing_apt), "debian-testing");
     }
 }
