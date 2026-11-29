@@ -561,10 +561,11 @@ pub fn configure_cloudflare(
                 String::new()
             };
             let state_content = format!(
-                "{CLOUDFLARE_MARKER}\nresolv_backup={}\ndefault_proxy_config_sha256={}\ndefault_proxy_config_preexisting={}\n",
+                "{CLOUDFLARE_MARKER}\nresolv_backup={}\ndefault_proxy_config_sha256={}\ndefault_proxy_config_preexisting={}\ndefault_dnscrypt_preexisting={}\n",
                 persistent_resolv_backup.as_deref().unwrap_or(""),
                 default_proxy_hash,
-                default_proxy_config_preexisting
+                default_proxy_config_preexisting,
+                preserve_default_dnscrypt
             );
             write_managed_file(runner, DNS_STATE, &state_content, CLOUDFLARE_MARKER)?;
         }
@@ -841,19 +842,27 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
                     || line.starts_with("resolv_backup=")
                     || line.starts_with("default_proxy_config_sha256=")
                     || line.starts_with("default_proxy_config_preexisting=")
+                    || line.starts_with("default_dnscrypt_preexisting=")
             });
+        let default_dnscrypt_preexisting =
+            dns_state_value(content, "default_dnscrypt_preexisting");
+        if default_dnscrypt_preexisting == Some("true")
+            || (default_dnscrypt_preexisting != Some("true")
+                && default_dnscrypt_was_configured(runner))
+        {
+            println!("dns: preserving package-default DNSCrypt service state");
+            preserved = true;
+        }
         if exists(runner, PROXY_CONFIG)? {
-            let preexisting = dns_state_value(content, "default_proxy_config_preexisting")
+            let proxy_preexisting = dns_state_value(content, "default_proxy_config_preexisting")
                 == Some("true");
             let current_hash = sha256_hex(
                 &fs::read(PROXY_CONFIG)
                     .with_context(|| format!("reading {PROXY_CONFIG}"))?,
             );
             let baseline_hash = dns_state_value(content, "default_proxy_config_sha256");
-            if preexisting || baseline_hash != Some(current_hash.as_str()) {
-                println!(
-                    "dns: preserving package-default DNSCrypt config {PROXY_CONFIG}"
-                );
+            if proxy_preexisting || baseline_hash != Some(current_hash.as_str()) {
+                println!("dns: preserving package-default DNSCrypt config {PROXY_CONFIG}");
                 preserved = true;
             }
         }
