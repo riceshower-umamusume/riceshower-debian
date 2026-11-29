@@ -235,9 +235,7 @@ fn add_traditional_components(content: &str, sources: &[String]) -> Option<Strin
             if !tokens[suite_index + 1..]
                 .iter()
                 .any(|existing| *existing == component)
-                && !additions
-                    .iter()
-                    .any(|existing: &&String| *existing == component)
+                && !additions.contains(&component)
             {
                 additions.push(component);
             }
