@@ -257,10 +257,10 @@ Khi chạy `install --yes --greeter`, installer sẽ thực hiện tích hợp g
 1. Tìm đúng executable `noctalia-greeter-session` trong PATH; greetd phải chạy wrapper này, không chạy trực tiếp `noctalia-greeter`.
 2. Merge `command` và `user` vào section `[default_session]` của `/etc/greetd/config.toml`. Các section khác và tài khoản greeter hiện có được giữ nguyên. File cũ được backup trước khi thay đổi.
 3. Tạo tmpfiles rule và `/var/lib/noctalia-greeter` với quyền `0750`, owner/group theo tài khoản greetd đang dùng. Nếu helper `noctalia-greeter-apply-appearance` có sẵn, installer gọi helper để khởi tạo state.
-4. Phát hiện display manager đang được trỏ bởi `display-manager.service`; nếu đó là manager khác greetd, installer disable manager cũ trước khi bật greetd.
-5. Đặt systemd default target thành `graphical.target` nếu cần, sau đó chạy `systemctl enable --now greetd.service`.
+4. Phát hiện display manager đang được trỏ bởi `display-manager.service`; nếu đó là manager khác greetd, installer disable manager cũ cho lần boot tiếp theo.
+5. Đặt systemd default target thành `graphical.target` nếu cần và enable `greetd.service`.
 
-Installer không tự sửa PAM và không disable các getty TTY. Nếu cấu hình greetd hoặc service không hợp lệ, lệnh sẽ báo lỗi thay vì tuyên bố cài thành công. Giữ một TTY hoặc shell quản trị dự phòng trong lần chuyển display manager đầu tiên.
+Installer không stop display manager đang chạy và không cắt phiên desktop hiện tại; thay đổi login manager có hiệu lực sau khi reboot. Installer không tự sửa PAM và không disable các getty TTY. Nếu cấu hình greetd hoặc service không hợp lệ, lệnh sẽ báo lỗi thay vì tuyên bố cài thành công. Giữ một TTY hoặc shell quản trị dự phòng trong lần chuyển display manager đầu tiên.
 
 Mặc định installer bỏ qua Noctalia Greeter và không thay đổi display manager. Dùng `./install.sh doctor` để xem command greetd, trạng thái service và default target khi component Greeter đã được ghi nhận trong state.
 
