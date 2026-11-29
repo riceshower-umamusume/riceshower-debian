@@ -654,10 +654,12 @@ mod tests {
     #[test]
     fn root_storage_summary_parses_df_output() {
         let output = "Filesystem Size Used Avail Use% Mounted on\n/dev/sda2 100G 40G 60G 40% /\n";
-        assert_eq!(root_storage_summary(output), "100G total · 60G free · 40% used");
+        assert_eq!(
+            root_storage_summary(output),
+            "100G total · 60G free · 40% used"
+        );
     }
 
-    #[test]
     #[test]
     fn fit_text_keeps_short_values_and_truncates_long_values() {
         assert_eq!(fit_text("short", 8), "short");
