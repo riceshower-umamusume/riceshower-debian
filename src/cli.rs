@@ -48,6 +48,9 @@ pub enum Command {
         greeter: bool,
         #[arg(long)]
         latest: bool,
+        /// Install and enable the optional Zapret2 DPI bypass
+        #[arg(long)]
+        zapret2: bool,
         /// Install profiles (default: all)
         #[arg(long = "profile", value_delimiter = ',')]
         profiles: Vec<String>,
