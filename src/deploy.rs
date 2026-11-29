@@ -339,11 +339,11 @@ fn set_mode(path: &Path, mode: u32) -> Result<()> {
 }
 
 fn timestamp() -> Result<String> {
-    let seconds = SystemTime::now()
+    let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .context("system clock is before Unix epoch")?
-        .as_secs();
-    Ok(seconds.to_string())
+        .as_nanos();
+    Ok(format!("{}-{nanos}", std::process::id()))
 }
 
 #[cfg(test)]
