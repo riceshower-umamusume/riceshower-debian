@@ -257,11 +257,10 @@ fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Op
             pad = inner.saturating_sub(title_line.chars().count() + 1)
         )?;
         let progress = match step {
-            "1/4" => "[#---]  STEP 1 OF 4",
-            "2/4" => "[##--]  STEP 2 OF 4",
-            "3/4" => "[###-]  STEP 3 OF 4",
-            "4/4" => "[####]  STEP 4 OF 4",
-            _ => "[----]  SETUP",
+            "1/3" => "[#--]  STEP 1 OF 3",
+            "2/3" => "[##-]  STEP 2 OF 3",
+            "3/3" => "[###]  STEP 3 OF 3",
+            _ => "[---]  SETUP",
         };
         let progress = fit_text(progress, inner.saturating_sub(2));
         writeln!(
