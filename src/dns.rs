@@ -376,7 +376,13 @@ pub fn default_proxy_config_existed(runner: &dyn Runner) -> bool {
 }
 
 pub fn default_dnscrypt_was_configured(runner: &dyn Runner) -> bool {
-    ["dnscrypt-proxy.service", "dnscrypt-proxy.socket"]
+    [
+        "dnscrypt-proxy.service",
+        "dnscrypt-proxy.socket",
+        "dnscrypt-proxy-resolvconf.service",
+        "dnscrypt-proxy-resolvconf.socket",
+        "dnscrypt-proxy-eth.socket",
+    ]
         .iter()
         .any(|unit| {
             runner
@@ -389,7 +395,13 @@ pub fn default_dnscrypt_was_configured(runner: &dyn Runner) -> bool {
 }
 
 fn disable_package_default_dnscrypt(runner: &dyn Runner) -> Result<()> {
-    for unit in ["dnscrypt-proxy.service", "dnscrypt-proxy.socket"] {
+    for unit in [
+        "dnscrypt-proxy.service",
+        "dnscrypt-proxy.socket",
+        "dnscrypt-proxy-resolvconf.service",
+        "dnscrypt-proxy-resolvconf.socket",
+        "dnscrypt-proxy-eth.socket",
+    ] {
         let active = runner.run("systemctl", &["is-active", "--quiet", unit])?;
         if active.success {
             let output = runner.run("systemctl", &["stop", unit])?;
