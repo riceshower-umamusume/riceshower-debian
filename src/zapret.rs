@@ -1,0 +1,372 @@
+use crate::process::Runner;
+use anyhow::{bail, Context, Result};
+use std::fs;
+use std::path::Path;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+const UPSTREAM: &str = "https://github.com/bol-van/zapret2.git";
+const COMMIT: &str = "a6618e423b91f93c7215a33a7773850f0d195ef4";
+const ROOT: &str = "/opt/riceshower-zapret2";
+const CURRENT: &str = "/opt/riceshower-zapret2/current";
+const CONFIG: &str = "/etc/zapret2/config";
+const UNIT: &str = "/etc/systemd/system/riceshower-zapret2.service";
+const MARKER: &str = "# Managed by riceshower-debian: zapret2";
+
+fn release_path() -> String {
+    format!("{ROOT}/releases/{COMMIT}")
+}
+
+fn unit_content() -> &'static str {
+    r#"# Managed by riceshower-debian: zapret2
+[Unit]
+Description=RiceShower Zapret2 DPI bypass
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=forking
+Restart=no
+TimeoutSec=45
+IgnoreSIGPIPE=no
+GuessMainPID=no
+RemainAfterExit=no
+Environment=ZAPRET_RW=/etc/zapret2
+ExecStart=/opt/riceshower-zapret2/current/init.d/sysv/zapret2 start
+ExecStop=/opt/riceshower-zapret2/current/init.d/sysv/zapret2 stop
+
+[Install]
+WantedBy=multi-user.target
+"#
+}
+
+fn config_from_upstream(default: &str) -> Result<String> {
+    if !default.contains("NFQWS2_ENABLE=0") {
+        bail!("upstream zapret2 config format changed; refusing to guess the enable setting");
+    }
+    let enabled = default.replace("NFQWS2_ENABLE=0", "NFQWS2_ENABLE=1");
+    Ok(format!(
+        "{MARKER}\n{enabled}\n# RiceShower desktop defaults\nFWTYPE=nftables\nMODE_FILTER=none\n"
+    ))
+}
+
+fn assignment_is_enabled(config: &str, key: &str, value: &str) -> bool {
+    let expected = format!("{key}={value}");
+    config.lines().any(|line| line.trim() == expected)
+}
+
+fn exists(runner: &dyn Runner, path: &str) -> Result<bool> {
+    let file = runner.run("test", &["-e", path])?;
+    let link = runner.run("test", &["-L", path])?;
+    Ok(file.success || link.success)
+}
+
+fn snapshot_path(runner: &dyn Runner, path: &str) -> Result<Option<String>> {
+    if !exists(runner, path)? {
+        return Ok(None);
+    }
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let backup = format!("{path}.riceshower-backup-{nanos}-{}", std::process::id());
+    let output = runner.run("cp", &["-a", path, &backup])?;
+    if !output.success {
+        bail!("backing up {path} failed: {}", output.stderr.trim());
+    }
+    Ok(Some(backup))
+}
+
+fn restore_snapshots(runner: &dyn Runner, snapshots: &[(String, Option<String>)]) -> Result<()> {
+    for (path, backup) in snapshots.iter().rev() {
+        let output = runner.run("rm", &["-f", path])?;
+        if !output.success {
+            bail!("removing {path} during rollback failed: {}", output.stderr.trim());
+        }
+        if let Some(backup) = backup {
+            let output = runner.run("cp", &["-a", backup, path])?;
+            if !output.success {
+                bail!("restoring {path} from {backup} failed: {}", output.stderr.trim());
+            }
+        }
+    }
+    Ok(())
+}
+
+fn write_managed_file(runner: &dyn Runner, path: &str, content: &str) -> Result<()> {
+    if let Ok(current) = fs::read_to_string(path) {
+        if current == content {
+            return Ok(());
+        }
+        if current.contains(MARKER) {
+            bail!("{path} contains user changes; preserving it instead of overwriting");
+        }
+        bail!("{path} already exists and is not managed by RiceShower; refusing to replace it");
+    }
+    let parent = Path::new(path)
+        .parent()
+        .context("managed zapret2 path has no parent")?
+        .display()
+        .to_string();
+    let output = runner.run("mkdir", &["-p", &parent])?;
+    if !output.success {
+        bail!("creating {parent} failed: {}", output.stderr.trim());
+    }
+    let temporary = format!("{path}.riceshower-tmp");
+    let output = runner.run_with_stdin("tee", &[temporary.as_str()], content)?;
+    if !output.success {
+        bail!("writing {temporary} failed: {}", output.stderr.trim());
+    }
+    let output = runner.run("chmod", &["0644", &temporary])?;
+    if !output.success {
+        bail!("setting permissions on {temporary} failed: {}", output.stderr.trim());
+    }
+    let output = runner.run("mv", &[temporary.as_str(), path])?;
+    if !output.success {
+        bail!("installing {path} failed: {}", output.stderr.trim());
+    }
+    Ok(())
+}
+
+fn ensure_source(runner: &dyn Runner) -> Result<String> {
+    let release = release_path();
+    let release_exists = exists(runner, &release)?;
+    if !release_exists {
+        let output = runner.run("mkdir", &["-p", &format!("{ROOT}/releases")])?;
+        if !output.success {
+            bail!("creating zapret2 release directory failed: {}", output.stderr.trim());
+        }
+        let output = runner.run("git", &["init", &release])?;
+        if !output.success {
+            bail!("initializing zapret2 source failed: {}", output.stderr.trim());
+        }
+        let output = runner.run("git", &["-C", &release, "remote", "add", "origin", UPSTREAM])?;
+        if !output.success {
+            bail!("adding zapret2 upstream failed: {}", output.stderr.trim());
+        }
+        let output = runner.run("git", &["-C", &release, "fetch", "--depth=1", "origin", COMMIT])?;
+        if !output.success {
+            bail!("fetching pinned zapret2 source failed: {}", output.stderr.trim());
+        }
+        let output = runner.run("git", &["-C", &release, "checkout", "--detach", "FETCH_HEAD"])?;
+        if !output.success {
+            bail!("checking out pinned zapret2 source failed: {}", output.stderr.trim());
+        }
+    } else {
+        if !exists(runner, &format!("{release}/.git"))? {
+            bail!("{release} exists but is not a Git checkout; preserving it");
+        }
+        let status = runner.run(
+            "git",
+            &["-C", &release, "status", "--porcelain", "--untracked-files=no"],
+        )?;
+        if !status.success || !status.stdout.trim().is_empty() {
+            bail!("zapret2 source at {release} has local tracked changes; preserving it");
+        }
+        let head = runner.run("git", &["-C", &release, "rev-parse", "HEAD"])?;
+        if !head.success {
+            bail!("cannot inspect zapret2 source revision: {}", head.stderr.trim());
+        }
+        if head.stdout.trim() != COMMIT {
+            let output = runner.run("git", &["-C", &release, "fetch", "--depth=1", "origin", COMMIT])?;
+            if !output.success {
+                bail!("fetching pinned zapret2 source failed: {}", output.stderr.trim());
+            }
+            let output =
+                runner.run("git", &["-C", &release, "checkout", "--detach", "FETCH_HEAD"])?;
+            if !output.success {
+                bail!("updating pinned zapret2 source failed: {}", output.stderr.trim());
+            }
+        }
+    }
+
+    let binary = format!("{release}/nfq2/nfqws2");
+    if !exists(runner, &binary)? {
+        println!("zapret2: compiling upstream source for this machine...");
+        let output = runner.run("make", &["-C", &release, "systemd"])?;
+        if !output.success {
+            bail!("building zapret2 failed: {}", output.stderr.trim());
+        }
+    }
+    if !exists(runner, &binary)? {
+        bail!("zapret2 build completed but nfqws2 binary is missing");
+    }
+    Ok(release)
+}
+
+fn ensure_current_link(runner: &dyn Runner, release: &str) -> Result<()> {
+    if exists(runner, CURRENT)? {
+        let current = runner.run("readlink", &["-f", CURRENT])?;
+        if !current.success || !current.stdout.trim().starts_with(&format!("{ROOT}/releases/")) {
+            bail!("{CURRENT} is not a RiceShower-managed release link; preserving it");
+        }
+        if current.stdout.trim() == release {
+            return Ok(());
+        }
+    }
+    let temporary = format!("{ROOT}/current.riceshower-tmp");
+    let output = runner.run("ln", &["-sfn", release, &temporary])?;
+    if !output.success {
+        bail!("creating zapret2 release link failed: {}", output.stderr.trim());
+    }
+    let output = runner.run("mv", &["-Tf", &temporary, CURRENT])?;
+    if !output.success {
+        bail!("activating zapret2 release link failed: {}", output.stderr.trim());
+    }
+    Ok(())
+}
+
+pub fn is_installed() -> bool {
+    fs::read_to_string(UNIT).is_ok_and(|content| content.contains(MARKER))
+}
+
+pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
+    if dry_run {
+        println!("zapret2: would fetch pinned upstream source, build nfqws2 with systemd support, configure nftables and enable its service");
+        println!("zapret2: default strategy is opt-in; blockcheck2 can be run later to tune it for the ISP");
+        return Ok(());
+    }
+
+    let mut snapshots = Vec::new();
+    for path in [CONFIG, UNIT, CURRENT] {
+        snapshots.push((path.to_string(), snapshot_path(runner, path)?));
+    }
+
+    let apply_result = (|| -> Result<()> {
+        let release = ensure_source(runner)?;
+        let default_config = fs::read_to_string(format!("{release}/config.default"))
+            .with_context(|| format!("reading {release}/config.default"))?;
+        let generated_config = config_from_upstream(&default_config)?;
+
+        if let Ok(existing) = fs::read_to_string(CONFIG) {
+            if !existing.contains(MARKER) {
+                bail!("{CONFIG} already exists and is not managed by RiceShower; preserving it");
+            }
+            if !assignment_is_enabled(&existing, "NFQWS2_ENABLE", "1")
+                || !assignment_is_enabled(&existing, "FWTYPE", "nftables")
+            {
+                bail!("{CONFIG} has custom settings that do not enable NFQWS2 with nftables; preserving it");
+            }
+        } else {
+            write_managed_file(runner, CONFIG, &generated_config)?;
+        }
+
+        if let Ok(existing) = fs::read_to_string(UNIT) {
+            if existing != unit_content() {
+                bail!("{UNIT} already exists with custom content; preserving it");
+            }
+        } else {
+            write_managed_file(runner, UNIT, unit_content())?;
+        }
+
+        ensure_current_link(runner, &release)?;
+        let nft = runner.run("nft", &["--version"])?;
+        if !nft.success {
+            bail!("nftables is unavailable; install the nftables package before enabling zapret2");
+        }
+        let _ = runner.run("modprobe", &["nfnetlink_queue"]);
+        let output = runner.run("systemctl", &["daemon-reload"])?;
+        if !output.success {
+            bail!("systemd daemon-reload failed: {}", output.stderr.trim());
+        }
+        let output = runner.run("systemctl", &["enable", "--now", "riceshower-zapret2.service"])?;
+        if !output.success {
+            bail!("starting zapret2 failed: {}", output.stderr.trim());
+        }
+        let output = runner.run(
+            "systemctl",
+            &["is-active", "--quiet", "riceshower-zapret2.service"],
+        )?;
+        if !output.success {
+            bail!("riceshower-zapret2.service is not active after startup");
+        }
+        println!("zapret2: built from pinned source and enabled with nftables");
+        println!("zapret2: tune ISP-specific strategies with 'sudo env ZAPRET_RW=/etc/zapret2 /opt/riceshower-zapret2/current/blockcheck2.sh'");
+        Ok(())
+    })();
+
+    if let Err(error) = apply_result {
+        let _ = runner.run("systemctl", &["disable", "--now", "riceshower-zapret2.service"]);
+        let rollback = restore_snapshots(runner, &snapshots);
+        let _ = runner.run("systemctl", &["daemon-reload"]);
+        return match rollback {
+            Ok(()) => Err(error).context("zapret2 setup failed; managed files were rolled back"),
+            Err(rollback_error) => Err(error).context(format!(
+                "zapret2 setup failed and rollback was incomplete: {rollback_error:#}"
+            )),
+        };
+    }
+    Ok(())
+}
+
+pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
+    if !exists(runner, UNIT)? {
+        return Ok(false);
+    }
+    let output = runner.run("systemctl", &["disable", "--now", "riceshower-zapret2.service"])?;
+    if !output.success {
+        bail!("stopping zapret2 failed: {}", output.stderr.trim());
+    }
+    let mut preserved = false;
+    match fs::read_to_string(UNIT) {
+        Ok(current) if current == unit_content() => {
+            let output = runner.run("rm", &["-f", UNIT])?;
+            if !output.success {
+                bail!("removing {UNIT} failed: {}", output.stderr.trim());
+            }
+        }
+        _ => {
+            println!("zapret2: preserving modified service unit {UNIT}");
+            preserved = true;
+        }
+    }
+    if exists(runner, CURRENT)? {
+        let current = runner.run("readlink", &["-f", CURRENT])?;
+        if current.success && current.stdout.trim().starts_with(&format!("{ROOT}/releases/")) {
+            let output = runner.run("rm", &["-f", CURRENT])?;
+            if !output.success {
+                bail!("removing managed zapret2 release link failed: {}", output.stderr.trim());
+            }
+        } else {
+            println!("zapret2: preserving unmanaged release link {CURRENT}");
+            preserved = true;
+        }
+    }
+    let output = runner.run("systemctl", &["daemon-reload"])?;
+    if !output.success {
+        bail!("systemd daemon-reload failed: {}", output.stderr.trim());
+    }
+    if exists(runner, CONFIG)? {
+        println!("zapret2: keeping /etc/zapret2/config and source releases for user rollback/tuning");
+        preserved = true;
+    }
+    Ok(preserved)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn enables_nfqws_and_selects_nftables_without_changing_other_upstream_defaults() {
+        let upstream = "NFQWS2_ENABLE=0\nMODE_FILTER=none\nNFQWS2_PORTS_TCP=80,443\n";
+        let config = config_from_upstream(upstream).unwrap();
+        assert!(config.contains("NFQWS2_ENABLE=1"));
+        assert!(config.contains("FWTYPE=nftables"));
+        assert!(config.contains("MODE_FILTER=none"));
+        assert!(config.contains("NFQWS2_PORTS_TCP=80,443"));
+    }
+
+    #[test]
+    fn detects_explicit_config_assignments() {
+        assert!(assignment_is_enabled(
+            "NFQWS2_ENABLE=1\nFWTYPE=nftables\n",
+            "NFQWS2_ENABLE",
+            "1"
+        ));
+        assert!(!assignment_is_enabled(
+            "#NFQWS2_ENABLE=1\n",
+            "NFQWS2_ENABLE",
+            "1"
+        ));
+    }
+}
