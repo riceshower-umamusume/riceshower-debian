@@ -180,17 +180,22 @@ fn write_managed_file(runner: &dyn Runner, path: &str, content: &str, marker: &s
     Ok(())
 }
 
-pub fn backup_resolv_conf(runner: &dyn Runner) -> Result<()> {
+pub fn backup_resolv_conf(runner: &dyn Runner) -> Result<Option<String>> {
     let path = "/etc/resolv.conf";
     let target = "/run/systemd/resolve/stub-resolv.conf";
     let current_link = runner.run("readlink", &["-f", path])?;
     if current_link.stdout.trim() != target {
-        backup_unmanaged(runner, path, target)?;
+        return backup_unmanaged(runner, path, target)
+            .map(|backup| backup.map(|path| path.display().to_string()));
     }
-    Ok(())
+    Ok(None)
 }
 
-pub fn configure_cloudflare(runner: &dyn Runner, dry_run: bool) -> Result<()> {
+pub fn configure_cloudflare(
+    runner: &dyn Runner,
+    dry_run: bool,
+    preinstall_resolv_backup: Option<&str>,
+) -> Result<()> {
     let resolved = r#"# Managed by riceshower-debian: Cloudflare DoH
 [Resolve]
 DNS=127.0.2.1
@@ -219,11 +224,14 @@ DNSStubListener=yes
             DROP_IN,
             fs::read_to_string(DROP_IN).map_or(true, |current| current != resolved),
         ),
-        (resolv, current_link.stdout.trim() != target),
+        (resolv, preinstall_resolv_backup.is_none() && current_link.stdout.trim() != target),
     ] {
         if changed {
             snapshots.push((path.to_string(), snapshot_path(runner, path)?));
         }
+    }
+    if let Some(backup) = preinstall_resolv_backup {
+        snapshots.push((resolv.to_string(), Some(backup.to_string())));
     }
 
     let apply_result = (|| -> Result<()> {
