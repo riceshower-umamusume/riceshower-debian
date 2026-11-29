@@ -148,7 +148,6 @@ After=network-online.target
 [Service]
 Type=simple
 User=_dnscrypt-proxy
-Group=_dnscrypt-proxy
 ExecStart=/usr/sbin/dnscrypt-proxy -config /etc/dnscrypt-proxy/riceshower-cloudflare.toml
 Restart=on-failure
 RestartSec=5
@@ -176,7 +175,6 @@ After=network-online.target
 [Service]
 Type=simple
 User=_dnscrypt-proxy
-Group=_dnscrypt-proxy
 ExecStart=/usr/sbin/dnscrypt-proxy -config /etc/dnscrypt-proxy/riceshower-quad9.toml
 Restart=on-failure
 RestartSec=5
@@ -1167,6 +1165,15 @@ mod tests {
         );
         assert!(!cloudflare_instance_config().contains("bootstrap_resolvers"));
         assert!(!quad9_instance_config().contains("bootstrap_resolvers"));
+    }
+
+    #[test]
+    fn dnscrypt_units_use_the_debian_package_account_without_a_nonexistent_group() {
+        for unit in [cloudflare_unit(), quad9_unit()] {
+            assert!(unit.contains("User=_dnscrypt-proxy"));
+            assert!(!unit.contains("Group=_dnscrypt-proxy"));
+            assert!(!unit.contains("Group="));
+        }
     }
 
     #[test]
