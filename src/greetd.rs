@@ -117,7 +117,13 @@ pub fn configure(runner: &dyn Runner, dry_run: bool) -> Result<()> {
 }
 
 pub fn doctor(runner: &dyn Runner) -> Result<()> {
-    let config = read_optional(runner, GREETD_CONFIG)?;
+    let config = match std::fs::read_to_string(GREETD_CONFIG) {
+        Ok(config) => config,
+        Err(error) => {
+            println!("greeter config: WARNING (cannot read {GREETD_CONFIG}: {error})");
+            String::new()
+        }
+    };
     let configured_command = toml::from_str::<toml::Value>(&config)
         .ok()
         .and_then(|value| {
