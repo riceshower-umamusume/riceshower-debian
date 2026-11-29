@@ -622,13 +622,13 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
                 .lines()
                 .nth(1)
                 .is_some_and(|line| line.starts_with("resolv_backup="));
-        if expected_lines {
+        if expected_lines && !preserved {
             let output = runner.run("rm", &["-f", DNS_STATE])?;
             if !output.success {
                 bail!("removing {DNS_STATE} failed: {}", output.stderr.trim());
             }
         } else {
-            println!("dns: preserving modified DNS state file {DNS_STATE}");
+            println!("dns: preserving {DNS_STATE} because managed files still need review");
             preserved = true;
         }
     }
