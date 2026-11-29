@@ -82,7 +82,7 @@ cd riceshower-debian
 ./install.sh install --yes --greeter --latest
 ```
 
-Lệnh `./install.sh` hoặc `./install.sh wizard` mở TUI tương tác bằng bàn phím: chọn component trong toàn bộ hệ sinh thái Noctalia (bao gồm Greeter), profile và ứng dụng tùy chọn. Mặc định cả 5 component Noctalia đều được tick; bỏ tick Greeter nếu không muốn cài màn hình đăng nhập. Dùng ↑/↓ để di chuyển, Space để bật/tắt, Enter để tiếp tục, `a`/`n` để chọn/bỏ chọn tất cả và `q` để hủy. Wizard hiển thị kế hoạch trước khi hỏi xác nhận cài đặt. App catalog vẫn mặc định không được chọn.
+Lệnh `./install.sh` hoặc `./install.sh wizard` mở TUI tương tác bằng bàn phím: chọn component trong toàn bộ hệ sinh thái Noctalia (bao gồm Greeter), profile và ứng dụng tùy chọn. Mặc định cả 5 component Noctalia đều được tick; bỏ tick Greeter nếu không muốn cài màn hình đăng nhập. Wizard có bước chọn profile, app tùy chọn và DNS-over-HTTPS (Cloudflare DoH bật mặc định, có thể bỏ chọn). Dùng ↑/↓ để di chuyển, Space để bật/tắt, Enter để tiếp tục, `a`/`n` để chọn/bỏ chọn tất cả và `q` để hủy. Wizard hiển thị kế hoạch trước khi hỏi xác nhận cài đặt. App catalog vẫn mặc định không được chọn.
 
 `./install.sh --dry-run` mở cùng TUI và chỉ kiểm tra/in kế hoạch. `./install.sh --yes` dùng mặc định đã tài liệu hóa cho Wizard (cả 5 component, profile `all`, không cài app tùy chọn). Với lệnh CLI `install --yes`, dùng `--greeter` để yêu cầu cài Greeter và chuyển greetd thành display manager mặc định.
 
@@ -221,15 +221,27 @@ Các file trong `dotfiles/files/` được copy vào HOME theo `dotfiles/manifes
 
 Khi target đã tồn tại và nội dung khác, installer tạo backup trước khi ghi file. Trạng thái dotfiles được lưu riêng. Các file giống hệt nội dung nguồn được bỏ qua.
 
-### DNS
+### DNS-over-HTTPS
 
-Lệnh `config` và bước cuối của `install` đọc nameserver hiện tại từ `/run/systemd/resolve/resolv.conf` hoặc fallback `/etc/resolv.conf`, bỏ qua stub `127.0.0.53`, rồi ghi drop-in:
+Wizard chọn Cloudflare DoH mặc định. Khi được bật, installer cài `dnscrypt-proxy` và `systemd-resolved`, sau đó:
+
+- Chạy DNS proxy local tại `127.0.2.1:53`.
+- Dùng Cloudflare DoH cùng Quad9 DoH no-filter làm các upstream mã hóa; dnscrypt-proxy tự phân phối truy vấn giữa các resolver đang khỏe và chuyển sang resolver còn hoạt động khi một upstream lỗi.
+- Dùng `1.1.1.1:53` và `1.0.0.1:53` chỉ làm bootstrap để lấy danh sách resolver; truy vấn DNS của người dùng được gửi qua DoH.
+- Trỏ systemd-resolved tới proxy local và dùng stub `127.0.0.53` cho ứng dụng.
+- Backup cấu hình DNS cũ trước khi thay đổi; xác minh cấu hình dnscrypt-proxy và thực hiện truy vấn kiểm tra sau khi bật dịch vụ.
+
+Các file cấu hình được quản lý:
 
 ```text
+/etc/dnscrypt-proxy/dnscrypt-proxy.toml
 /etc/systemd/resolved.conf.d/90-riceshower-debian.conf
+/etc/resolv.conf -> /run/systemd/resolve/stub-resolv.conf
 ```
 
-Drop-in chứa danh sách DNS được phát hiện tại thời điểm chạy. Hãy kiểm tra DNS/resolved trên máy nếu bạn đang dùng NetworkManager, VPN hoặc DNS quản lý riêng.
+Đây là DNS-over-HTTPS, không phải VPN: nó mã hóa truy vấn DNS nhưng không mã hóa toàn bộ lưu lượng web. DNS DoH cũng không bảo đảm mọi website bị chặn đều truy cập được; chặn IP, SNI, TCP/QUIC hoặc routing cần xử lý riêng. NetworkManager, VPN hoặc phần mềm tự quản lý `/etc/resolv.conf` có thể xung đột và cần kiểm tra trên máy thật.
+
+`zapret` chưa được bật trong giai đoạn DNS đầu tiên; sẽ được tích hợp thành lựa chọn độc lập sau khi hoàn tất kiểm tra DNS và thiết kế rollback cho firewall/network stack.
 
 ### Noctalia privacy settings
 
