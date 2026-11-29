@@ -36,11 +36,14 @@ jobs:
       matrix:
         image: [debian:13, debian:testing, debian:sid]
     container: ${{ matrix.image }}
+    env:
+      CARGO_HOME: /opt/cargo
+      RUSTUP_HOME: /opt/rustup
     steps:
       - uses: actions/checkout@v5
       - run: apt-get update && apt-get install -y curl ca-certificates build-essential pkg-config git
-      - run: curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
-      - run: . "$HOME/.cargo/env" && cargo fmt --all -- --check && cargo clippy --all-targets -- -D warnings && cargo test --all && cargo build --release
-      - run: useradd -m ci && chown -R ci:ci .
-      - run: su ci -c 'cd "$GITHUB_WORKSPACE" && ./install.sh list-components'
-      - run: su ci -c 'cd "$GITHUB_WORKSPACE" && ./install.sh install --dry-run || true'
+      - run: mkdir -p "$CARGO_HOME" "$RUSTUP_HOME" && curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | env HOME=/root CARGO_HOME="$CARGO_HOME" RUSTUP_HOME="$RUSTUP_HOME" sh -s -- -y --profile minimal
+      - run: echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
+      - run: cargo fmt --all -- --check && cargo clippy --all-targets -- -D warnings && cargo test --all && cargo build --release
+      - run: useradd -m ci && chown -R ci:ci . "$CARGO_HOME" "$RUSTUP_HOME"
+      - run: su ci -c 'cd "$GITHUB_WORKSPACE" && export PATH="/opt/cargo/bin:$PATH" CARGO_HOME=/opt/cargo RUSTUP_HOME=/opt/rustup && ./install.sh list-components && ./install.sh install --dry-run --greeter'
