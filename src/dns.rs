@@ -862,40 +862,40 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
                 preserved = true;
             } else {
                 let current_link = runner
-                .run("readlink", &["-f", "/etc/resolv.conf"])
-                .ok()
-                .filter(|output| output.success)
-                .map(|output| output.stdout.trim().to_string())
-                .unwrap_or_default();
-            if current_link == "/run/systemd/resolve/stub-resolv.conf" {
-                if exists(runner, backup)? {
-                    let output = runner.run("rm", &["-f", "/etc/resolv.conf"])?;
-                    if !output.success {
-                        bail!(
-                            "removing managed /etc/resolv.conf failed: {}",
-                            output.stderr.trim()
+                    .run("readlink", &["-f", "/etc/resolv.conf"])
+                    .ok()
+                    .filter(|output| output.success)
+                    .map(|output| output.stdout.trim().to_string())
+                    .unwrap_or_default();
+                if current_link == "/run/systemd/resolve/stub-resolv.conf" {
+                    if exists(runner, backup)? {
+                        let output = runner.run("rm", &["-f", "/etc/resolv.conf"])?;
+                        if !output.success {
+                            bail!(
+                                "removing managed /etc/resolv.conf failed: {}",
+                                output.stderr.trim()
+                            );
+                        }
+                        let output = runner.run("cp", &["-a", backup, "/etc/resolv.conf"])?;
+                        if !output.success {
+                            bail!(
+                                "restoring /etc/resolv.conf from {backup} failed: {}",
+                                output.stderr.trim()
+                            );
+                        }
+                    } else {
+                        println!(
+                            "dns: backup {backup} is missing; preserving current /etc/resolv.conf"
                         );
-                    }
-                    let output = runner.run("cp", &["-a", backup, "/etc/resolv.conf"])?;
-                    if !output.success {
-                        bail!(
-                            "restoring /etc/resolv.conf from {backup} failed: {}",
-                            output.stderr.trim()
-                        );
+                        preserved = true;
                     }
                 } else {
-                    println!(
-                        "dns: backup {backup} is missing; preserving current /etc/resolv.conf"
-                    );
-                    preserved = true;
+                    let unchanged = runner.run("cmp", &["-s", backup, "/etc/resolv.conf"])?;
+                    if !unchanged.success {
+                        println!("dns: /etc/resolv.conf changed after installation; preserving it");
+                        preserved = true;
+                    }
                 }
-            } else {
-                let unchanged = runner.run("cmp", &["-s", backup, "/etc/resolv.conf"])?;
-                if !unchanged.success {
-                    println!("dns: /etc/resolv.conf changed after installation; preserving it");
-                    preserved = true;
-                }
-            }
             }
         }
         let state_is_managed = content.lines().next() == Some(CLOUDFLARE_MARKER)
