@@ -53,7 +53,7 @@ pub fn apply(runner: &dyn Runner, dry_run: bool) -> Result<()> {
 
 pub fn cloudflare_config() -> &'static str {
     r#"# Managed by riceshower-debian: Cloudflare DoH
-# Cloudflare is the preferred resolver; Quad9 DoH is an independent failover.
+# Cloudflare and Quad9 are encrypted upstreams; unhealthy resolvers are excluded automatically.
 # Bootstrap resolvers are used only to discover/refresh encrypted resolver metadata.
 server_names = ['cloudflare', 'quad9-doh-ip4-port443-nofilter-pri']
 listen_addresses = ['127.0.2.1:53']
@@ -115,6 +115,27 @@ fn backup_unmanaged(runner: &dyn Runner, path: &str, marker: &str) -> Result<Opt
     Ok(Some(PathBuf::from(backup)))
 }
 
+fn snapshot_path(runner: &dyn Runner, path: &str) -> Result<Option<String>> {
+    if !exists(runner, path)? {
+        return Ok(None);
+    }
+    let backup = backup_name(path);
+    let output = runner.run("cp", &["-a", path, &backup])?;
+    if !output.success {
+        bail!("snapshotting {path} failed: {}", output.stderr.trim());
+    }
+    Ok(Some(backup))
+}
+
+fn restore_snapshots(runner: &dyn Runner, snapshots: &[(String, Option<String>)]) {
+    for (path, backup) in snapshots.iter().rev() {
+        let _ = runner.run("rm", &["-f", path]);
+        if let Some(backup) = backup {
+            let _ = runner.run("cp", &["-a", backup, path]);
+        }
+    }
+}
+
 fn write_managed_file(runner: &dyn Runner, path: &str, content: &str, marker: &str) -> Result<()> {
     if fs::read_to_string(path).is_ok_and(|current| current == content) {
         return Ok(());
@@ -164,95 +185,122 @@ DNSStubListener=yes
         return Ok(());
     }
 
-    let config_temp = format!("{PROXY_CONFIG}.riceshower-tmp");
-    let output = runner.run(
-        "mkdir",
-        &["-p", "/etc/dnscrypt-proxy", "/var/cache/dnscrypt-proxy"],
-    )?;
-    if !output.success {
-        bail!(
-            "preparing dnscrypt-proxy directories failed: {}",
-            output.stderr.trim()
-        );
-    }
-    backup_unmanaged(runner, PROXY_CONFIG, CLOUDFLARE_MARKER)?;
-    let output = runner.run_with_stdin("tee", &[config_temp.as_str()], cloudflare_config())?;
-    if !output.success {
-        bail!("writing {config_temp} failed: {}", output.stderr.trim());
-    }
-    let output = runner.run("chmod", &["0644", &config_temp])?;
-    if !output.success {
-        bail!(
-            "setting permissions on {config_temp} failed: {}",
-            output.stderr.trim()
-        );
-    }
-    let output = runner.run("dnscrypt-proxy", &["-check", "-config", &config_temp])?;
-    if !output.success {
-        let _ = runner.run("rm", &["-f", &config_temp]);
-        bail!(
-            "dnscrypt-proxy rejected its configuration: {}",
-            output.stderr.trim()
-        );
-    }
-    let output = runner.run("mv", &[config_temp.as_str(), PROXY_CONFIG])?;
-    if !output.success {
-        bail!("installing {PROXY_CONFIG} failed: {}", output.stderr.trim());
-    }
-
-    write_managed_file(
-        runner,
-        DROP_IN,
-        resolved,
-        "# Managed by riceshower-debian: Cloudflare DoH",
-    )?;
     let resolv = "/etc/resolv.conf";
     let target = "/run/systemd/resolve/stub-resolv.conf";
     let current_link = runner.run("readlink", &["-f", resolv])?;
-    if current_link.stdout.trim() != target {
-        backup_unmanaged(runner, resolv, target)?;
-        let output = runner.run("ln", &["-sfn", target, resolv])?;
-        if !output.success {
-            bail!(
-                "linking {resolv} to systemd-resolved stub failed: {}",
-                output.stderr.trim()
-            );
+    let mut snapshots = Vec::new();
+    for (path, changed) in [
+        (
+            PROXY_CONFIG,
+            fs::read_to_string(PROXY_CONFIG).is_err_or(|current| current != cloudflare_config()),
+        ),
+        (
+            DROP_IN,
+            fs::read_to_string(DROP_IN).is_err_or(|current| current != resolved),
+        ),
+        (resolv, current_link.stdout.trim() != target),
+    ] {
+        if changed {
+            snapshots.push((path.to_string(), snapshot_path(runner, path)?));
         }
     }
 
-    for unit in ["systemd-resolved.service", "dnscrypt-proxy.service"] {
-        let output = runner.run("systemctl", &["enable", "--now", unit])?;
+    let apply_result = (|| -> Result<()> {
+        let config_temp = format!("{PROXY_CONFIG}.riceshower-tmp");
+        let output = runner.run(
+            "mkdir",
+            &["-p", "/etc/dnscrypt-proxy", "/var/cache/dnscrypt-proxy"],
+        )?;
         if !output.success {
-            bail!("enabling {unit} failed: {}", output.stderr.trim());
+            bail!(
+                "preparing dnscrypt-proxy directories failed: {}",
+                output.stderr.trim()
+            );
         }
+        backup_unmanaged(runner, PROXY_CONFIG, CLOUDFLARE_MARKER)?;
+        let output = runner.run_with_stdin("tee", &[config_temp.as_str()], cloudflare_config())?;
+        if !output.success {
+            bail!("writing {config_temp} failed: {}", output.stderr.trim());
+        }
+        let output = runner.run("chmod", &["0644", &config_temp])?;
+        if !output.success {
+            bail!(
+                "setting permissions on {config_temp} failed: {}",
+                output.stderr.trim()
+            );
+        }
+        let output = runner.run("dnscrypt-proxy", &["-check", "-config", &config_temp])?;
+        if !output.success {
+            let _ = runner.run("rm", &["-f", &config_temp]);
+            bail!(
+                "dnscrypt-proxy rejected its configuration: {}",
+                output.stderr.trim()
+            );
+        }
+        let output = runner.run("mv", &[config_temp.as_str(), PROXY_CONFIG])?;
+        if !output.success {
+            bail!("installing {PROXY_CONFIG} failed: {}", output.stderr.trim());
+        }
+
+        write_managed_file(
+            runner,
+            DROP_IN,
+            resolved,
+            "# Managed by riceshower-debian: Cloudflare DoH",
+        )?;
+        if current_link.stdout.trim() != target {
+            backup_unmanaged(runner, resolv, target)?;
+            let output = runner.run("ln", &["-sfn", target, resolv])?;
+            if !output.success {
+                bail!(
+                    "linking {resolv} to systemd-resolved stub failed: {}",
+                    output.stderr.trim()
+                );
+            }
+        }
+
+        for unit in ["systemd-resolved.service", "dnscrypt-proxy.service"] {
+            let output = runner.run("systemctl", &["enable", "--now", unit])?;
+            if !output.success {
+                bail!("enabling {unit} failed: {}", output.stderr.trim());
+            }
+        }
+        let output = runner.run("systemctl", &["restart", "dnscrypt-proxy.service"])?;
+        if !output.success {
+            bail!("restarting dnscrypt-proxy failed: {}", output.stderr.trim());
+        }
+        let output = runner.run("systemctl", &["restart", "systemd-resolved.service"])?;
+        if !output.success {
+            bail!(
+                "restarting systemd-resolved failed: {}",
+                output.stderr.trim()
+            );
+        }
+        let output = runner.run(
+            "systemctl",
+            &["is-active", "--quiet", "dnscrypt-proxy.service"],
+        )?;
+        if !output.success {
+            bail!("dnscrypt-proxy.service is not active after configuration");
+        }
+        let output = runner.run_with_timeout(
+            "resolvectl",
+            &["query", "example.com"],
+            std::time::Duration::from_secs(10),
+        )?;
+        if !output.success {
+            bail!("DNS health check failed after enabling Cloudflare DoH; inspect 'journalctl -u dnscrypt-proxy -u systemd-resolved'");
+        }
+        println!("dns: Cloudflare DoH enabled; Quad9 DoH is configured as an alternate resolver");
+        Ok(())
+    })();
+
+    if let Err(error) = apply_result {
+        restore_snapshots(runner, &snapshots);
+        let _ = runner.run("systemctl", &["restart", "dnscrypt-proxy.service"]);
+        let _ = runner.run("systemctl", &["restart", "systemd-resolved.service"]);
+        return Err(error).context("DNS setup failed; previous resolver files were restored");
     }
-    let output = runner.run("systemctl", &["restart", "dnscrypt-proxy.service"])?;
-    if !output.success {
-        bail!("restarting dnscrypt-proxy failed: {}", output.stderr.trim());
-    }
-    let output = runner.run("systemctl", &["restart", "systemd-resolved.service"])?;
-    if !output.success {
-        bail!(
-            "restarting systemd-resolved failed: {}",
-            output.stderr.trim()
-        );
-    }
-    let output = runner.run(
-        "systemctl",
-        &["is-active", "--quiet", "dnscrypt-proxy.service"],
-    )?;
-    if !output.success {
-        bail!("dnscrypt-proxy.service is not active after configuration");
-    }
-    let output = runner.run_with_timeout(
-        "resolvectl",
-        &["query", "example.com"],
-        std::time::Duration::from_secs(10),
-    )?;
-    if !output.success {
-        bail!("DNS health check failed after enabling Cloudflare DoH; inspect 'journalctl -u dnscrypt-proxy -u systemd-resolved'");
-    }
-    println!("dns: Cloudflare DoH enabled; Quad9 DoH is configured as an alternate resolver");
     Ok(())
 }
 
