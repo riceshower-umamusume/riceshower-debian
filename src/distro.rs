@@ -96,7 +96,10 @@ fn detect_apt_suite(contents: &[String]) -> Option<&'static str> {
                     continue;
                 }
                 let mut index = 1;
-                if tokens.get(index).is_some_and(|token| token.starts_with('[')) {
+                if tokens
+                    .get(index)
+                    .is_some_and(|token| token.starts_with('['))
+                {
                     while index < tokens.len() {
                         let closes_options = tokens[index].ends_with(']');
                         index += 1;
