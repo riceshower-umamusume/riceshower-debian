@@ -247,16 +247,22 @@ fn ensure_source(runner: &dyn Runner) -> Result<String> {
     }
 
     let binary = format!("{release}/nfq2/nfqws2");
+    let build_marker = format!("{release}/.riceshower-build-ok");
     let binary_executable = runner.run("test", &["-x", &binary])?.success;
-    if !binary_executable {
+    let build_complete = exists(runner, &build_marker)?;
+    if !binary_executable || !build_complete {
         println!("zapret2: compiling upstream source for this machine...");
         let output = runner.run("make", &["-C", &release, "systemd"])?;
         if !output.success {
             bail!("building zapret2 failed: {}", output.stderr.trim());
         }
-    }
-    if !runner.run("test", &["-x", &binary])?.success {
-        bail!("zapret2 build completed but nfqws2 binary is missing or not executable");
+        if !runner.run("test", &["-x", &binary])?.success {
+            bail!("zapret2 build completed but nfqws2 binary is missing or not executable");
+        }
+        let output = runner.run("touch", &[&build_marker])?;
+        if !output.success {
+            bail!("recording the successful zapret2 build failed: {}", output.stderr.trim());
+        }
     }
     Ok(release)
 }
