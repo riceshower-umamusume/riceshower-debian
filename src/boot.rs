@@ -115,7 +115,6 @@ pub fn boot(
     Ok(())
 }
 
-
 fn configure_grub_wallpaper(sudo: &SudoRunner<SystemRunner>) -> Result<bool> {
     let runner = SystemRunner;
     let temp = std::env::temp_dir().join(format!(
@@ -144,7 +143,10 @@ fn configure_grub_wallpaper(sudo: &SudoRunner<SystemRunner>) -> Result<bool> {
     match download {
         Ok(output) if output.success => {},
         Ok(output) => {
-            eprintln!("warning: Dropbox wallpaper download failed: {}", output.stderr.trim());
+            eprintln!(
+                "warning: Dropbox wallpaper download failed: {}",
+                output.stderr.trim()
+            );
             let _ = fs::remove_file(&temp);
             return Ok(false);
         }
@@ -156,7 +158,10 @@ fn configure_grub_wallpaper(sudo: &SudoRunner<SystemRunner>) -> Result<bool> {
     }
 
     let bytes = fs::read(&temp).context("reading downloaded GRUB wallpaper")?;
-    if bytes.len() < 1024 || !bytes.starts_with(&[0xff, 0xd8, 0xff]) || !bytes.ends_with(&[0xff, 0xd9]) {
+    if bytes.len() < 1024
+        || !bytes.starts_with(&[0xff, 0xd8, 0xff])
+        || !bytes.ends_with(&[0xff, 0xd9])
+    {
         let _ = fs::remove_file(&temp);
         bail!("downloaded Dropbox file is not a valid JPEG image");
     }
@@ -167,7 +172,10 @@ fn configure_grub_wallpaper(sudo: &SudoRunner<SystemRunner>) -> Result<bool> {
     )?;
     let _ = fs::remove_file(&temp);
     if !install.success {
-        bail!("installing GRUB wallpaper failed: {}", install.stderr.trim());
+        bail!(
+            "installing GRUB wallpaper failed: {}",
+            install.stderr.trim()
+        );
     }
 
     let grub_defaults = Path::new("/etc/default/grub");
@@ -192,19 +200,21 @@ fn configure_grub_wallpaper(sudo: &SudoRunner<SystemRunner>) -> Result<bool> {
     );
     let backup_output = sudo.run("cp", &["-a", "/etc/default/grub", &backup])?;
     if !backup_output.success {
-        bail!("backing up /etc/default/grub failed: {}", backup_output.stderr.trim());
+        bail!(
+            "backing up /etc/default/grub failed: {}",
+            backup_output.stderr.trim()
+        );
     }
 
-    let config_temp = std::env::temp_dir().join(format!(
-        "riceshower-grub-defaults-{}",
-        std::process::id()
-    ));
+    let config_temp =
+        std::env::temp_dir().join(format!("riceshower-grub-defaults-{}", std::process::id()));
     {
-        let mut file = fs::File::create(&config_temp)
-            .context("creating temporary GRUB defaults file")?;
+        let mut file =
+            fs::File::create(&config_temp).context("creating temporary GRUB defaults file")?;
         file.write_all(updated.as_bytes())
             .context("writing temporary GRUB defaults file")?;
-        file.sync_all().context("syncing temporary GRUB defaults file")?;
+        file.sync_all()
+            .context("syncing temporary GRUB defaults file")?;
     }
     let config_temp_str = config_temp.to_string_lossy().into_owned();
     let config_output = sudo.run(
@@ -214,7 +224,10 @@ fn configure_grub_wallpaper(sudo: &SudoRunner<SystemRunner>) -> Result<bool> {
     let _ = fs::remove_file(&config_temp);
     if !config_output.success {
         let _ = sudo.run("cp", &["-a", &backup, "/etc/default/grub"]);
-        bail!("writing /etc/default/grub failed: {}", config_output.stderr.trim());
+        bail!(
+            "writing /etc/default/grub failed: {}",
+            config_output.stderr.trim()
+        );
     }
     println!("boot: saved previous GRUB defaults to {backup}");
     Ok(true)
