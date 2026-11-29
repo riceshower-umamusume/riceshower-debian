@@ -50,7 +50,7 @@ Clean Debian sid QEMU VM, 8 vCPU/12 GB, no GPU:
 profiles: Debian base, Full workstation, Steam and gaming, Zsh + Starship terminal
 profile packages (41): ... steam-installer steam-devices mangohud gamemode gamescope ...
 source tools: starship
-system: enabled apt components contrib, non-free
+system: enabled apt components contrib, non-free, non-free-firmware
 system: added architecture i386
 install complete
 ```
@@ -70,6 +70,15 @@ libgl1-mesa-dri:i386 / libglx-mesa0:i386 / libvulkan1:i386 installed
 ```
 
 Stable/testing dry-runs both print `blocking: no`.
+
+## Automated CI refresh (2026-11-29)
+
+The latest Rust CI run passed formatting, Clippy with warnings denied, all 86
+unit tests, release build, and `install.sh list-components`. ShellCheck passed
+for both installer shell scripts. Debian 13 and Testing container runs also
+passed Rust build/test and installer dry-run checks; the Sid container run was
+still completing when this verification entry was refreshed. CI now checks the
+Sid conversion script in dry-run mode against the Sid and non-Sid images.
 
 ## Source builds for gaming tools
 
@@ -129,5 +138,5 @@ zsh-autosuggestions and zsh-syntax-highlighting normally. After
 ```
 cargo fmt --all --check                  OK
 cargo clippy --all-targets -- -D warnings OK
-cargo test --all                         70 passed
+cargo test --all                         86 passed
 ```
