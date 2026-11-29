@@ -213,7 +213,25 @@ fn debian_suite(values: &BTreeMap<String, String>) -> &'static str {
     let codename = values
         .get("VERSION_CODENAME")
         .map(|value| value.to_ascii_lowercase());
+    let pretty = values
+        .get("PRETTY_NAME")
+        .map(|value| value.to_ascii_lowercase())
+        .unwrap_or_default();
+    let os_identifies_sid = codename
+        .as_deref()
+        .is_some_and(|value| value == "sid" || value == "unstable")
+        || pretty.contains("/sid")
+        || pretty
+            .split(|character: char| !character.is_ascii_alphanumeric())
+            .any(|token| token == "sid");
+
     if let Some(suite) = values.get("DEBIAN_SUITE").map(|value| value.as_str()) {
+        // A Sid OS release paired with Stable/Testing APT sources is a
+        // contradictory configuration. Refuse to select a potentially
+        // incompatible package map rather than trusting either side.
+        if os_identifies_sid && !matches!(suite, "unstable" | "sid") {
+            return "debian";
+        }
         return match suite {
             "unstable" | "sid" => "debian-sid",
             "testing" | "forky" => "debian-testing",
@@ -223,10 +241,6 @@ fn debian_suite(values: &BTreeMap<String, String>) -> &'static str {
             _ => "debian",
         };
     }
-    let pretty = values
-        .get("PRETTY_NAME")
-        .map(|value| value.to_ascii_lowercase())
-        .unwrap_or_default();
     if pretty.contains("/sid")
         || pretty
             .split(|character: char| !character.is_ascii_alphanumeric())
@@ -305,6 +319,22 @@ mod tests {
             "deb https://deb.debian.org/debian sid main\ndeb https://deb.debian.org/debian trixie main\n".to_string(),
         ];
         assert_eq!(detect_apt_suite(&mixed), Some("mixed"));
+    }
+
+    #[test]
+    fn sid_os_release_with_stable_apt_sources_is_unsupported() {
+        let os = parse_os_release(
+            "ID=debian\\nVERSION_ID=14\\nVERSION_CODENAME=forky\\nPRETTY_NAME=\\\"Debian GNU/Linux forky/sid\\\"\\nDEBIAN_SUITE=stable\\n",
+        );
+        assert_eq!(detect_distro(&os), "debian");
+    }
+
+    #[test]
+    fn sid_os_release_with_testing_apt_sources_is_unsupported() {
+        let os = parse_os_release(
+            "ID=debian\\nVERSION_ID=14\\nVERSION_CODENAME=forky\\nPRETTY_NAME=\\\"Debian GNU/Linux forky/sid\\\"\\nDEBIAN_SUITE=testing\\n",
+        );
+        assert_eq!(detect_distro(&os), "debian");
     }
 
     #[test]
