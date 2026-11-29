@@ -81,8 +81,14 @@ pub(super) fn uninstall_plan(distro: &DistroManifest, dry_run: bool, purge: bool
             failures.push(format!("{file}: {}", output.stderr.trim()));
         }
     }
-    preserved |= dns::uninstall(&sudo)?;
-    preserved |= crate::zapret::uninstall(&sudo)?;
+    let dns_preserved = dns::uninstall(&sudo)?;
+    let zapret_preserved = crate::zapret::uninstall(&sudo)?;
+    preserved |= dns_preserved || zapret_preserved;
+    if purge && (dns_preserved || zapret_preserved) {
+        bail!(
+            "network configuration was preserved because it contains user changes; package purge was skipped to avoid breaking it"
+        );
+    }
 
     if purge && !saved.packages.is_empty() {
         let mut args = vec!["remove", "-y"];
