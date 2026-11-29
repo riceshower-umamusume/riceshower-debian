@@ -3,6 +3,7 @@ use crate::dotfiles;
 use crate::hardware;
 use crate::process::{SudoRunner, SystemRunner};
 use anyhow::Result;
+use std::fs;
 use std::path::Path;
 
 pub(super) fn config(dotfiles_dir: &Path, dry_run: bool) -> Result<()> {
@@ -29,6 +30,7 @@ pub(super) fn config(dotfiles_dir: &Path, dry_run: bool) -> Result<()> {
     }
     println!("dotfiles:");
     dotfiles::apply(dotfiles_dir, home, dry_run)?;
+    warn_unsafe_startup_sources(home);
     let display = hardware::display_toml(&detected);
     if display.is_empty() {
         println!("  display: no running Umbriel output detected");
@@ -39,6 +41,37 @@ pub(super) fn config(dotfiles_dir: &Path, dry_run: bool) -> Result<()> {
     dns::apply(&sudo, dry_run)?;
     crate::shell::ensure_zsh(&sudo, dry_run)?;
     Ok(())
+}
+
+
+fn warn_unsafe_startup_sources(home: &Path) {
+    for name in [
+        ".bash_profile",
+        ".bash_login",
+        ".profile",
+        ".bashrc",
+        ".zshenv",
+        ".zprofile",
+        ".zshrc",
+    ] {
+        let path = home.join(name);
+        let Ok(content) = fs::read_to_string(&path) else {
+            continue;
+        };
+        for (line_number, line) in content.lines().enumerate() {
+            if line.contains(".local/bin/env")
+                && !line.contains("-f")
+                && !line.contains("-r")
+                && !line.contains("&&")
+            {
+                eprintln!(
+                    "warning: possibly unguarded .local/bin/env source in {}:{}; guard it with [ -r \"$HOME/.local/bin/env\" ]",
+                    path.display(),
+                    line_number + 1
+                );
+            }
+        }
+    }
 }
 
 pub(super) fn hardware_command() -> Result<()> {
