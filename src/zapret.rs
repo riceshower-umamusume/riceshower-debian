@@ -574,6 +574,14 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
     if was_active {
         stop_managed_runtime(runner);
     }
+    if runner
+        .run("nft", &["list", "table", "inet", nft_table])
+        .is_ok_and(|output| output.success)
+    {
+        bail!(
+            "nftables table inet {nft_table} remains after stopping Zapret2; preserving service files and refusing to purge dependencies"
+        );
+    }
 
     let output = runner.run("rm", &["-f", UNIT])?;
     if !output.success {
