@@ -84,16 +84,18 @@ pub fn boot(
         }
     }
     deploy::install_packages(distro, &packages, &sudo)?;
-    if configure_grub_wallpaper(&sudo).unwrap_or_else(|error| {
-        eprintln!("warning: could not configure the Dropbox GRUB wallpaper: {error:#}");
-        false
-    }) {
-        println!("boot: GRUB wallpaper configured from Dropbox");
-    }
+    let mut wallpaper_backup = None;
     for command in &commands {
         let args: Vec<&str> = command.iter().skip(1).map(String::as_str).collect();
         let output = sudo.run(&command[0], &args)?;
         if !output.success {
+            if command[0] == UPDATE_GRUB {
+                if let Some(backup) = &wallpaper_backup {
+                    if let Err(error) = restore_grub_wallpaper(&sudo, backup) {
+                        eprintln!("warning: GRUB wallpaper rollback failed: {error:#}");
+                    }
+                }
+            }
             bail!(
                 "{} failed: {}",
                 command.join(" "),
@@ -103,6 +105,18 @@ pub fn boot(
                     output.stderr.trim()
                 }
             );
+        }
+        if command[0] == GRUB_INSTALL {
+            wallpaper_backup = match configure_grub_wallpaper(&sudo) {
+                Ok(backup) => backup,
+                Err(error) => {
+                    eprintln!("warning: could not configure the Dropbox GRUB wallpaper: {error:#}");
+                    None
+                }
+            };
+            if wallpaper_backup.is_some() {
+                println!("boot: GRUB wallpaper configured from Dropbox");
+            }
         }
     }
     if uefi {
@@ -115,7 +129,37 @@ pub fn boot(
     Ok(())
 }
 
-fn configure_grub_wallpaper(sudo: &SudoRunner<SystemRunner>) -> Result<bool> {
+#[derive(Debug, Clone)]
+struct GrubWallpaperBackup {
+    defaults: String,
+    wallpaper: Option<String>,
+}
+
+fn restore_grub_wallpaper(
+    sudo: &SudoRunner<SystemRunner>,
+    backup: &GrubWallpaperBackup,
+) -> Result<()> {
+    let defaults = sudo.run("cp", &["-a", &backup.defaults, "/etc/default/grub"])?;
+    if !defaults.success {
+        bail!("restoring /etc/default/grub failed: {}", defaults.stderr.trim());
+    }
+    if let Some(wallpaper) = &backup.wallpaper {
+        let restored = sudo.run("cp", &["-a", wallpaper, GRUB_WALLPAPER_PATH])?;
+        if !restored.success {
+            bail!("restoring GRUB wallpaper failed: {}", restored.stderr.trim());
+        }
+    } else {
+        let removed = sudo.run("rm", &["-f", "--", GRUB_WALLPAPER_PATH])?;
+        if !removed.success {
+            bail!("removing newly installed GRUB wallpaper failed: {}", removed.stderr.trim());
+        }
+    }
+    Ok(())
+}
+
+fn configure_grub_wallpaper(
+    sudo: &SudoRunner<SystemRunner>,
+) -> Result<Option<GrubWallpaperBackup>> {
     let runner = SystemRunner;
     let temp = std::env::temp_dir().join(format!(
         "riceshower-grub-wallpaper-{}.jpg",
@@ -148,7 +192,7 @@ fn configure_grub_wallpaper(sudo: &SudoRunner<SystemRunner>) -> Result<bool> {
                 output.stderr.trim()
             );
             let _ = fs::remove_file(&temp);
-            return Ok(false);
+            return Ok(None);
         }
         Err(error) => {
             eprintln!("warning: cannot start curl for GRUB wallpaper: {error:#}");
@@ -250,7 +294,10 @@ fn configure_grub_wallpaper(sudo: &SudoRunner<SystemRunner>) -> Result<bool> {
         );
     }
     println!("boot: saved previous GRUB defaults to {backup}");
-    Ok(true)
+    Ok(Some(GrubWallpaperBackup {
+        defaults: backup,
+        wallpaper: wallpaper_exists.then_some(wallpaper_backup),
+    }))
 }
 
 fn detect_root_disk(runner: &dyn Runner) -> Result<PathBuf> {
