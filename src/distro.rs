@@ -140,7 +140,7 @@ fn detect_apt_suite(contents: &[String]) -> Option<&'static str> {
 }
 
 fn deb822_fields(stanza: &str) -> BTreeMap<String, String> {
-    let mut fields = BTreeMap::new();
+    let mut fields: BTreeMap<String, String> = BTreeMap::new();
     let mut current = None::<String>;
     for line in stanza.lines() {
         if line.trim().is_empty() || line.trim_start().starts_with('#') {
