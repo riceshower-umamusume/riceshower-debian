@@ -299,7 +299,10 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
     }
 
     let was_active_before = runner
-        .run("systemctl", &["is-active", "--quiet", "riceshower-zapret2.service"])
+        .run(
+            "systemctl",
+            &["is-active", "--quiet", "riceshower-zapret2.service"],
+        )
         .is_ok_and(|output| output.success);
     let mut snapshots = Vec::new();
     for path in [CONFIG, UNIT, CURRENT] {
@@ -360,10 +363,7 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
             bail!("systemd daemon-reload failed: {}", output.stderr.trim());
         }
         if was_active_before {
-            let output = runner.run(
-                "systemctl",
-                &["enable", "riceshower-zapret2.service"],
-            )?;
+            let output = runner.run("systemctl", &["enable", "riceshower-zapret2.service"])?;
             if !output.success {
                 bail!("enabling zapret2 failed: {}", output.stderr.trim());
             }
@@ -415,7 +415,7 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
                     );
                 }
                 Err(error).context("zapret2 setup failed; managed files were rolled back")
-            },
+            }
             Err(rollback_error) => Err(error).context(format!(
                 "zapret2 setup failed and rollback was incomplete: {rollback_error:#}"
             )),
