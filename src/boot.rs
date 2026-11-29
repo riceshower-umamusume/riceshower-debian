@@ -141,17 +141,26 @@ fn restore_grub_wallpaper(
 ) -> Result<()> {
     let defaults = sudo.run("cp", &["-a", &backup.defaults, "/etc/default/grub"])?;
     if !defaults.success {
-        bail!("restoring /etc/default/grub failed: {}", defaults.stderr.trim());
+        bail!(
+            "restoring /etc/default/grub failed: {}",
+            defaults.stderr.trim()
+        );
     }
     if let Some(wallpaper) = &backup.wallpaper {
         let restored = sudo.run("cp", &["-a", wallpaper, GRUB_WALLPAPER_PATH])?;
         if !restored.success {
-            bail!("restoring GRUB wallpaper failed: {}", restored.stderr.trim());
+            bail!(
+                "restoring GRUB wallpaper failed: {}",
+                restored.stderr.trim()
+            );
         }
     } else {
         let removed = sudo.run("rm", &["-f", "--", GRUB_WALLPAPER_PATH])?;
         if !removed.success {
-            bail!("removing newly installed GRUB wallpaper failed: {}", removed.stderr.trim());
+            bail!(
+                "removing newly installed GRUB wallpaper failed: {}",
+                removed.stderr.trim()
+            );
         }
     }
     Ok(())
