@@ -743,6 +743,13 @@ DNSStubListener=yes
 "#
 }
 
+fn file_matches(path: &str, expected: &str) -> bool {
+    if fs::symlink_metadata(path).is_ok_and(|metadata| metadata.file_type().is_symlink()) {
+        return false;
+    }
+    fs::read_to_string(path).is_ok_and(|current| current == expected)
+}
+
 fn remove_managed_file(runner: &dyn Runner, path: &str, expected: &[&str]) -> Result<bool> {
     let current = match fs::read_to_string(path) {
         Ok(current) => current,
@@ -761,21 +768,7 @@ fn remove_managed_file(runner: &dyn Runner, path: &str, expected: &[&str]) -> Re
 }
 
 pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
-    let mut preserved = false;
-    for (unit, path) in [
-        ("riceshower-dnsmasq.service", DNSMASQ_UNIT),
-        ("riceshower-dnscrypt-cloudflare.service", CLOUDFLARE_UNIT),
-        ("riceshower-dnscrypt-quad9.service", QUAD9_UNIT),
-    ] {
-        if exists(runner, path)? {
-            let output = runner.run("systemctl", &["disable", "--now", unit])?;
-            if !output.success {
-                bail!("stopping {unit} failed: {}", output.stderr.trim());
-            }
-        }
-    }
-
-    for (path, expected) in [
+    let managed_files = [
         (DNSMASQ_CONFIG, dnsmasq_config()),
         (CLOUDFLARE_CONFIG, cloudflare_instance_config()),
         (QUAD9_CONFIG, quad9_instance_config()),
@@ -784,13 +777,48 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
         (DNSMASQ_UNIT, dnsmasq_unit()),
         (DROP_IN, resolved_config()),
         (RESOLVED_DROP_IN, resolved_service_drop_in()),
-    ] {
-        let alternatives: &[&str] = if path == DROP_IN {
-            &[resolved_config(), legacy_resolved_config()]
-        } else {
-            &[expected]
-        };
-        preserved |= remove_managed_file(runner, path, alternatives)?;
+    ];
+    let mut any_managed_file = false;
+    for (path, _) in &managed_files {
+        any_managed_file |= exists(runner, path)?;
+    }
+    let all_managed_files = managed_files.iter().all(|(path, expected)| {
+        file_matches(path, expected)
+            || (*path == DROP_IN && file_matches(path, legacy_resolved_config()))
+    });
+    let units = [
+        ("riceshower-dnsmasq.service", DNSMASQ_UNIT),
+        ("riceshower-dnscrypt-cloudflare.service", CLOUDFLARE_UNIT),
+        ("riceshower-dnscrypt-quad9.service", QUAD9_UNIT),
+    ];
+    let mut any_active_unit = false;
+    for (unit, _) in units {
+        let active = runner.run("systemctl", &["is-active", "--quiet", unit])?;
+        any_active_unit |= active.success;
+    }
+    if (any_managed_file || any_active_unit) && !all_managed_files {
+        println!(
+            "dns: preserving the DNS stack because a service or configuration file is modified or incomplete"
+        );
+        return Ok(true);
+    }
+
+    let mut preserved = false;
+    if all_managed_files {
+        for (unit, _) in units {
+            let output = runner.run("systemctl", &["disable", "--now", unit])?;
+            if !output.success {
+                bail!("stopping {unit} failed: {}", output.stderr.trim());
+            }
+        }
+        for (path, expected) in managed_files {
+            let alternatives: &[&str] = if path == DROP_IN {
+                &[resolved_config(), legacy_resolved_config()]
+            } else {
+                &[expected]
+            };
+            preserved |= remove_managed_file(runner, path, alternatives)?;
+        }
     }
 
     let state_content = match fs::read_to_string(DNS_STATE) {
