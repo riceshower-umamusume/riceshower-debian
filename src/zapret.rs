@@ -448,35 +448,49 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
             preserved = true;
         }
     }
-    if exists(runner, CURRENT)? {
+    let current_source = if exists(runner, CURRENT)? {
         let current = runner.run("readlink", &["-f", CURRENT])?;
-        if current.success
-            && current
-                .stdout
-                .trim()
-                .starts_with(&format!("{ROOT}/releases/"))
-        {
-            let output = runner.run("rm", &["-f", CURRENT])?;
-            if !output.success {
-                bail!(
-                    "removing managed zapret2 release link failed: {}",
-                    output.stderr.trim()
-                );
-            }
+        if current.success && current.stdout.trim().starts_with(&format!("{ROOT}/releases/")) {
+            Some(current.stdout.trim().to_string())
         } else {
             println!("zapret2: preserving unmanaged release link {CURRENT}");
             preserved = true;
+            None
+        }
+    } else {
+        None
+    };
+    if !preserved && exists(runner, CONFIG)? {
+        let expected_config = current_source
+            .as_deref()
+            .and_then(|source| fs::read_to_string(format!("{source}/config.default")).ok())
+            .and_then(|default| config_from_upstream(&default).ok());
+        let current_config = fs::read_to_string(CONFIG)?;
+        if expected_config.as_deref() == Some(current_config.as_str()) {
+            let output = runner.run("rm", &["-f", CONFIG])?;
+            if !output.success {
+                bail!("removing default Zapret2 config failed: {}", output.stderr.trim());
+            }
+        } else {
+            println!("zapret2: preserving customized configuration {CONFIG}");
+            preserved = true;
+        }
+    }
+    if current_source.is_some() {
+        let output = runner.run("rm", &["-f", CURRENT])?;
+        if !output.success {
+            bail!(
+                "removing managed zapret2 release link failed: {}",
+                output.stderr.trim()
+            );
         }
     }
     let output = runner.run("systemctl", &["daemon-reload"])?;
     if !output.success {
         bail!("systemd daemon-reload failed: {}", output.stderr.trim());
     }
-    if exists(runner, CONFIG)? {
-        println!(
-            "zapret2: keeping /etc/zapret2/config and source releases for user rollback/tuning"
-        );
-        preserved = true;
+    if exists(runner, format!("{ROOT}/releases").as_str())? {
+        println!("zapret2: keeping pinned source releases under {ROOT}/releases for rollback");
     }
     Ok(preserved)
 }
