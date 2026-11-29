@@ -141,11 +141,11 @@ fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Op
             pad = inner.saturating_sub(title_line.chars().count() + 1)
         )?;
         let progress = match step {
-            "1/4" => "[■□□□]  STEP 1 OF 4",
-            "2/4" => "[■■□□]  STEP 2 OF 4",
-            "3/4" => "[■■■□]  STEP 3 OF 4",
-            "4/4" => "[■■■■]  STEP 4 OF 4",
-            _ => "[□□□□]  SETUP",
+            "1/4" => "[#---]  STEP 1 OF 4",
+            "2/4" => "[##--]  STEP 2 OF 4",
+            "3/4" => "[###-]  STEP 3 OF 4",
+            "4/4" => "[####]  STEP 4 OF 4",
+            _ => "[----]  SETUP",
         };
         let progress = fit_text(progress, inner.saturating_sub(2));
         writeln!(
@@ -160,7 +160,7 @@ fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Op
             let choice = &choices[index];
             let marker = if index == cursor { "›" } else { " " };
             let (check, color) = if selected[index] {
-                ("[✓]", "\x1b[1;32m")
+                ("[x]", "\x1b[1;32m")
             } else {
                 ("[ ]", "\x1b[90m")
             };
