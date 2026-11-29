@@ -344,6 +344,12 @@ pub fn is_installed() -> bool {
     fs::read_to_string(UNIT).is_ok_and(|content| content.contains(MARKER))
 }
 
+pub fn has_residual_state() -> bool {
+    [UNIT, CONFIG, DOH_EXCLUDE, CURRENT]
+        .iter()
+        .any(|path| fs::symlink_metadata(path).is_ok())
+}
+
 pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
     if dry_run {
         println!("zapret2: would fetch pinned upstream source, build nfqws2 with systemd support, configure nftables and enable its service");
