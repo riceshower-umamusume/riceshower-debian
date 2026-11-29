@@ -29,6 +29,10 @@ pub(super) fn doctor(
             "not installed"
         }
     );
+    if crate::dns::is_installed() {
+        println!("DNS runtime:");
+        crate::dns::report(&SystemRunner)?;
+    }
     println!(
         "Zapret2 DPI bypass: {}",
         if crate::zapret::is_installed() {
