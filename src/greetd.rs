@@ -179,16 +179,51 @@ fn print_unit_state(runner: &dyn Runner, unit: &str, label: &str) {
 }
 
 fn find_program(name: &str) -> Result<Option<String>> {
-    let output = SystemRunner.run("sh", &["-c", &format!("command -v {name}")])?;
-    if !output.success {
-        return Ok(None);
+    if name.is_empty()
+        || !name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+    {
+        bail!("invalid executable name '{name}'");
     }
-    let path = output.stdout.trim();
-    if path.is_empty() {
-        Ok(None)
-    } else {
-        Ok(Some(path.to_string()))
+
+    // Prefer our source-built installation prefix even when the caller's PATH
+    // was inherited from sudo, a non-login shell, or a service environment.
+    let mut search_dirs = vec![std::path::PathBuf::from("/usr/local/bin")];
+    if let Some(path) = std::env::var_os("PATH") {
+        search_dirs.extend(std::env::split_paths(&path));
     }
+    search_dirs.extend([
+        std::path::PathBuf::from("/usr/bin"),
+        std::path::PathBuf::from("/bin"),
+    ]);
+    find_program_in_paths(name, &search_dirs)
+}
+
+fn find_program_in_paths(name: &str, search_dirs: &[std::path::PathBuf]) -> Result<Option<String>> {
+    for directory in search_dirs {
+        let candidate = directory.join(name);
+        let Ok(metadata) = std::fs::metadata(&candidate) else {
+            continue;
+        };
+        if !metadata.is_file() {
+            continue;
+        }
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            if metadata.permissions().mode() & 0o111 == 0 {
+                continue;
+            }
+        }
+
+        let resolved = candidate
+            .canonicalize()
+            .unwrap_or(candidate);
+        return Ok(Some(resolved.to_string_lossy().into_owned()));
+    }
+    Ok(None)
 }
 
 fn read_optional(runner: &dyn Runner, path: &str) -> Result<String> {
@@ -376,6 +411,38 @@ fn command_output(runner: &dyn Runner, program: &str, args: &[&str]) -> Result<S
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finds_installed_program_without_relying_on_process_path() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let directory = tempfile::tempdir().unwrap();
+        let executable = directory.path().join("noctalia-greeter-session");
+        std::fs::write(&executable, "#!/bin/sh\\nexit 0\\n").unwrap();
+        let mut permissions = std::fs::metadata(&executable).unwrap().permissions();
+        permissions.set_mode(0o755);
+        std::fs::set_permissions(&executable, permissions).unwrap();
+
+        let found = find_program_in_paths(
+            "noctalia-greeter-session",
+            &[directory.path().to_path_buf()],
+        )
+        .unwrap();
+        assert_eq!(found.as_deref(), executable.canonicalize().unwrap().to_str());
+    }
+
+    #[test]
+    fn ignores_non_executable_files_and_rejects_unsafe_names() {
+        let directory = tempfile::tempdir().unwrap();
+        std::fs::write(directory.path().join("not-executable"), "data").unwrap();
+        assert!(find_program_in_paths(
+            "not-executable",
+            &[directory.path().to_path_buf()]
+        )
+        .unwrap()
+        .is_none());
+        assert!(find_program("../noctalia-greeter-session").is_err());
+    }
 
     #[test]
     fn merge_preserves_other_sections_and_existing_user() {
