@@ -85,9 +85,24 @@ pub fn apply(root: &Path, home: &Path, dry_run: bool) -> Result<()> {
             .with_context(|| format!("dotfile '{}' target has no parent", file.id))?;
         let source_hash = hash_file(&source)?;
 
+        let previous = state.files.get(&file.id);
         if target.is_file() && hash_file(&target)? == source_hash {
             println!("  {} unchanged -> {}", file.id, target.display());
             continue;
+        }
+        if target.exists() {
+            let managed_and_unchanged = previous
+                .map(|entry| hash_file(&target).map(|hash| hash == entry.sha256))
+                .transpose()?
+                .unwrap_or(false);
+            if !managed_and_unchanged {
+                println!(
+                    "  {} preserved (unmanaged or user-modified) -> {}",
+                    file.id,
+                    target.display()
+                );
+                continue;
+            }
         }
         if dry_run {
             println!("  {} write -> {}", file.id, target.display());
@@ -161,11 +176,25 @@ pub fn write_display(home: &Path, content: &str, dry_run: bool) -> Result<()> {
         }
     }
     if dry_run {
-        println!("  display would write -> {}", target.display());
+        println!("  display would write (existing file will be backed up) -> {}", target.display());
         return Ok(());
     }
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent).with_context(|| format!("creating {}", parent.display()))?;
+    }
+    if target.exists() {
+        let backup_root = state_path()?
+            .parent()
+            .unwrap_or_else(|| Path::new("."))
+            .join("backups")
+            .join(timestamp()?);
+        let backup = backup_root.join(".config/umbriel/display.toml");
+        if let Some(parent) = backup.parent() {
+            fs::create_dir_all(parent).with_context(|| format!("creating {}", parent.display()))?;
+        }
+        fs::copy(&target, &backup)
+            .with_context(|| format!("backing up {}", target.display()))?;
+        println!("  display backup -> {}", backup.display());
     }
     atomic_file::write(&target, content.as_bytes())
         .with_context(|| format!("writing {}", target.display()))?;
@@ -207,11 +236,11 @@ fn validate_relative(path: &str) -> Result<()> {
 }
 
 fn timestamp() -> Result<String> {
-    let seconds = SystemTime::now()
+    let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .context("system clock is before Unix epoch")?
-        .as_secs();
-    Ok(seconds.to_string())
+        .as_nanos();
+    Ok(format!("{}-{nanos}", std::process::id()))
 }
 
 #[cfg(test)]
