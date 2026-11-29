@@ -333,6 +333,13 @@ fn matches_staged_file(path: &Path, staged: &crate::build::StagedFile) -> Result
     Ok(digest == staged.sha256)
 }
 
+pub fn mark_package_ownership_tracked(state_path: &Path, runner: &dyn Runner) -> Result<()> {
+    let mut saved = state::load(state_path)?.unwrap_or_default();
+    saved.package_ownership_tracked = true;
+    let content = toml::to_string_pretty(&saved).context("serializing package ownership state")?;
+    SudoWriter { runner }.write_file(state_path, content.as_bytes(), 0o644)
+}
+
 pub fn install_packages(
     distro: &DistroManifest,
     packages: &[String],
