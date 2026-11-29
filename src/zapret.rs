@@ -343,6 +343,7 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
             &["is-active", "--quiet", "riceshower-zapret2.service"],
         )
         .is_ok_and(|output| output.success);
+    let mut runtime_start_attempted = false;
     let mut snapshots = Vec::new();
     for path in [CONFIG, DOH_EXCLUDE, UNIT, CURRENT] {
         snapshots.push((path.to_string(), snapshot_path(runner, path)?));
@@ -415,6 +416,7 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
                 bail!("enabling zapret2 failed: {}", output.stderr.trim());
             }
         }
+        runtime_start_attempted = true;
         let output = if was_active_before {
             runner.run("systemctl", &["restart", "riceshower-zapret2.service"])?
         } else {
@@ -451,7 +453,9 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
             "systemctl",
             &["disable", "--now", "riceshower-zapret2.service"],
         );
-        stop_managed_runtime(runner);
+        if runtime_start_attempted {
+            stop_managed_runtime(runner);
+        }
         let rollback = restore_snapshots(runner, &snapshots);
         let _ = runner.run("systemctl", &["daemon-reload"]);
         return match rollback {
@@ -476,6 +480,9 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
     if !exists(runner, UNIT)? {
         return Ok(false);
     }
+    let was_active = runner
+        .run("systemctl", &["is-active", "--quiet", "riceshower-zapret2.service"])
+        .is_ok_and(|output| output.success);
     let output = runner.run(
         "systemctl",
         &["disable", "--now", "riceshower-zapret2.service"],
@@ -483,7 +490,9 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
     if !output.success {
         bail!("stopping zapret2 failed: {}", output.stderr.trim());
     }
-    stop_managed_runtime(runner);
+    if was_active {
+        stop_managed_runtime(runner);
+    }
     let mut preserved = false;
     match fs::read_to_string(UNIT) {
         Ok(current) if current == unit_content() => {
