@@ -234,6 +234,16 @@ pub(super) fn install_plan(
     tracked_packages.extend(newly_installed_packages);
     tracked_packages.sort();
     tracked_packages.dedup();
+    let state_writer = deploy::SudoWriter { runner: &sudo };
+    deploy::deploy_components(
+        Path::new("/"),
+        &[],
+        &tracked_packages,
+        &distro.id,
+        &state::state_path(),
+        &state_writer,
+        false,
+    )?;
     let report = preflight::check(manifest, distro, &resolved.components, &SystemRunner)?;
     report.print();
     if report.has_blocking() {
