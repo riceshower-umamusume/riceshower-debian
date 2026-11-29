@@ -338,7 +338,7 @@ mod tests {
     #[test]
     fn testing_release_with_forky_debian_version_is_not_misread_as_sid() {
         let os = parse_os_release(
-            "ID=debian\\nVERSION_ID=14\\nVERSION_CODENAME=forky\\nPRETTY_NAME=\\\"Debian GNU/Linux forky/sid\\\"\\nDEBIAN_VERSION=forky\\nDEBIAN_SUITE=testing\\n",
+            "ID=debian\nVERSION_ID=14\nVERSION_CODENAME=forky\nPRETTY_NAME=\"Debian GNU/Linux forky/sid\"\nDEBIAN_VERSION=forky\nDEBIAN_SUITE=testing\n",
         );
         assert_eq!(detect_distro(&os), "debian-testing");
     }
