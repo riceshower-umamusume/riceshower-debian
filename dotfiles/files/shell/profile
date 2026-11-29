@@ -26,5 +26,11 @@ if [ -d "$HOME/.local/bin" ] ; then
     PATH="$HOME/.local/bin:$PATH"
 fi
 
-[ -f "$HOME/.local/bin/env" ] && . "$HOME/.local/bin/env"
-[ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
+if [ -r "$HOME/.local/bin/env" ] && [ -z "${_RICESHOWER_LOCAL_ENV_LOADED:-}" ]; then
+    . "$HOME/.local/bin/env"
+    _RICESHOWER_LOCAL_ENV_LOADED=1
+fi
+if [ -r "$HOME/.cargo/env" ] && [ -z "${_RICESHOWER_CARGO_ENV_LOADED:-}" ]; then
+    . "$HOME/.cargo/env"
+    _RICESHOWER_CARGO_ENV_LOADED=1
+fi
