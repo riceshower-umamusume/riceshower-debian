@@ -229,12 +229,12 @@ Khi target đã tồn tại và nội dung khác, installer tạo backup trướ
 Wizard chọn Cloudflare DoH mặc định. Khi bật, installer cài hai instance `dnscrypt-proxy` độc lập và `dnsmasq-base` làm lớp retry/failover:
 
 - Cloudflare DoH và Quad9 DoH no-filter chạy ở `127.0.2.2:5353` và `127.0.2.3:5353`.
-- `dnsmasq` nhận truy vấn local tại `127.0.2.10:53`, ưu tiên upstream khỏe và có retry theo thời gian; khi nhận SERVFAIL/REFUSED, nó thử upstream khác.
+- `dnsmasq` nhận truy vấn local tại `127.0.2.10:53`; `strict-order` giữ Cloudflare làm upstream chính và chỉ thử Quad9 tiếp theo khi truy vấn upstream đầu không trả lời hoặc trả REFUSED. `fast-dns-retry` giúp dnsmasq tự retry khi client chưa retry.
 - `systemd-resolved` trỏ tới `127.0.2.10`; không cấu hình fallback DNS plaintext. Nếu cả hai DoH upstream đều hỏng, hệ thống fail-closed thay vì lặng lẽ gửi DNS không mã hóa.
 - DNS stamps pin IP và TLS hostname, không cần bootstrap DNS plaintext. Mỗi upstream có systemd service riêng và tự khởi động lại khi process lỗi.
 - Cấu hình và `/etc/resolv.conf` được snapshot trước khi thay đổi; installer kiểm tra TOML, kiểm tra dnsmasq và thực hiện truy vấn DNS sau khi bật dịch vụ.
 
-`dnsmasq` có thể retry truy vấn bị timeout và thử resolver khác khi gặp SERVFAIL/REFUSED. NXDOMAIN là một câu trả lời DNS hợp lệ, vì vậy không bị xem mặc định là lỗi để tự động đổi upstream. Cách này tránh biến mọi domain không tồn tại thành truy vấn gửi sang nhiều DNS provider.
+`dnsmasq` giữ thứ tự Cloudflare → Quad9. NXDOMAIN và NOERROR/NODATA là câu trả lời hợp lệ, không phải lỗi để tự động đổi upstream. Lưu ý: SERVFAIL không được dnsmasq xem nhất quán như timeout để chuyển sang resolver kế tiếp; do đó cấu hình hiện tại chưa phải health-check/failover hoàn chỉnh cho mọi lỗi ứng dụng hoặc upstream. Cần bổ sung health monitor chủ động và kiểm thử trên Debian Sid trước khi tuyên bố đáp ứng failover mọi tình huống.
 
 Các file cấu hình được quản lý:
 
