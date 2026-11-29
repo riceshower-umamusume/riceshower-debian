@@ -80,9 +80,12 @@ cd riceshower-debian
 
 # Build từ HEAD mới nhất của upstream main và lưu pin sau khi deploy thành công
 ./install.sh install --yes --greeter --latest
+
+# Cài thêm Zapret2 DPI bypass (nftables, build từ source)
+./install.sh install --yes --greeter --zapret2
 ```
 
-Lệnh `./install.sh` hoặc `./install.sh wizard` mở TUI tương tác bằng bàn phím: chọn component trong toàn bộ hệ sinh thái Noctalia (bao gồm Greeter), profile và ứng dụng tùy chọn. Mặc định cả 5 component Noctalia đều được tick; bỏ tick Greeter nếu không muốn cài màn hình đăng nhập. Wizard có bước chọn profile, app tùy chọn và DNS-over-HTTPS (Cloudflare DoH bật mặc định, có thể bỏ chọn). Dùng ↑/↓ để di chuyển, Space để bật/tắt, Enter để tiếp tục, `a`/`n` để chọn/bỏ chọn tất cả và `q` để hủy. Wizard hiển thị kế hoạch trước khi hỏi xác nhận cài đặt. App catalog vẫn mặc định không được chọn.
+Lệnh `./install.sh` hoặc `./install.sh wizard` mở TUI tương tác bằng bàn phím: chọn component trong toàn bộ hệ sinh thái Noctalia (bao gồm Greeter), profile và ứng dụng tùy chọn. Mặc định cả 5 component Noctalia đều được tick; bỏ tick Greeter nếu không muốn cài màn hình đăng nhập. Wizard có bước chọn profile, app tùy chọn, Cloudflare DoH (bật mặc định) và Zapret2 DPI bypass (tắt mặc định vì cần kiểm tra/tinh chỉnh theo ISP). Dùng ↑/↓ để di chuyển, Space để bật/tắt, Enter để tiếp tục, `a`/`n` để chọn/bỏ chọn tất cả và `q` để hủy. Wizard hiển thị kế hoạch trước khi hỏi xác nhận cài đặt. App catalog vẫn mặc định không được chọn.
 
 `./install.sh --dry-run` mở cùng TUI và chỉ kiểm tra/in kế hoạch. `./install.sh --yes` dùng mặc định đã tài liệu hóa cho Wizard (cả 5 component, profile `all`, không cài app tùy chọn). Với lệnh CLI `install --yes`, dùng `--greeter` để yêu cầu cài Greeter và chuyển greetd thành display manager mặc định.
 
@@ -221,27 +224,54 @@ Các file trong `dotfiles/files/` được copy vào HOME theo `dotfiles/manifes
 
 Khi target đã tồn tại và nội dung khác, installer tạo backup trước khi ghi file. Trạng thái dotfiles được lưu riêng. Các file giống hệt nội dung nguồn được bỏ qua.
 
-### DNS-over-HTTPS
+### DNS-over-HTTPS và DNS failover
 
-Wizard chọn Cloudflare DoH mặc định. Khi được bật, installer cài `dnscrypt-proxy` và `systemd-resolved`, sau đó:
+Wizard chọn Cloudflare DoH mặc định. Khi bật, installer cài hai instance `dnscrypt-proxy` độc lập và `dnsmasq-base` làm lớp retry/failover:
 
-- Chạy DNS proxy local tại `127.0.2.1:53`.
-- Dùng Cloudflare DoH cùng Quad9 DoH no-filter làm các upstream mã hóa; dnscrypt-proxy tự đánh giá RTT/tỷ lệ thành công và ưu tiên resolver khỏe. Khi một truy vấn timeout, client có thể phải retry; dnscrypt-proxy không bảo đảm gửi lại chính truy vấn đó sang upstream khác ngay lập tức.
-- Pin IP và TLS hostname của Cloudflare/Quad9 trong DNS stamps; không cần bootstrap DNS plaintext hoặc tải resolver list lúc khởi động.
-- Trỏ systemd-resolved tới proxy local và dùng stub `127.0.0.53` cho ứng dụng.
-- Backup cấu hình DNS cũ trước khi thay đổi; xác minh cấu hình dnscrypt-proxy và thực hiện truy vấn kiểm tra sau khi bật dịch vụ. Nếu bạn chỉnh sửa file DNSCrypt do repo quản lý và giữ marker, các lần update sau sẽ bảo toàn cấu hình DoH riêng của bạn.
+- Cloudflare DoH và Quad9 DoH no-filter chạy ở `127.0.2.2:5353` và `127.0.2.3:5353`.
+- `dnsmasq` nhận truy vấn local tại `127.0.2.10:53`, ưu tiên upstream khỏe và có retry theo thời gian; khi nhận SERVFAIL/REFUSED, nó thử upstream khác.
+- `systemd-resolved` trỏ tới `127.0.2.10`; không cấu hình fallback DNS plaintext. Nếu cả hai DoH upstream đều hỏng, hệ thống fail-closed thay vì lặng lẽ gửi DNS không mã hóa.
+- DNS stamps pin IP và TLS hostname, không cần bootstrap DNS plaintext. Mỗi upstream có systemd service riêng và tự khởi động lại khi process lỗi.
+- Cấu hình và `/etc/resolv.conf` được snapshot trước khi thay đổi; installer kiểm tra TOML, kiểm tra dnsmasq và thực hiện truy vấn DNS sau khi bật dịch vụ.
+
+`dnsmasq` có thể retry truy vấn bị timeout và thử resolver khác khi gặp SERVFAIL/REFUSED. NXDOMAIN là một câu trả lời DNS hợp lệ, vì vậy không bị xem mặc định là lỗi để tự động đổi upstream. Cách này tránh biến mọi domain không tồn tại thành truy vấn gửi sang nhiều DNS provider.
 
 Các file cấu hình được quản lý:
 
 ```text
-/etc/dnscrypt-proxy/dnscrypt-proxy.toml
+/etc/dnscrypt-proxy/riceshower-cloudflare.toml
+/etc/dnscrypt-proxy/riceshower-quad9.toml
+/etc/riceshower-debian/dnsmasq.conf
+/etc/systemd/system/riceshower-dnscrypt-cloudflare.service
+/etc/systemd/system/riceshower-dnscrypt-quad9.service
+/etc/systemd/system/riceshower-dnsmasq.service
 /etc/systemd/resolved.conf.d/90-riceshower-debian.conf
-/etc/resolv.conf -> /run/systemd/resolve/stub-resolv.conf
 ```
 
-Đây là DNS-over-HTTPS, không phải VPN: nó mã hóa truy vấn DNS nhưng không mã hóa toàn bộ lưu lượng web. DNS DoH cũng không bảo đảm mọi website bị chặn đều truy cập được; chặn IP, SNI, TCP/QUIC hoặc routing cần xử lý riêng. NetworkManager, VPN hoặc phần mềm tự quản lý `/etc/resolv.conf` có thể xung đột và cần kiểm tra trên máy thật.
+### Zapret2 DPI bypass (tùy chọn)
 
-`zapret` chưa được bật trong giai đoạn DNS đầu tiên; sẽ được tích hợp thành lựa chọn độc lập sau khi hoàn tất kiểm tra DNS và thiết kế rollback cho firewall/network stack.
+Wizard có mục **Zapret2 DPI bypass**, mặc định tắt. Khi bật, installer:
+
+- Cài build dependencies và tải một commit upstream `bol-van/zapret2` đã pin.
+- Build `nfqws2` từ source với systemd support.
+- Dùng nftables và unit riêng `riceshower-zapret2.service`; không flush toàn bộ ruleset nftables.
+- Giữ cấu hình trong `/etc/zapret2/config`, tách khỏi source tree tại `/opt/riceshower-zapret2`.
+- Nếu config hoặc service unit đã được người dùng chỉnh sửa, installer sẽ bảo toàn thay vì ghi đè.
+
+Cấu hình mặc định áp dụng chiến lược upstream trên các cổng HTTP/HTTPS/QUIC phổ biến. Hiệu quả phụ thuộc ISP, mạng, router và phiên bản kernel; không có chiến lược nào bảo đảm vượt mọi kiểu chặn. Sau khi cài, có thể chạy `blockcheck2.sh` để kiểm tra/tinh chỉnh:
+
+```bash
+sudo systemctl status riceshower-zapret2.service
+sudo env ZAPRET_RW=/etc/zapret2 /opt/riceshower-zapret2/current/blockcheck2.sh
+```
+
+Nên thực hiện kiểm tra chiến lược khi không có phiên tải xuống quan trọng. Nếu service gây lỗi kết nối, tắt ngay bằng:
+
+```bash
+sudo systemctl disable --now riceshower-zapret2.service
+```
+
+`zapret2` là packet-level DPI circumvention, không phải VPN và không mã hóa lưu lượng web. Nó không thay thế DoH: DoH xử lý DNS, còn Zapret2 xử lý một số kỹ thuật DPI trên TCP/QUIC. Không nên bật đồng thời các công cụ khác cũng tự sửa nftables/NFQUEUE nếu chưa kiểm tra tương thích.
 
 ### Noctalia privacy settings
 
