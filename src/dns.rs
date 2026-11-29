@@ -647,9 +647,17 @@ pub fn configure_cloudflare(
                 bail!("dnscrypt-proxy rejected {path}: {}", output.stderr.trim());
             }
         }
-        let output = runner.run(DNS_MONITOR_SCRIPT_PATH, &["--initialize"])?;
+        let output = runner.run_with_stdin(
+            "tee",
+            &["/run/riceshower-dnsmasq-upstreams.conf"],
+            "# Runtime upstream selection is managed by riceshower-dns-monitor\\n",
+        )?;
         if !output.success {
-            bail!("initial DNS health probe failed: {}", output.stderr.trim());
+            bail!("creating the initial runtime DNS upstream file failed: {}", output.stderr.trim());
+        }
+        let output = runner.run("chmod", &["0644", "/run/riceshower-dnsmasq-upstreams.conf"])?;
+        if !output.success {
+            bail!("setting runtime DNS upstream permissions failed: {}", output.stderr.trim());
         }
         let output = runner.run("dnsmasq", &["--test", "--conf-file", DNSMASQ_CONFIG])?;
         if !output.success {
