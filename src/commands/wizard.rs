@@ -569,7 +569,7 @@ pub(super) fn wizard(
             Choice {
                 value: "cloudflare-doh".to_string(),
                 label: "Cloudflare DNS-over-HTTPS".to_string(),
-                description: "dnscrypt-proxy · Quad9 DoH retry/failover · systemd-resolved"
+                description: "Cloudflare → Quad9 DoH · active health monitor · automatic failover/recovery"
                     .to_string(),
             },
             Choice {
