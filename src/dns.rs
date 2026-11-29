@@ -432,6 +432,43 @@ pub fn is_installed() -> bool {
     .any(|path| fs::read_to_string(path).is_ok_and(|content| content.contains(CLOUDFLARE_MARKER)))
 }
 
+fn resolved_link_lines(output: &str) -> Vec<&str> {
+    output
+        .lines()
+        .map(str::trim)
+        .filter(|line| {
+            line.starts_with("Link ")
+                && line
+                    .split_once(':')
+                    .is_some_and(|(_, value)| !value.trim().is_empty())
+        })
+        .collect()
+}
+
+fn report_resolved_link_routing(runner: &dyn Runner) -> Result<()> {
+    let mut has_link_dns = false;
+    for (subcommand, label) in [("dns", "per-link DNS servers"), ("domain", "per-link routing domains")] {
+        let output = runner.run("resolvectl", &[subcommand])?;
+        if !output.success {
+            println!("  {label}: unavailable");
+            continue;
+        }
+        let lines = resolved_link_lines(&output.stdout);
+        for line in &lines {
+            println!("  {label}: {line}");
+        }
+        if subcommand == "dns" && !lines.is_empty() {
+            has_link_dns = true;
+        }
+    }
+    if has_link_dns {
+        println!(
+            "  warning: per-link DNS servers are configured; more-specific split-DNS routing domains may send matching queries outside the RiceShower DoH path"
+        );
+    }
+    Ok(())
+}
+
 pub fn report(runner: &dyn Runner) -> Result<()> {
     for (unit, label) in [
         ("riceshower-dnscrypt-cloudflare.service", "Cloudflare DoH"),
@@ -450,6 +487,7 @@ pub fn report(runner: &dyn Runner) -> Result<()> {
         .and_then(|content| dns_state_value(&content, "upstream").map(str::to_string))
         .unwrap_or_else(|| "unknown".to_string());
     println!("  selected DoH upstream: {selected}");
+    report_resolved_link_routing(runner)?;
     Ok(())
 }
 
@@ -1193,6 +1231,12 @@ mod tests {
         assert!(DNS_MONITOR_SCRIPT.contains("# Managed by riceshower-debian: Cloudflare DoH"));
         assert!(config.contains("no-resolv"));
         assert!(!config.contains("1.1.1.1#53"));
+    }
+
+    #[test]
+    fn resolved_link_report_detects_only_nonempty_link_entries() {
+        let output = "Global: 127.0.2.10\\nLink 2 (eth0): 192.168.1.1\\nLink 3 (wlan0):\\n";
+        assert_eq!(resolved_link_lines(output), vec!["Link 2 (eth0): 192.168.1.1"]);
     }
 
     #[test]
