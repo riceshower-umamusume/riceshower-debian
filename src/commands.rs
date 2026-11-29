@@ -47,7 +47,12 @@ pub fn run(cli: Cli) -> Result<()> {
     };
     match command {
         Command::Wizard => wizard(
-            &manifest, dry_run, yes, &dotfiles_dir, &profiles_dir, &apps_dir,
+            &manifest,
+            dry_run,
+            yes,
+            &dotfiles_dir,
+            &profiles_dir,
+            &apps_dir,
         ),
         Command::Config => config::config(&dotfiles_dir, dry_run),
         Command::Hardware => config::hardware_command(),

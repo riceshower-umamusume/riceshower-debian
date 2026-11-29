@@ -144,7 +144,10 @@ pub fn detect_gpu_devices(drm_root: &Path, pci_root: &Path) -> Vec<GpuDevice> {
             let device_id = read_trimmed(&device_path.join("device"));
             let driver = std::fs::read_link(device_path.join("driver"))
                 .ok()
-                .and_then(|path| path.file_name().map(|name| name.to_string_lossy().into_owned()));
+                .and_then(|path| {
+                    path.file_name()
+                        .map(|name| name.to_string_lossy().into_owned())
+                });
             let canonical = device_path.canonicalize().ok();
             let drm_available = canonical
                 .as_ref()
@@ -220,8 +223,7 @@ fn is_drm_card(name: &str) -> bool {
 }
 
 fn is_display_class(class: &str) -> bool {
-    u32::from_str_radix(class.trim_start_matches("0x"), 16)
-        .is_ok_and(|value| value >> 16 == 0x03)
+    u32::from_str_radix(class.trim_start_matches("0x"), 16).is_ok_and(|value| value >> 16 == 0x03)
 }
 
 fn read_trimmed(path: &Path) -> Option<String> {
@@ -352,7 +354,6 @@ mod tests {
         fs::write(device.join("vendor"), "0x1002\n").unwrap();
         assert_eq!(detect_gpu(directory.path()), GpuVendor::Amd);
     }
-
 
     #[test]
     fn detects_gpu_from_pci_when_drm_has_no_cards() {

@@ -61,19 +61,42 @@ fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Op
     loop {
         let mut out = io::stdout().lock();
         write!(out, "\x1b[2J\x1b[H\x1b[?25l")?;
-        writeln!(out, "\x1b[1;36m riceshower-debian · Installation Wizard\x1b[0m")?;
+        writeln!(
+            out,
+            "\x1b[1;36m riceshower-debian · Installation Wizard\x1b[0m"
+        )?;
         writeln!(out, "\x1b[1m{title}\x1b[0m")?;
-        writeln!(out, "↑/↓ move   Space toggle   Enter continue   a select all   n select none   q cancel\n")?;
+        writeln!(
+            out,
+            "↑/↓ move   Space toggle   Enter continue   a select all   n select none   q cancel\n"
+        )?;
         for (index, choice) in choices.iter().enumerate() {
-            let pointer = if index == cursor { "\x1b[1;36m❯" } else { " " };
-            let checkbox = if selected[index] { "\x1b[1;32m[x]" } else { "\x1b[90m[ ]" };
+            let pointer = if index == cursor {
+                "\x1b[1;36m❯"
+            } else {
+                " "
+            };
+            let checkbox = if selected[index] {
+                "\x1b[1;32m[x]"
+            } else {
+                "\x1b[90m[ ]"
+            };
             let reset = "\x1b[0m";
-            writeln!(out, "{pointer}{reset} {checkbox}{reset} \x1b[1m{}\x1b[0m", choice.label)?;
+            writeln!(
+                out,
+                "{pointer}{reset} {checkbox}{reset} \x1b[1m{}\x1b[0m",
+                choice.label
+            )?;
             if !choice.description.is_empty() {
                 writeln!(out, "      \x1b[90m{}\x1b[0m", choice.description)?;
             }
         }
-        writeln!(out, "\nSelected: {}/{}", selected.iter().filter(|v| **v).count(), choices.len())?;
+        writeln!(
+            out,
+            "\nSelected: {}/{}",
+            selected.iter().filter(|v| **v).count(),
+            choices.len()
+        )?;
         out.flush()?;
         drop(out);
 
@@ -84,7 +107,11 @@ fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Op
             Key::Space => selected[cursor] = !selected[cursor],
             Key::Enter => {
                 return Ok(Some(
-                    selected.iter().enumerate().filter_map(|(i, value)| value.then_some(i)).collect()
+                    selected
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(i, value)| value.then_some(i))
+                        .collect()
                 ));
             }
             Key::SelectAll => selected.fill(true),
@@ -96,7 +123,17 @@ fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Op
     }
 }
 
-enum Key { Up, Down, Space, Enter, SelectAll, SelectNone, ConfirmYes, Cancel, Other }
+enum Key {
+    Up,
+    Down,
+    Space,
+    Enter,
+    SelectAll,
+    SelectNone,
+    ConfirmYes,
+    Cancel,
+    Other,
+}
 
 fn read_key() -> Result<Key> {
     let mut stdin = io::stdin().lock();
@@ -129,7 +166,10 @@ fn confirm_install() -> Result<bool> {
     let _terminal = RawTerminal::new()?;
     let mut out = io::stdout().lock();
     write!(out, "\x1b[2J\x1b[H\x1b[1;36mInstallation summary\x1b[0m\n")?;
-    writeln!(out, "Press \x1b[1;32mY\x1b[0m to install, \x1b[1;31mN\x1b[0m to cancel.")?;
+    writeln!(
+        out,
+        "Press \x1b[1;32mY\x1b[0m to install, \x1b[1;31mN\x1b[0m to cancel."
+    )?;
     out.flush()?;
     drop(out);
     loop {
@@ -158,7 +198,12 @@ pub(super) fn wizard(
         .get(&distro_id)
         .with_context(|| format!("distro '{distro_id}' is not in the manifest"))?;
     println!("riceshower-debian installation wizard");
-    println!("distro: {}", os.get("PRETTY_NAME").map(String::as_str).unwrap_or(&distro_id));
+    println!(
+        "distro: {}",
+        os.get("PRETTY_NAME")
+            .map(String::as_str)
+            .unwrap_or(&distro_id)
+    );
     if let Some(version) = super::version::matching_version(distro, &os) {
         println!("suite: {} (tier {})", version.id, version.tier);
     }
@@ -177,66 +222,124 @@ pub(super) fn wizard(
     }
 
     let (components, profiles, greeter, selected_apps) = if yes {
-        let components = manifest.ecosystem.components
+        let components = manifest
+            .ecosystem
+            .components
             .iter()
             .filter(|id| id.as_str() != "noctalia-greeter")
-            .cloned().collect::<Vec<_>>();
+            .cloned()
+            .collect::<Vec<_>>();
         (components, Vec::new(), false, Vec::new())
     } else {
-        let component_choices = manifest.ecosystem.components.iter().filter(|id| id.as_str() != "noctalia-greeter").filter_map(|id| {
-            manifest.components.get(id).map(|component| Choice {
-                value: id.clone(),
-                label: component.name.clone(),
-                description: format!("{} · {}", component.id, component.build_system),
+        let component_choices = manifest
+            .ecosystem
+            .components
+            .iter()
+            .filter(|id| id.as_str() != "noctalia-greeter")
+            .filter_map(|id| {
+                manifest.components.get(id).map(|component| Choice {
+                    value: id.clone(),
+                    label: component.name.clone(),
+                    description: format!("{} · {}", component.id, component.build_system),
+                })
             })
-        }).collect::<Vec<_>>();
-        let component_defaults = component_choices.iter()
-            .map(|choice| choice.value != "noctalia-greeter").collect::<Vec<_>>();
-        let selected = multi_select("1/4 · Select Noctalia components", &component_choices, &component_defaults)?
-            .context("wizard cancelled")?;
+            .collect::<Vec<_>>();
+        let component_defaults = component_choices
+            .iter()
+            .map(|choice| choice.value != "noctalia-greeter")
+            .collect::<Vec<_>>();
+        let selected = multi_select(
+            "1/4 · Select Noctalia components",
+            &component_choices,
+            &component_defaults,
+        )?
+        .context("wizard cancelled")?;
         if selected.is_empty() {
             bail!("select at least one component");
         }
-        let components = selected.into_iter().map(|i| component_choices[i].value.clone()).collect::<Vec<_>>();
+        let components = selected
+            .into_iter()
+            .map(|i| component_choices[i].value.clone())
+            .collect::<Vec<_>>();
 
         let available_profiles = crate::profile::load(profiles_dir)?;
-        let profile_choices = available_profiles.iter().map(|(id, profile)| Choice {
-            value: id.clone(),
-            label: profile.name.clone(),
-            description: format!("profile: {id}"),
-        }).collect::<Vec<_>>();
-        let profile_defaults = profile_choices.iter().map(|choice| choice.value == "all").collect::<Vec<_>>();
-        let selected = multi_select("2/4 · Select software profiles", &profile_choices, &profile_defaults)?
-            .context("wizard cancelled")?;
+        let profile_choices = available_profiles
+            .iter()
+            .map(|(id, profile)| Choice {
+                value: id.clone(),
+                label: profile.name.clone(),
+                description: format!("profile: {id}"),
+            })
+            .collect::<Vec<_>>();
+        let profile_defaults = profile_choices
+            .iter()
+            .map(|choice| choice.value == "all")
+            .collect::<Vec<_>>();
+        let selected = multi_select(
+            "2/4 · Select software profiles",
+            &profile_choices,
+            &profile_defaults,
+        )?
+        .context("wizard cancelled")?;
         if selected.is_empty() {
             bail!("select at least one profile (choose 'All' to use the default set)");
         }
-        let profiles = selected.into_iter().map(|i| profile_choices[i].value.clone()).collect::<Vec<_>>();
+        let profiles = selected
+            .into_iter()
+            .map(|i| profile_choices[i].value.clone())
+            .collect::<Vec<_>>();
 
         let greeter_choices = vec![Choice {
             value: "greeter".into(),
             label: "Noctalia Greeter".into(),
-            description: "Opt-in login screen integration; may change the display manager for the next boot".into(),
+            description:
+                "Opt-in login screen integration; may change the display manager for the next boot"
+                    .into(),
         }];
         let greeter = !multi_select("3/4 · Optional login manager", &greeter_choices, &[false])?
-            .context("wizard cancelled")?.is_empty();
+            .context("wizard cancelled")?
+            .is_empty();
 
         let available_apps = apps::load(apps_dir)?;
-        let app_choices = available_apps.iter().map(|app| Choice {
-            value: app.id.clone(),
-            label: app.name.clone(),
-            description: format!("optional app · {}", app.kind),
-        }).collect::<Vec<_>>();
-        let selected = multi_select("4/4 · Optional applications", &app_choices, &vec![false; app_choices.len()])?
-            .context("wizard cancelled")?;
-        let selected_apps = selected.into_iter().map(|i| app_choices[i].value.clone()).collect::<Vec<_>>();
+        let app_choices = available_apps
+            .iter()
+            .map(|app| Choice {
+                value: app.id.clone(),
+                label: app.name.clone(),
+                description: format!("optional app · {}", app.kind),
+            })
+            .collect::<Vec<_>>();
+        let selected = multi_select(
+            "4/4 · Optional applications",
+            &app_choices,
+            &vec![false; app_choices.len()],
+        )?
+        .context("wizard cancelled")?;
+        let selected_apps = selected
+            .into_iter()
+            .map(|i| app_choices[i].value.clone())
+            .collect::<Vec<_>>();
         (components, profiles, greeter, selected_apps)
     };
 
     println!("\nSelected components: {}", components.join(", "));
-    println!("Selected profiles: {}", if profiles.is_empty() { "all (default)" } else { &profiles.join(", ") });
+    println!(
+        "Selected profiles: {}",
+        if profiles.is_empty() {
+            "all (default)"
+        } else {
+            &profiles.join(", ")
+        }
+    );
     println!("Greeter: {}", if greeter { "yes" } else { "no" });
-    println!("Optional apps: {}", if selected_apps.is_empty() { "none" } else { &selected_apps.join(", ") });
+    println!(
+        "Optional apps: {}",
+        if selected_apps.is_empty() {
+            "none"
+        } else {
+            &selected_apps.join(", ")
+        }
+    );
 
     let options = super::install::InstallOptions {
         requested: &components,
@@ -246,8 +349,16 @@ pub(super) fn wizard(
         yes: true,
     };
     super::install::install_plan(
-        manifest, distro, &os, true, dotfiles_dir, profiles_dir,
-        super::install::InstallOptions { yes: false, ..options },
+        manifest,
+        distro,
+        &os,
+        true,
+        dotfiles_dir,
+        profiles_dir,
+        super::install::InstallOptions {
+            yes: false,
+            ..options
+        },
     )?;
     for id in &selected_apps {
         apps::install(apps_dir, id, true, &SystemRunner)?;
@@ -262,7 +373,13 @@ pub(super) fn wizard(
     }
     println!("Starting installation. Privileged operations will be shown and require sudo authorization.");
     super::install::install_plan(
-        manifest, distro, &os, false, dotfiles_dir, profiles_dir, options,
+        manifest,
+        distro,
+        &os,
+        false,
+        dotfiles_dir,
+        profiles_dir,
+        options,
     )?;
     for id in selected_apps {
         apps::install(apps_dir, &id, false, &SystemRunner)?;
@@ -276,12 +393,15 @@ mod tests {
 
     #[test]
     fn default_wizard_selection_skips_opt_in_greeter() {
-        let manifest = crate::manifest::load(
-            &Path::new(env!("CARGO_MANIFEST_DIR")).join("manifest")
-        ).unwrap();
-        let defaults = manifest.ecosystem.components.iter()
+        let manifest =
+            crate::manifest::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("manifest")).unwrap();
+        let defaults = manifest
+            .ecosystem
+            .components
+            .iter()
             .filter(|id| id.as_str() != "noctalia-greeter")
-            .cloned().collect::<Vec<_>>();
+            .cloned()
+            .collect::<Vec<_>>();
         assert!(!defaults.is_empty());
         assert!(!defaults.iter().any(|id| id == "noctalia-greeter"));
     }
