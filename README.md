@@ -409,7 +409,7 @@ Lưu ý: profile chỉ chọn nhóm package/source tools; component Noctalia đ�
 
 - Installer mới ghi nhận riêng các package chưa được cài trước đó; `uninstall --purge` chỉ purge danh sách này, không chủ động gỡ package đã có sẵn trước khi chạy installer.
 - Nếu DNS hoặc Zapret2 có cấu hình người dùng chỉnh sửa, installer bảo toàn file và bỏ qua package purge để tránh làm hỏng dịch vụ còn tham chiếu tới chúng.
-- State file từ các phiên bản cũ có thể chứa danh sách package mà chưa phân biệt package cài sẵn; hãy xem `uninstall --dry-run` và kiểm tra danh sách trước khi dùng `--purge` trên một installation cũ.
+- State file từ các phiên bản cũ không có dấu xác nhận ownership; `uninstall --purge` sẽ từ chối tự động purge để tránh gỡ nhầm package cài sẵn. Hãy chạy `uninstall` không kèm `--purge`, sau đó tự kiểm tra danh sách package trước khi gỡ thủ công.
  Nếu state ghi nhận Greeter đã được cài, `update` và `repair` sẽ tiếp tục build/deploy Greeter; nếu chưa cài thì vẫn bỏ qua.
 
 ### Uninstall
