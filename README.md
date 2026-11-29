@@ -41,8 +41,14 @@ Manifest là nguồn dữ liệu chính cho component, distro, package và profi
 
 - Một bản Debian được hỗ trợ ở trên.
 - Tài khoản người dùng thông thường có quyền `sudo`. **Không chạy installer trực tiếp bằng root.**
-- Git.
-- Rust toolchain có Cargo (MSRV khai báo trong `Cargo.toml`: Rust 1.80). `install.sh` cần Cargo để build/chạy CLI nếu chưa có binary release tại `target/release/noctalia-setup`; installer không tự bootstrap Rust.
+- Git, `sudo` và Rust toolchain (`rustc` + Cargo, MSRV 1.80).
+- Trên Debian Sid mới cài, chuẩn bị một lần trước khi chạy installer:
+  ```bash
+  su -c 'apt-get update && apt-get install -y sudo git rustc cargo'
+  sudo usermod -aG sudo "$USER"
+  ```
+  Sau đó đăng xuất/đăng nhập lại để nhóm `sudo` có hiệu lực. Nếu tài khoản đã có sudo và Git/Rust, bỏ qua bước này.
+- `install.sh` ưu tiên build CLI từ source bằng Cargo; nó không tự cài Rust hay Git.
 - Kết nối Internet để lấy package và source upstream.
 - Dung lượng đĩa đủ cho compiler, source cache, build tree và staging.
 - APT sources Debian đang hoạt động.
@@ -418,7 +424,7 @@ Các file manifest/profile là nguồn chuẩn cho danh sách package và depend
 - Build source upstream có rủi ro tương thích theo thời gian. Cài đặt mặc định dùng SHA pin; `--latest` chủ động cập nhật pin.
 - Cài đặt đầy đủ cần mạng, thời gian build và dung lượng đáng kể.
 - GPU detection hiện chọn vendor đầu tiên tìm thấy; máy hybrid/multi-GPU cần xem trước package plan.
-- `--greeter` hiện không tự cấu hình greetd/PAM hoặc chuyển display manager.
+- `--greeter` cấu hình greetd cho lần boot tiếp theo, nhưng không tự sửa PAM và không disable các getty TTY.
 - `config` có thể thay dotfiles, login shell và DNS drop-in; đọc các file trong `dotfiles/files/` trước khi áp dụng.
 - Noctalia config hiện bật telemetry và external IP feature theo file cấu hình mặc định của repo.
 - App catalog có thể thêm third-party APT source và keyring; chỉ cài ứng dụng mà bạn tin cậy.
