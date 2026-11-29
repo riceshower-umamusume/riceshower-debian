@@ -579,7 +579,6 @@ mod tests {
     use super::*;
 
     #[test]
-    #[test]
     fn cpu_summary_reports_model_and_core_counts() {
         let info = "processor : 0\nmodel name : Example CPU\ncpu cores : 4\nprocessor : 1\n";
         assert_eq!(cpu_summary(info), "Example CPU (4C/2T)");
@@ -591,6 +590,7 @@ mod tests {
         assert_eq!(root_storage_summary(output), "100G total · 60G free · 40% used");
     }
 
+    #[test]
     fn fit_text_keeps_short_values_and_truncates_long_values() {
         assert_eq!(fit_text("short", 8), "short");
         assert_eq!(fit_text("long-value", 5), "long…");
