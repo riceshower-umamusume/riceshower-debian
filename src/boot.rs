@@ -179,7 +179,10 @@ fn configure_grub_wallpaper(sudo: &SudoRunner<SystemRunner>) -> Result<bool> {
         let backup = sudo.run("cp", &["-a", GRUB_WALLPAPER_PATH, &wallpaper_backup])?;
         if !backup.success {
             let _ = fs::remove_file(&temp);
-            bail!("backing up existing GRUB wallpaper failed: {}", backup.stderr.trim());
+            bail!(
+                "backing up existing GRUB wallpaper failed: {}",
+                backup.stderr.trim()
+            );
         }
     }
 
