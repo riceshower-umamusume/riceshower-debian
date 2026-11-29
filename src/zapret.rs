@@ -241,15 +241,16 @@ fn ensure_source(runner: &dyn Runner) -> Result<String> {
     }
 
     let binary = format!("{release}/nfq2/nfqws2");
-    if !exists(runner, &binary)? {
+    let binary_executable = runner.run("test", &["-x", &binary])?.success;
+    if !binary_executable {
         println!("zapret2: compiling upstream source for this machine...");
         let output = runner.run("make", &["-C", &release, "systemd"])?;
         if !output.success {
             bail!("building zapret2 failed: {}", output.stderr.trim());
         }
     }
-    if !exists(runner, &binary)? {
-        bail!("zapret2 build completed but nfqws2 binary is missing");
+    if !runner.run("test", &["-x", &binary])?.success {
+        bail!("zapret2 build completed but nfqws2 binary is missing or not executable");
     }
     Ok(release)
 }
