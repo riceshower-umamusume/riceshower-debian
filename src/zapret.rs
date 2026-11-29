@@ -298,6 +298,9 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
         return Ok(());
     }
 
+    let was_active_before = runner
+        .run("systemctl", &["is-active", "--quiet", "riceshower-zapret2.service"])
+        .is_ok_and(|output| output.success);
     let mut snapshots = Vec::new();
     for path in [CONFIG, UNIT, CURRENT] {
         snapshots.push((path.to_string(), snapshot_path(runner, path)?));
@@ -346,11 +349,8 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
             bail!("nftables is unavailable; install the nftables package before enabling zapret2");
         }
         let _ = runner.run("modprobe", &["nfnetlink_queue"]);
-        let was_active = runner
-            .run("systemctl", &["is-active", "--quiet", "riceshower-zapret2.service"])?
-            .success;
         let table_before = runner.run("nft", &["list", "table", "inet", nft_table])?;
-        if table_before.success && !was_active {
+        if table_before.success && !was_active_before {
             bail!(
                 "nftables table inet {nft_table} already exists outside the managed Zapret2 service; refusing to modify it"
             );
@@ -387,10 +387,7 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
         let _ = runner.run("systemctl", &["daemon-reload"]);
         return match rollback {
             Ok(()) => {
-                let previous_active = runner
-                    .run("systemctl", &["is-enabled", "--quiet", "riceshower-zapret2.service"])
-                    .is_ok_and(|output| output.success);
-                if previous_active {
+                if was_active_before {
                     let _ = runner.run(
                         "systemctl",
                         &["enable", "--now", "riceshower-zapret2.service"],
