@@ -8,6 +8,7 @@ mod deploy;
 pub mod distro;
 pub mod dns;
 pub mod dotfiles;
+pub mod greetd;
 pub mod hardware;
 pub mod manifest;
 mod plan;
