@@ -25,6 +25,10 @@ impl RawTerminal {
         }
         let mut raw = original;
         unsafe { libc::cfmakeraw(&mut raw) };
+        // Keep output post-processing enabled so `\n` is rendered as CRLF.
+        // cfmakeraw disables OPOST, which otherwise makes each TUI line start
+        // where the previous line ended on terminals that require carriage return.
+        raw.c_oflag |= libc::OPOST;
         if unsafe { libc::tcsetattr(fd, libc::TCSAFLUSH, &raw) } != 0 {
             return Err(io::Error::last_os_error()).context("enabling raw terminal mode");
         }
