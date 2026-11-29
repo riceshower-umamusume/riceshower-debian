@@ -316,11 +316,13 @@ fn matches_staged_file(path: &Path, staged: &crate::build::StagedFile) -> Result
     let metadata = match fs::symlink_metadata(path) {
         Ok(metadata) => metadata,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
-        Err(error) => return Err(error).with_context(|| format!("reading metadata for {}", path.display())),
+        Err(error) => {
+            return Err(error).with_context(|| format!("reading metadata for {}", path.display()))
+        }
     };
     let digest = if metadata.file_type().is_symlink() {
-        let target = fs::read_link(path)
-            .with_context(|| format!("reading symlink {}", path.display()))?;
+        let target =
+            fs::read_link(path).with_context(|| format!("reading symlink {}", path.display()))?;
         format!("{:x}", Sha256::digest(target.to_string_lossy().as_bytes()))
     } else if metadata.is_file() {
         let bytes = fs::read(path).with_context(|| format!("reading {}", path.display()))?;
