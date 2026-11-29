@@ -303,9 +303,7 @@ fn write_managed_file(runner: &dyn Runner, path: &str, content: &str, marker: &s
         if current == content {
             return Ok(());
         }
-        if current.contains(marker)
-            && !(path == DROP_IN && current == legacy_resolved_config())
-        {
+        if current.contains(marker) && !(path == DROP_IN && current == legacy_resolved_config()) {
             bail!("{path} was modified after RiceShower managed it; preserving the custom file");
         }
     }
@@ -463,11 +461,7 @@ pub fn configure_cloudflare(
         )?;
         let quad9_active = runner.run(
             "systemctl",
-            &[
-                "is-active",
-                "--quiet",
-                "riceshower-dnscrypt-quad9.service",
-            ],
+            &["is-active", "--quiet", "riceshower-dnscrypt-quad9.service"],
         )?;
         if !cloudflare_active.success && !quad9_active.success {
             bail!("both encrypted DNS upstreams are unavailable");
@@ -530,8 +524,7 @@ pub fn configure_cloudflare(
         let _ = runner.run("systemctl", &["daemon-reload"]);
         let _ = runner.run("systemctl", &["restart", "systemd-resolved.service"]);
         return match rollback {
-            Ok(()) => Err(error)
-                .context("DNS setup failed; previous resolver files were restored"),
+            Ok(()) => Err(error).context("DNS setup failed; previous resolver files were restored"),
             Err(rollback_error) => Err(error).context(format!(
                 "DNS setup failed and automatic rollback was incomplete: {rollback_error:#}"
             )),
@@ -628,7 +621,10 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
         }
         let expected_lines = content.lines().count() == 2
             && content.lines().next() == Some(CLOUDFLARE_MARKER)
-            && content.lines().nth(1).is_some_and(|line| line.starts_with("resolv_backup="));
+            && content
+                .lines()
+                .nth(1)
+                .is_some_and(|line| line.starts_with("resolv_backup="));
         if expected_lines {
             let output = runner.run("rm", &["-f", DNS_STATE])?;
             if !output.success {
@@ -689,8 +685,7 @@ mod tests {
     fn dnscrypt_instance_configs_are_valid_and_isolated() {
         let cloudflare: toml::Value =
             toml::from_str(cloudflare_instance_config()).expect("valid Cloudflare TOML");
-        let quad9: toml::Value =
-            toml::from_str(quad9_instance_config()).expect("valid Quad9 TOML");
+        let quad9: toml::Value = toml::from_str(quad9_instance_config()).expect("valid Quad9 TOML");
         assert_eq!(
             cloudflare["listen_addresses"][0].as_str(),
             Some("127.0.2.2:5353")
@@ -709,9 +704,11 @@ mod tests {
         assert!(cloudflare["static"]["cloudflare"]["stamp"]
             .as_str()
             .is_some_and(|stamp| stamp.starts_with("sdns://")));
-        assert!(quad9["static"]["quad9-doh-ip4-port443-nofilter-pri"]["stamp"]
-            .as_str()
-            .is_some_and(|stamp| stamp.starts_with("sdns://")));
+        assert!(
+            quad9["static"]["quad9-doh-ip4-port443-nofilter-pri"]["stamp"]
+                .as_str()
+                .is_some_and(|stamp| stamp.starts_with("sdns://"))
+        );
         assert!(!cloudflare_instance_config().contains("bootstrap_resolvers"));
         assert!(!quad9_instance_config().contains("bootstrap_resolvers"));
     }
