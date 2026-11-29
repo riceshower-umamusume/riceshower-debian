@@ -42,7 +42,7 @@ is_debian_source() {
   local base
   base=$(basename "$1")
   [[ $base == debian*.sources || $base == debian*.list ]] && return 0
-  grep -qE 'deb\\.debian\\.org|security\\.debian\\.org|ftp\\.debian\\.org' "$1"
+  grep -qE 'deb\.debian\.org|security\.debian\.org|ftp\.debian\.org' "$1"
 }
 
 has_active_debian_source() {
@@ -66,12 +66,12 @@ has_active_debian_source() {
         if (lower ~ /^uris:[[:space:]]*/) {
           value=$0
           sub(/^[^:]*:/, "", value)
-          if (tolower(value) ~ /debian\\.org/) has_debian_uri=1
+          if (tolower(value) ~ /debian\.org/) has_debian_uri=1
           in_uris=1
           next
         }
         if ($0 ~ /^[[:space:]]/) {
-          if (in_uris && lower ~ /debian\\.org/) has_debian_uri=1
+          if (in_uris && lower ~ /debian\.org/) has_debian_uri=1
           next
         }
         in_uris=0
@@ -82,7 +82,7 @@ has_active_debian_source() {
       }
     ' "$file"
   else
-    grep -qE '^[[:space:]]*deb(-src)?[[:space:]].*(deb\\.debian\\.org|security\\.debian\\.org|ftp\\.debian\\.org)' "$file"
+    grep -qE '^[[:space:]]*deb(-src)?[[:space:]].*(deb\.debian\.org|security\.debian\.org|ftp\.debian\.org)' "$file"
   fi
 }
 
