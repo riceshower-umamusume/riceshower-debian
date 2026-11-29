@@ -52,6 +52,35 @@ struct Choice {
     description: String,
 }
 
+fn terminal_size(fd: libc::c_int) -> (usize, usize) {
+    let mut size = unsafe { std::mem::zeroed::<libc::winsize>() };
+    if unsafe { libc::ioctl(fd, libc::TIOCGWINSZ, &mut size) } == 0
+        && size.ws_col >= 40
+        && size.ws_row >= 12
+    {
+        (usize::from(size.ws_col), usize::from(size.ws_row))
+    } else {
+        (80, 24)
+    }
+}
+
+fn fit_text(value: &str, width: usize) -> String {
+    let mut output = String::new();
+    let mut count = 0usize;
+    for character in value.chars() {
+        if count >= width {
+            if width > 1 {
+                output.pop();
+                output.push('…');
+            }
+            break;
+        }
+        output.push(character);
+        count += 1;
+    }
+    output
+}
+
 fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Option<Vec<usize>>> {
     if choices.is_empty() {
         return Ok(Some(Vec::new()));
@@ -59,53 +88,133 @@ fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Op
     if choices.len() != defaults.len() {
         bail!("invalid wizard choice defaults");
     }
-    let _terminal = RawTerminal::new()?;
+    let terminal = RawTerminal::new()?;
+    let (width, height) = terminal_size(terminal.fd);
+    let inner = width.saturating_sub(4);
     let mut selected = defaults.to_vec();
     let mut cursor = 0usize;
+    let mut offset = 0usize;
+
     loop {
+        let visible_rows = height.saturating_sub(11).max(1);
+        if cursor < offset {
+            offset = cursor;
+        } else if cursor >= offset + visible_rows {
+            offset = cursor + 1 - visible_rows;
+        }
+
         let mut out = io::stdout().lock();
         write!(out, "\x1b[2J\x1b[H\x1b[?25l")?;
+        let rule = "─".repeat(inner);
+        let heading = fit_text(" RICESHOWER  /  DEBIAN DESKTOP INSTALLER ", inner);
+        writeln!(out, "\x1b[1;36m┌{}┐\x1b[0m", rule)?;
         writeln!(
             out,
-            "\x1b[1;36m riceshower-debian · Installation Wizard\x1b[0m"
+            "\x1b[1;36m│\x1b[0m\x1b[1m{:^width$}\x1b[0m\x1b[1;36m│\x1b[0m",
+            heading,
+            width = inner
         )?;
-        writeln!(out, "\x1b[1m{title}\x1b[0m")?;
+        writeln!(out, "\x1b[1;36m├{}┤\x1b[0m", rule)?;
+        let step = title.split('·').next().unwrap_or(title).trim();
+        let title_line = fit_text(title, inner);
         writeln!(
             out,
-            "↑/↓ move   Space toggle   Enter continue   a select all   n select none   q cancel\n"
+            "\x1b[1;36m│\x1b[0m \x1b[1;37m{}\x1b[0m{:pad$}\x1b[1;36m│\x1b[0m",
+            title_line,
+            "",
+            pad = inner.saturating_sub(title_line.chars().count() + 1)
         )?;
-        for (index, choice) in choices.iter().enumerate() {
-            let pointer = if index == cursor {
-                "\x1b[1;36m❯"
+        let progress = match step {
+            "1/4" => "[■■□□]  STEP 1 OF 4",
+            "2/4" => "[■■■□]  STEP 2 OF 4",
+            "3/4" => "[■■■□]  STEP 3 OF 4",
+            "4/4" => "[■■■■]  STEP 4 OF 4",
+            _ => "[□□□□]  SETUP",
+        };
+        let progress = fit_text(progress, inner.saturating_sub(2));
+        writeln!(
+            out,
+            "\x1b[1;36m│\x1b[0m \x1b[36m{}\x1b[0m{:pad$}\x1b[1;36m│\x1b[0m",
+            progress,
+            "",
+            pad = inner.saturating_sub(progress.chars().count() + 1)
+        )?;
+        writeln!(out, "\x1b[1;36m├{}┤\x1b[0m", rule)?;
+        for index in offset..(offset + visible_rows).min(choices.len()) {
+            let choice = &choices[index];
+            let marker = if index == cursor { "›" } else { " " };
+            let (check, color) = if selected[index] {
+                ("[✓]", "\x1b[1;32m")
             } else {
-                " "
+                ("[ ]", "\x1b[90m")
             };
-            let checkbox = if selected[index] {
-                "\x1b[1;32m[x]"
+            let prefix = format!(" {} {} ", marker, check);
+            let description = if choice.description.is_empty() {
+                String::new()
             } else {
-                "\x1b[90m[ ]"
+                format!("  ·  {}", choice.description)
             };
-            let reset = "\x1b[0m";
-            writeln!(
-                out,
-                "{pointer}{reset} {checkbox}{reset} \x1b[1m{}\x1b[0m",
-                choice.label
-            )?;
-            if !choice.description.is_empty() {
-                writeln!(out, "      \x1b[90m{}\x1b[0m", choice.description)?;
+            let available = inner.saturating_sub(prefix.chars().count() + 1);
+            let label = fit_text(
+                &format!("{}{}", choice.label, description),
+                available,
+            );
+            let line = format!("{prefix}{label}");
+            let padding = inner.saturating_sub(line.chars().count() + 1);
+            if index == cursor {
+                writeln!(
+                    out,
+                    "\x1b[1;36m│\x1b[0m\x1b[46;30m{}\x1b[0m{:pad$}\x1b[1;36m│\x1b[0m",
+                    line,
+                    "",
+                    pad = padding
+                )?;
+            } else {
+                writeln!(
+                    out,
+                    "\x1b[1;36m│\x1b[0m {}{}{}\x1b[0m{:pad$}\x1b[1;36m│\x1b[0m",
+                    marker,
+                    color,
+                    format!("{check} {label}"),
+                    "",
+                    pad = inner.saturating_sub(line.chars().count() + 1)
+                )?;
             }
         }
+        let count = selected.iter().filter(|value| **value).count();
+        writeln!(out, "\x1b[1;36m├{}┤\x1b[0m", rule)?;
+        let status = format!(" SELECTED  {count} / {} ", choices.len());
+        let status = fit_text(&status, inner.saturating_sub(2));
         writeln!(
             out,
-            "\nSelected: {}/{}",
-            selected.iter().filter(|v| **v).count(),
-            choices.len()
+            "\x1b[1;36m│\x1b[0m \x1b[1;32m{}\x1b[0m{:pad$}\x1b[1;36m│\x1b[0m",
+            status,
+            "",
+            pad = inner.saturating_sub(status.chars().count() + 1)
         )?;
+        let help = "↑/↓ Move   SPACE Toggle   A All   N None   ENTER Continue   Q Quit";
+        let help = fit_text(help, inner.saturating_sub(2));
+        writeln!(
+            out,
+            "\x1b[1;36m│\x1b[0m \x1b[90m{}\x1b[0m{:pad$}\x1b[1;36m│\x1b[0m",
+            help,
+            "",
+            pad = inner.saturating_sub(help.chars().count() + 1)
+        )?;
+        writeln!(out, "\x1b[1;36m└{}┘\x1b[0m", rule)?;
+        if choices.len() > visible_rows {
+            writeln!(
+                out,
+                "\x1b[90m  Showing {}–{} of {} options\x1b[0m",
+                offset + 1,
+                (offset + visible_rows).min(choices.len()),
+                choices.len()
+            )?;
+        }
         out.flush()?;
         drop(out);
 
-        let key = read_key()?;
-        match key {
+        match read_key()? {
             Key::Up => cursor = cursor.saturating_sub(1),
             Key::Down => cursor = (cursor + 1).min(choices.len() - 1),
             Key::Space => selected[cursor] = !selected[cursor],
@@ -114,7 +223,7 @@ fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Op
                     selected
                         .iter()
                         .enumerate()
-                        .filter_map(|(i, value)| value.then_some(i))
+                        .filter_map(|(index, value)| value.then_some(index))
                         .collect(),
                 ));
             }
@@ -126,7 +235,6 @@ fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Op
         }
     }
 }
-
 enum Key {
     Up,
     Down,
