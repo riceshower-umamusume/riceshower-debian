@@ -28,7 +28,10 @@ pub fn read_os_release() -> Result<BTreeMap<String, String>> {
     let content = fs::read_to_string("/etc/os-release").context("reading /etc/os-release")?;
     let mut values = parse_os_release(&content);
     if let Ok(debian_version) = fs::read_to_string("/etc/debian_version") {
-        values.insert("DEBIAN_VERSION".to_string(), debian_version.trim().to_string());
+        values.insert(
+            "DEBIAN_VERSION".to_string(),
+            debian_version.trim().to_string(),
+        );
     }
     if let Some(suite) = installed_apt_suite() {
         values.insert("DEBIAN_SUITE".to_string(), suite.to_string());
