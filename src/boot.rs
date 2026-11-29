@@ -206,7 +206,7 @@ fn configure_grub_wallpaper(
         Err(error) => {
             eprintln!("warning: cannot start curl for GRUB wallpaper: {error:#}");
             let _ = fs::remove_file(&temp);
-            return Ok(false);
+            return Ok(None);
         }
     }
 
