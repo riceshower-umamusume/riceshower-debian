@@ -418,10 +418,7 @@ pub fn configure_cloudflare(
             write_managed_file(runner, path, content, CLOUDFLARE_MARKER)?;
         }
 
-        for (path, content) in [
-            (CLOUDFLARE_CONFIG, cloudflare_instance_config()),
-            (QUAD9_CONFIG, quad9_instance_config()),
-        ] {
+        for path in [CLOUDFLARE_CONFIG, QUAD9_CONFIG] {
             let output = runner.run("dnscrypt-proxy", &["-check", "-config", path])?;
             if !output.success {
                 bail!("dnscrypt-proxy rejected {path}: {}", output.stderr.trim());
