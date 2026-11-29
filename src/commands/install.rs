@@ -171,6 +171,9 @@ pub(super) fn install_plan(
     );
     packages.sort();
     packages.dedup();
+    if options.cloudflare_dns {
+        crate::dns::backup_resolv_conf(&sudo)?;
+    }
     println!("installing host packages...");
     deploy::install_packages(distro, &packages, &sudo)?;
     let report = preflight::check(manifest, distro, &resolved.components, &SystemRunner)?;
