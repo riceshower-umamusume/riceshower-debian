@@ -306,9 +306,7 @@ fn write_managed_file(runner: &dyn Runner, path: &str, content: &str, marker: &s
         if current.contains(marker)
             && !(path == DROP_IN && current == legacy_resolved_config())
         {
-            bail!(
-                "{path} was modified after RiceShower managed it; preserving the custom file"
-            );
+            bail!("{path} was modified after RiceShower managed it; preserving the custom file");
         }
     }
     backup_unmanaged(runner, path, marker)?;
@@ -372,7 +370,9 @@ pub fn configure_cloudflare(
     preinstall_resolv_backup: Option<&str>,
 ) -> Result<()> {
     if dry_run {
-        println!("dns: would install two independent DNSCrypt DoH upstreams (Cloudflare and Quad9)");
+        println!(
+            "dns: would install two independent DNSCrypt DoH upstreams (Cloudflare and Quad9)"
+        );
         println!("dns: would put dnsmasq in front with same-query retries and failover");
         println!("dns: would point systemd-resolved to 127.0.2.10 (no plaintext DNS fallback)");
         return Ok(());
@@ -412,10 +412,7 @@ pub fn configure_cloudflare(
             preinstall_resolv_backup.unwrap_or("")
         ))
     }) {
-        snapshots.push((
-            DNS_STATE.to_string(),
-            snapshot_path(runner, DNS_STATE)?,
-        ));
+        snapshots.push((DNS_STATE.to_string(), snapshot_path(runner, DNS_STATE)?));
     }
 
     let apply_result = (|| -> Result<()> {
@@ -429,16 +426,10 @@ pub fn configure_cloudflare(
         ] {
             let output = runner.run("dnscrypt-proxy", &["-check", "-config", path])?;
             if !output.success {
-                bail!(
-                    "dnscrypt-proxy rejected {path}: {}",
-                    output.stderr.trim()
-                );
+                bail!("dnscrypt-proxy rejected {path}: {}", output.stderr.trim());
             }
         }
-        let output = runner.run(
-            "dnsmasq",
-            &["--test", "--conf-file", DNSMASQ_CONFIG],
-        )?;
+        let output = runner.run("dnsmasq", &["--test", "--conf-file", DNSMASQ_CONFIG])?;
         if !output.success {
             bail!("dnsmasq rejected its config: {}", output.stderr.trim());
         }
@@ -447,12 +438,7 @@ pub fn configure_cloudflare(
             "{CLOUDFLARE_MARKER}\nresolv_backup={}\n",
             preinstall_resolv_backup.unwrap_or("")
         );
-        write_managed_file(
-            runner,
-            DNS_STATE,
-            &state_content,
-            CLOUDFLARE_MARKER,
-        )?;
+        write_managed_file(runner, DNS_STATE, &state_content, CLOUDFLARE_MARKER)?;
 
         let output = runner.run("systemctl", &["daemon-reload"])?;
         if !output.success {
@@ -464,38 +450,52 @@ pub fn configure_cloudflare(
         ] {
             let output = runner.run("systemctl", &["enable", "--now", unit])?;
             if !output.success {
-                eprintln!(
-                    "warning: {unit} could not start: {}",
-                    output.stderr.trim()
-                );
+                eprintln!("warning: {unit} could not start: {}", output.stderr.trim());
             }
         }
         let cloudflare_active = runner.run(
             "systemctl",
-            &["is-active", "--quiet", "riceshower-dnscrypt-cloudflare.service"],
+            &[
+                "is-active",
+                "--quiet",
+                "riceshower-dnscrypt-cloudflare.service",
+            ],
         )?;
         let quad9_active = runner.run(
             "systemctl",
-            &["is-active", "--quiet", "riceshower-dnscrypt-quad9.service"],
+            &[
+                "is-active",
+                "--quiet",
+                "riceshower-dnscrypt-quad9.service",
+            ],
         )?;
         if !cloudflare_active.success && !quad9_active.success {
             bail!("both encrypted DNS upstreams are unavailable");
         }
 
-        let output = runner.run("systemctl", &["enable", "--now", "riceshower-dnsmasq.service"])?;
+        let output = runner.run(
+            "systemctl",
+            &["enable", "--now", "riceshower-dnsmasq.service"],
+        )?;
         if !output.success {
             bail!(
                 "starting RiceShower DNS failover proxy failed: {}",
                 output.stderr.trim()
             );
         }
-        let output = runner.run("systemctl", &["enable", "--now", "systemd-resolved.service"])?;
+        let output = runner.run(
+            "systemctl",
+            &["enable", "--now", "systemd-resolved.service"],
+        )?;
         if !output.success {
             bail!("enabling systemd-resolved failed: {}", output.stderr.trim());
         }
         let output = runner.run("systemctl", &["restart", "systemd-resolved.service"])?;
         if !output.success {
-            bail!("restarting systemd-resolved failed: {}", output.stderr.trim());
+            bail!(
+                "restarting systemd-resolved failed: {}",
+                output.stderr.trim()
+            );
         }
         let output = runner.run("resolvectl", &["flush-caches"])?;
         if !output.success {
@@ -514,7 +514,10 @@ pub fn configure_cloudflare(
     })();
 
     if let Err(error) = apply_result {
-        let _ = runner.run("systemctl", &["disable", "--now", "riceshower-dnsmasq.service"]);
+        let _ = runner.run(
+            "systemctl",
+            &["disable", "--now", "riceshower-dnsmasq.service"],
+        );
         let _ = runner.run(
             "systemctl",
             &["disable", "--now", "riceshower-dnscrypt-cloudflare.service"],
@@ -527,7 +530,8 @@ pub fn configure_cloudflare(
         let _ = runner.run("systemctl", &["daemon-reload"]);
         let _ = runner.run("systemctl", &["restart", "systemd-resolved.service"]);
         return match rollback {
-            Ok(()) => Err(error).context("DNS setup failed; previous resolver files were restored"),
+            Ok(()) => Err(error)
+                .context("DNS setup failed; previous resolver files were restored"),
             Err(rollback_error) => Err(error).context(format!(
                 "DNS setup failed and automatic rollback was incomplete: {rollback_error:#}"
             )),
@@ -548,11 +552,7 @@ DNSStubListener=yes
 "#
 }
 
-fn remove_managed_file(
-    runner: &dyn Runner,
-    path: &str,
-    expected: &[&str],
-) -> Result<bool> {
+fn remove_managed_file(runner: &dyn Runner, path: &str, expected: &[&str]) -> Result<bool> {
     let current = match fs::read_to_string(path) {
         Ok(current) => current,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
@@ -572,18 +572,9 @@ fn remove_managed_file(
 pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
     let mut preserved = false;
     for (unit, path) in [
-        (
-            "riceshower-dnsmasq.service",
-            DNSMASQ_UNIT,
-        ),
-        (
-            "riceshower-dnscrypt-cloudflare.service",
-            CLOUDFLARE_UNIT,
-        ),
-        (
-            "riceshower-dnscrypt-quad9.service",
-            QUAD9_UNIT,
-        ),
+        ("riceshower-dnsmasq.service", DNSMASQ_UNIT),
+        ("riceshower-dnscrypt-cloudflare.service", CLOUDFLARE_UNIT),
+        ("riceshower-dnscrypt-quad9.service", QUAD9_UNIT),
     ] {
         if exists(runner, path)? {
             let output = runner.run("systemctl", &["disable", "--now", unit])?;
@@ -600,14 +591,8 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
         (CLOUDFLARE_UNIT, cloudflare_unit()),
         (QUAD9_UNIT, quad9_unit()),
         (DNSMASQ_UNIT, dnsmasq_unit()),
-        (
-            DROP_IN,
-            resolved_config(),
-        ),
-        (
-            RESOLVED_DROP_IN,
-            resolved_service_drop_in(),
-        ),
+        (DROP_IN, resolved_config()),
+        (RESOLVED_DROP_IN, resolved_service_drop_in()),
     ] {
         let alternatives: &[&str] = if path == DROP_IN {
             &[resolved_config(), legacy_resolved_config()]
@@ -627,7 +612,10 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
             if exists(runner, backup)? {
                 let output = runner.run("rm", &["-f", "/etc/resolv.conf"])?;
                 if !output.success {
-                    bail!("removing managed /etc/resolv.conf failed: {}", output.stderr.trim());
+                    bail!(
+                        "removing managed /etc/resolv.conf failed: {}",
+                        output.stderr.trim()
+                    );
                 }
                 let output = runner.run("cp", &["-a", backup, "/etc/resolv.conf"])?;
                 if !output.success {
