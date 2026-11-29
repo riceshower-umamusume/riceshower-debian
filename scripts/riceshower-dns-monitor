@@ -101,11 +101,13 @@ fi
 
 if [ "$MODE" = "initialize" ] || [ "$selected" != "$old" ] || [ ! -f "$UPSTREAMS" ]; then
     write_upstreams "$selected"
-    write_state "$selected" "$successes"
+    # Commit the selected state only after dnsmasq accepted the new upstream.
+    # If restart fails, keep the old state so the next timer run retries it.
     if [ "$MODE" != "initialize" ] && [ "$old" != "$selected" ] && systemctl is-active --quiet riceshower-dnsmasq.service; then
         systemctl restart riceshower-dnsmasq.service
         resolvectl flush-caches || true
     fi
+    write_state "$selected" "$successes"
     case "$selected" in
         cloudflare) echo "dns-monitor: active upstream Cloudflare DoH" ;;
         quad9) echo "dns-monitor: active upstream Quad9 DoH (Cloudflare unavailable)" ;;
