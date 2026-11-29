@@ -345,9 +345,6 @@ fn existing_resolv_backup() -> Option<String> {
 }
 
 pub fn backup_resolv_conf(runner: &dyn Runner) -> Result<Option<String>> {
-    if let Some(backup) = existing_resolv_backup() {
-        return Ok(Some(backup));
-    }
     let path = "/etc/resolv.conf";
     let target = "/run/systemd/resolve/stub-resolv.conf";
     let current_link = runner
@@ -376,6 +373,9 @@ pub fn configure_cloudflare(
         return Ok(());
     }
 
+    let persistent_resolv_backup = preinstall_resolv_backup
+        .map(str::to_string)
+        .or_else(existing_resolv_backup);
     let files = [
         (CLOUDFLARE_CONFIG, cloudflare_instance_config()),
         (QUAD9_CONFIG, quad9_instance_config()),
@@ -387,6 +387,9 @@ pub fn configure_cloudflare(
         (RESOLVED_DROP_IN, resolved_service_drop_in()),
     ];
     let mut snapshots = Vec::new();
+    if let Some(backup) = preinstall_resolv_backup {
+        snapshots.push(("/etc/resolv.conf".to_string(), Some(backup.to_string())));
+    }
     for (path, expected) in files {
         if let Ok(current) = fs::read_to_string(path) {
             if is_managed_custom_file(current.as_str(), CLOUDFLARE_MARKER, expected)
@@ -407,7 +410,7 @@ pub fn configure_cloudflare(
     if fs::read_to_string(DNS_STATE).map_or(true, |current| {
         !current.contains(&format!(
             "resolv_backup={}",
-            preinstall_resolv_backup.unwrap_or("")
+            persistent_resolv_backup.as_deref().unwrap_or("")
         ))
     }) {
         snapshots.push((DNS_STATE.to_string(), snapshot_path(runner, DNS_STATE)?));
