@@ -640,7 +640,6 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
         bail!("removing {UNIT} failed: {}", output.stderr.trim());
     }
 
-    let mut preserved = false;
     if config_current.is_some() {
         let output = runner.run("rm", &["-f", CONFIG])?;
         if !output.success {
@@ -660,21 +659,19 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
         }
     }
 
-    if !preserved {
-        let output = runner.run("rm", &["-f", CURRENT])?;
-        if !output.success {
-            bail!(
-                "removing managed zapret2 release link failed: {}",
-                output.stderr.trim()
-            );
-        }
+    let output = runner.run("rm", &["-f", CURRENT])?;
+    if !output.success {
+        bail!(
+            "removing managed zapret2 release link failed: {}",
+            output.stderr.trim()
+        );
     }
     let output = runner.run("systemctl", &["daemon-reload"])?;
     if !output.success {
         bail!("systemd daemon-reload failed: {}", output.stderr.trim());
     }
     println!("zapret2: pinned source release retained under {ROOT}/releases for rollback");
-    Ok(preserved)
+    Ok(false)
 }
 
 #[cfg(test)]
