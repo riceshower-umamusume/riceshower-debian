@@ -259,28 +259,32 @@ mod tests {
     }
 
     #[test]
-    fn apply_backs_up_existing_and_skips_second_run() {
+    fn preserves_unmanaged_existing_file_and_skips_unchanged_managed_file() {
         let directory = tempfile::tempdir().unwrap();
         let root = directory.path().join("dotfiles");
         let home = directory.path().join("home");
         let state = directory.path().join("state");
         fixture(&root, &home);
-        fs::write(home.join(".bashrc"), "old\n").unwrap();
+        fs::write(home.join(".bashrc"), "user custom\n").unwrap();
 
         std::env::set_var("XDG_STATE_HOME", &state);
         apply(&root, &home, false).unwrap();
-        assert_eq!(fs::read_to_string(home.join(".bashrc")).unwrap(), "new\n");
-        let backup = state
-            .join("riceshower-debian/backups")
-            .read_dir()
-            .unwrap()
-            .next()
-            .unwrap()
-            .unwrap()
-            .path()
-            .join(".bashrc");
-        assert_eq!(fs::read_to_string(backup).unwrap(), "old\n");
+        assert_eq!(
+            fs::read_to_string(home.join(".bashrc")).unwrap(),
+            "user custom\n"
+        );
 
+        let state_file = state.join("riceshower-debian/dotfiles.toml");
+        let mut saved = DotfilesState::default();
+        saved.files.insert(
+            "bashrc".to_string(),
+            InstalledDotfile {
+                source: "bashrc".to_string(),
+                sha256: hash_file(&home.join(".bashrc")).unwrap(),
+                backup: None,
+            },
+        );
+        fs::write(&state_file, toml::to_string(&saved).unwrap()).unwrap();
         apply(&root, &home, false).unwrap();
         assert_eq!(fs::read_to_string(home.join(".bashrc")).unwrap(), "new\n");
         std::env::remove_var("XDG_STATE_HOME");
