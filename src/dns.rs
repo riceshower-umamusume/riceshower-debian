@@ -525,15 +525,21 @@ pub fn configure_cloudflare(
         snapshots.push((resolv_path.to_string(), snapshot_path(runner, resolv_path)?));
     }
     for (path, expected) in files {
-        if let Ok(current) = fs::read_to_string(path) {
-            if is_managed_custom_file(current.as_str(), CLOUDFLARE_MARKER, expected)
-                && !(path == DROP_IN && current == legacy_resolved_config())
-            {
-                bail!("{path} contains user edits; preserving it instead of overwriting");
+        match fs::read_to_string(path) {
+            Ok(current) => {
+                if is_managed_custom_file(current.as_str(), CLOUDFLARE_MARKER, expected)
+                    && !(path == DROP_IN && current == legacy_resolved_config())
+                {
+                    bail!("{path} contains user edits; preserving it instead of overwriting");
+                }
+                if current != expected {
+                    snapshots.push((path.to_string(), snapshot_path(runner, path)?));
+                }
             }
-        }
-        if fs::read_to_string(path).map_or(true, |current| current != expected) {
-            snapshots.push((path.to_string(), snapshot_path(runner, path)?));
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                snapshots.push((path.to_string(), None));
+            }
+            Err(error) => return Err(error).with_context(|| format!("reading {path}")),
         }
     }
     if existing_state.is_none() {
