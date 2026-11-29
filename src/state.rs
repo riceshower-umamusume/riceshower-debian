@@ -82,6 +82,17 @@ mod tests {
     }
 
     #[test]
+    fn legacy_state_defaults_to_unsafe_package_purge() {
+        let legacy = r#"
+schema = 1
+distro = "debian-sid"
+packages = ["ca-certificates"]
+"#;
+        let state: State = toml::from_str(legacy).unwrap();
+        assert!(!state.package_ownership_tracked);
+    }
+
+    #[test]
     fn failed_replace_keeps_existing_state() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("state.toml");
