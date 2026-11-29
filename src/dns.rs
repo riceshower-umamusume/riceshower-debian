@@ -1238,7 +1238,7 @@ mod tests {
 
     #[test]
     fn resolved_link_report_detects_only_nonempty_link_entries() {
-        let output = "Global: 127.0.2.10\\nLink 2 (eth0): 192.168.1.1\\nLink 3 (wlan0):\\n";
+        let output = "Global: 127.0.2.10\nLink 2 (eth0): 192.168.1.1\nLink 3 (wlan0):\n";
         assert_eq!(
             resolved_link_lines(output),
             vec!["Link 2 (eth0): 192.168.1.1"]
