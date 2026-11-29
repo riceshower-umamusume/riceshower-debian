@@ -14,9 +14,16 @@ const QUAD9_CONFIG: &str = "/etc/dnscrypt-proxy/riceshower-quad9.toml";
 const CLOUDFLARE_UNIT: &str = "/etc/systemd/system/riceshower-dnscrypt-cloudflare.service";
 const QUAD9_UNIT: &str = "/etc/systemd/system/riceshower-dnscrypt-quad9.service";
 const DNSMASQ_UNIT: &str = "/etc/systemd/system/riceshower-dnsmasq.service";
+const DNS_MONITOR_SCRIPT_PATH: &str = "/usr/libexec/riceshower-dns-monitor";
+const DNS_MONITOR_UNIT: &str = "/etc/systemd/system/riceshower-dns-monitor.service";
+const DNS_MONITOR_TIMER: &str = "/etc/systemd/system/riceshower-dns-monitor.timer";
+const DNS_RUNTIME_UPSTREAMS: &str = "/run/riceshower-dnsmasq-upstreams.conf";
+const DNS_RUNTIME_STATE: &str = "/run/riceshower-dns-monitor.state";
+const DNS_RUNTIME_LOCK: &str = "/run/riceshower-dns-monitor.lock";
 const RESOLVED_DROP_IN: &str =
     "/etc/systemd/system/systemd-resolved.service.d/90-riceshower-dns.conf";
 const CLOUDFLARE_MARKER: &str = "# Managed by riceshower-debian: Cloudflare DoH";
+const DNS_MONITOR_SCRIPT: &str = include_str!("../scripts/riceshower-dns-monitor");
 
 pub fn nameservers() -> Vec<String> {
     let content = fs::read_to_string("/run/systemd/resolve/resolv.conf")
@@ -122,8 +129,7 @@ listen-address=127.0.2.10
 bind-interfaces
 no-resolv
 no-poll
-server=127.0.2.2#5353
-server=127.0.2.3#5353
+conf-file=/run/riceshower-dnsmasq-upstreams.conf
 strict-order
 cache-size=1000
 proxy-dnssec
@@ -143,7 +149,6 @@ After=network-online.target
 [Service]
 Type=simple
 User=_dnscrypt-proxy
-Group=_dnscrypt-proxy
 ExecStart=/usr/sbin/dnscrypt-proxy -config /etc/dnscrypt-proxy/riceshower-cloudflare.toml
 Restart=on-failure
 RestartSec=5
@@ -171,7 +176,6 @@ After=network-online.target
 [Service]
 Type=simple
 User=_dnscrypt-proxy
-Group=_dnscrypt-proxy
 ExecStart=/usr/sbin/dnscrypt-proxy -config /etc/dnscrypt-proxy/riceshower-quad9.toml
 Restart=on-failure
 RestartSec=5
@@ -198,6 +202,7 @@ After=network-online.target riceshower-dnscrypt-cloudflare.service riceshower-dn
 
 [Service]
 Type=simple
+ExecStartPre=/usr/libexec/riceshower-dns-monitor --initialize
 ExecStart=/usr/sbin/dnsmasq --keep-in-foreground --conf-file=/etc/riceshower-debian/dnsmasq.conf --pid-file=/run/riceshower-dnsmasq.pid
 Restart=on-failure
 RestartSec=3
@@ -210,6 +215,44 @@ ProtectControlGroups=true
 
 [Install]
 WantedBy=multi-user.target
+"#
+}
+
+fn dns_monitor_unit() -> &'static str {
+    r#"# Managed by riceshower-debian: Cloudflare DoH
+[Unit]
+Description=RiceShower active DoH upstream health check
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/riceshower-dns-monitor
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/run
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+"#
+}
+
+fn dns_monitor_timer() -> &'static str {
+    r#"# Managed by riceshower-debian: Cloudflare DoH
+[Unit]
+Description=Run RiceShower DoH upstream health checks periodically
+
+[Timer]
+OnBootSec=15s
+OnUnitActiveSec=30s
+AccuracySec=5s
+Unit=riceshower-dns-monitor.service
+
+[Install]
+WantedBy=timers.target
 "#
 }
 
@@ -377,6 +420,9 @@ pub fn is_installed() -> bool {
         RESOLVED_DROP_IN,
         DNSMASQ_CONFIG,
         DNSMASQ_UNIT,
+        DNS_MONITOR_SCRIPT_PATH,
+        DNS_MONITOR_UNIT,
+        DNS_MONITOR_TIMER,
         CLOUDFLARE_CONFIG,
         CLOUDFLARE_UNIT,
         QUAD9_CONFIG,
@@ -385,6 +431,68 @@ pub fn is_installed() -> bool {
     ]
     .iter()
     .any(|path| fs::read_to_string(path).is_ok_and(|content| content.contains(CLOUDFLARE_MARKER)))
+}
+
+fn resolved_link_lines(output: &str) -> Vec<&str> {
+    output
+        .lines()
+        .map(str::trim)
+        .filter(|line| {
+            line.starts_with("Link ")
+                && line
+                    .split_once(':')
+                    .is_some_and(|(_, value)| !value.trim().is_empty())
+        })
+        .collect()
+}
+
+fn report_resolved_link_routing(runner: &dyn Runner) -> Result<()> {
+    let mut has_link_dns = false;
+    for (subcommand, label) in [
+        ("dns", "per-link DNS servers"),
+        ("domain", "per-link routing domains"),
+    ] {
+        let output = runner.run("resolvectl", &[subcommand])?;
+        if !output.success {
+            println!("  {label}: unavailable");
+            continue;
+        }
+        let lines = resolved_link_lines(&output.stdout);
+        for line in &lines {
+            println!("  {label}: {line}");
+        }
+        if subcommand == "dns" && !lines.is_empty() {
+            has_link_dns = true;
+        }
+    }
+    if has_link_dns {
+        println!(
+            "  warning: per-link DNS servers are configured; more-specific split-DNS routing domains may send matching queries outside the RiceShower DoH path"
+        );
+    }
+    Ok(())
+}
+
+pub fn report(runner: &dyn Runner) -> Result<()> {
+    for (unit, label) in [
+        ("riceshower-dnscrypt-cloudflare.service", "Cloudflare DoH"),
+        ("riceshower-dnscrypt-quad9.service", "Quad9 DoH"),
+        ("riceshower-dnsmasq.service", "local DNS proxy"),
+        ("riceshower-dns-monitor.timer", "DNS health monitor timer"),
+    ] {
+        let output = runner.run("systemctl", &["is-active", "--quiet", unit])?;
+        println!(
+            "  {label}: {}",
+            if output.success { "active" } else { "inactive" }
+        );
+    }
+    let selected = fs::read_to_string("/run/riceshower-dns-monitor.state")
+        .ok()
+        .and_then(|content| dns_state_value(&content, "upstream").map(str::to_string))
+        .unwrap_or_else(|| "unknown".to_string());
+    println!("  selected DoH upstream: {selected}");
+    report_resolved_link_routing(runner)?;
+    Ok(())
 }
 
 pub fn default_proxy_config_existed(runner: &dyn Runner) -> bool {
@@ -453,6 +561,9 @@ pub fn has_residual_state() -> bool {
         RESOLVED_DROP_IN,
         DNSMASQ_CONFIG,
         DNSMASQ_UNIT,
+        DNS_MONITOR_SCRIPT_PATH,
+        DNS_MONITOR_UNIT,
+        DNS_MONITOR_TIMER,
         CLOUDFLARE_CONFIG,
         CLOUDFLARE_UNIT,
         QUAD9_CONFIG,
@@ -531,6 +642,9 @@ pub fn configure_cloudflare(
         (CLOUDFLARE_UNIT, cloudflare_unit()),
         (QUAD9_UNIT, quad9_unit()),
         (DNSMASQ_UNIT, dnsmasq_unit()),
+        (DNS_MONITOR_SCRIPT_PATH, DNS_MONITOR_SCRIPT),
+        (DNS_MONITOR_UNIT, dns_monitor_unit()),
+        (DNS_MONITOR_TIMER, dns_monitor_timer()),
         (DROP_IN, resolved_config()),
         (RESOLVED_DROP_IN, resolved_service_drop_in()),
     ];
@@ -566,12 +680,37 @@ pub fn configure_cloudflare(
         for (path, content) in files {
             write_managed_file(runner, path, content, CLOUDFLARE_MARKER)?;
         }
+        let output = runner.run("chmod", &["0755", DNS_MONITOR_SCRIPT_PATH])?;
+        if !output.success {
+            bail!(
+                "setting executable permissions on {DNS_MONITOR_SCRIPT_PATH} failed: {}",
+                output.stderr.trim()
+            );
+        }
 
         for path in [CLOUDFLARE_CONFIG, QUAD9_CONFIG] {
             let output = runner.run("dnscrypt-proxy", &["-check", "-config", path])?;
             if !output.success {
                 bail!("dnscrypt-proxy rejected {path}: {}", output.stderr.trim());
             }
+        }
+        let output = runner.run_with_stdin(
+            "tee",
+            &["/run/riceshower-dnsmasq-upstreams.conf"],
+            "# Runtime upstream selection is managed by riceshower-dns-monitor\n",
+        )?;
+        if !output.success {
+            bail!(
+                "creating the initial runtime DNS upstream file failed: {}",
+                output.stderr.trim()
+            );
+        }
+        let output = runner.run("chmod", &["0644", "/run/riceshower-dnsmasq-upstreams.conf"])?;
+        if !output.success {
+            bail!(
+                "setting runtime DNS upstream permissions failed: {}",
+                output.stderr.trim()
+            );
         }
         let output = runner.run("dnsmasq", &["--test", "--conf-file", DNSMASQ_CONFIG])?;
         if !output.success {
@@ -667,6 +806,23 @@ pub fn configure_cloudflare(
         }
         let output = runner.run(
             "systemctl",
+            &["enable", "--now", "riceshower-dns-monitor.timer"],
+        )?;
+        if !output.success {
+            bail!(
+                "enabling DNS health monitor timer failed: {}",
+                output.stderr.trim()
+            );
+        }
+        let output = runner.run("systemctl", &["start", "riceshower-dns-monitor.service"])?;
+        if !output.success {
+            bail!(
+                "running DNS health monitor failed: {}",
+                output.stderr.trim()
+            );
+        }
+        let output = runner.run(
+            "systemctl",
             &["enable", "--now", "systemd-resolved.service"],
         )?;
         if !output.success {
@@ -724,6 +880,14 @@ pub fn configure_cloudflare(
     if let Err(error) = apply_result {
         let _ = runner.run(
             "systemctl",
+            &["disable", "--now", "riceshower-dns-monitor.timer"],
+        );
+        let _ = runner.run(
+            "systemctl",
+            &["disable", "--now", "riceshower-dns-monitor.service"],
+        );
+        let _ = runner.run(
+            "systemctl",
             &["disable", "--now", "riceshower-dnsmasq.service"],
         );
         let _ = runner.run(
@@ -735,13 +899,26 @@ pub fn configure_cloudflare(
             &["disable", "--now", "riceshower-dnscrypt-quad9.service"],
         );
         let rollback = restore_snapshots(runner, &snapshots);
+        let runtime_cleanup = remove_runtime_state(runner);
         let _ = runner.run("systemctl", &["daemon-reload"]);
         let _ = runner.run("systemctl", &["restart", "systemd-resolved.service"]);
-        return match rollback {
-            Ok(()) => Err(error).context("DNS setup failed; previous resolver files were restored"),
-            Err(rollback_error) => Err(error).context(format!(
-                "DNS setup failed and automatic rollback was incomplete: {rollback_error:#}"
-            )),
+        return match (rollback, runtime_cleanup) {
+            (Ok(()), Ok(())) => {
+                Err(error).context("DNS setup failed; previous resolver files were restored")
+            }
+            (restore_result, cleanup_result) => {
+                let restore_detail = restore_result
+                    .err()
+                    .map(|failure| format!("snapshot restore: {failure:#}"))
+                    .unwrap_or_default();
+                let cleanup_detail = cleanup_result
+                    .err()
+                    .map(|failure| format!("runtime cleanup: {failure:#}"))
+                    .unwrap_or_default();
+                Err(error).context(format!(
+                    "DNS setup failed and automatic rollback was incomplete: {restore_detail} {cleanup_detail}"
+                ))
+            }
         };
     }
     Ok(())
@@ -783,6 +960,25 @@ fn remove_managed_file(runner: &dyn Runner, path: &str, expected: &[&str]) -> Re
     Ok(false)
 }
 
+fn remove_runtime_state(runner: &dyn Runner) -> Result<()> {
+    let output = runner.run(
+        "rm",
+        &[
+            "-f",
+            DNS_RUNTIME_UPSTREAMS,
+            DNS_RUNTIME_STATE,
+            DNS_RUNTIME_LOCK,
+        ],
+    )?;
+    if !output.success {
+        bail!(
+            "removing temporary DNS runtime state failed: {}",
+            output.stderr.trim()
+        );
+    }
+    Ok(())
+}
+
 pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
     let managed_files = [
         (DNSMASQ_CONFIG, dnsmasq_config()),
@@ -791,6 +987,9 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
         (CLOUDFLARE_UNIT, cloudflare_unit()),
         (QUAD9_UNIT, quad9_unit()),
         (DNSMASQ_UNIT, dnsmasq_unit()),
+        (DNS_MONITOR_SCRIPT_PATH, DNS_MONITOR_SCRIPT),
+        (DNS_MONITOR_UNIT, dns_monitor_unit()),
+        (DNS_MONITOR_TIMER, dns_monitor_timer()),
         (DROP_IN, resolved_config()),
         (RESOLVED_DROP_IN, resolved_service_drop_in()),
     ];
@@ -803,6 +1002,8 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
             || (*path == DROP_IN && file_matches(path, legacy_resolved_config()))
     });
     let units = [
+        ("riceshower-dns-monitor.timer", DNS_MONITOR_TIMER),
+        ("riceshower-dns-monitor.service", DNS_MONITOR_UNIT),
         ("riceshower-dnsmasq.service", DNSMASQ_UNIT),
         ("riceshower-dnscrypt-cloudflare.service", CLOUDFLARE_UNIT),
         ("riceshower-dnscrypt-quad9.service", QUAD9_UNIT),
@@ -835,6 +1036,7 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
             };
             preserved |= remove_managed_file(runner, path, alternatives)?;
         }
+        remove_runtime_state(runner)?;
     }
 
     let state_content = match fs::read_to_string(DNS_STATE) {
@@ -1016,15 +1218,44 @@ mod tests {
     }
 
     #[test]
+    fn dnscrypt_units_use_the_debian_package_account_without_a_nonexistent_group() {
+        for unit in [cloudflare_unit(), quad9_unit()] {
+            assert!(unit.contains("User=_dnscrypt-proxy"));
+            assert!(!unit.contains("Group=_dnscrypt-proxy"));
+            assert!(!unit.contains("Group="));
+        }
+    }
+
+    #[test]
     fn dnsmasq_retries_and_forwards_to_both_encrypted_upstreams() {
         let config = dnsmasq_config();
         assert!(config.contains("fast-dns-retry=500,5000"));
-        assert!(config.contains("server=127.0.2.2#5353"));
-        assert!(config.contains("server=127.0.2.3#5353"));
+        assert!(config.contains("conf-file=/run/riceshower-dnsmasq-upstreams.conf"));
+        assert!(!config.contains("server=127.0.2.2#5353"));
+        assert!(!config.contains("server=127.0.2.3#5353"));
         assert!(config.contains("strict-order"));
         assert!(config.contains("proxy-dnssec"));
+        assert!(dns_monitor_unit().contains("Type=oneshot"));
+        assert!(
+            !dns_monitor_unit().contains("After=network-online.target riceshower-dnsmasq.service")
+        );
+        assert!(dns_monitor_timer().contains("OnUnitActiveSec=30s"));
+        assert!(DNS_MONITOR_SCRIPT.contains("primary_successes"));
+        assert!(DNS_MONITOR_SCRIPT.contains("flock -x /run/riceshower-dns-monitor.lock"));
+        assert!(DNS_MONITOR_SCRIPT.contains("dig -p 5353"));
+        assert!(DNS_MONITOR_SCRIPT.contains("fail-closed"));
+        assert!(DNS_MONITOR_SCRIPT.contains("# Managed by riceshower-debian: Cloudflare DoH"));
         assert!(config.contains("no-resolv"));
         assert!(!config.contains("1.1.1.1#53"));
+    }
+
+    #[test]
+    fn resolved_link_report_detects_only_nonempty_link_entries() {
+        let output = "Global: 127.0.2.10\nLink 2 (eth0): 192.168.1.1\nLink 3 (wlan0):\n";
+        assert_eq!(
+            resolved_link_lines(output),
+            vec!["Link 2 (eth0): 192.168.1.1"]
+        );
     }
 
     #[test]

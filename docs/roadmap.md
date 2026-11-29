@@ -71,6 +71,18 @@ Giai đoạn 4 — Stable private dependency builder
 
 Các mục còn lại: app build-from-source, login/greeter thật, release có attestation, GUI.
 
+## Giai đoạn 10 — DNS privacy và resilience
+
+- [x] Hai instance dnscrypt-proxy độc lập: Cloudflare primary và Quad9 no-filter secondary.
+- [x] systemd-resolved → dnsmasq local; không cấu hình plaintext FallbackDNS.
+- [x] Active health monitor probe trực tiếp hai upstream; failover, 3-success recovery và fail-closed.
+- [x] systemd timer 30 giây, trạng thái runtime và hiển thị trong `doctor`.
+- [x] Tùy biến Private DoH bằng DNS stamp trong instance primary; installer giữ file người dùng đã chỉnh.
+- [x] ShellCheck, cargo fmt/clippy/test/build và CI matrix Debian 13/testing/sid cho nhánh monitor đã pass.
+- [ ] Thiết kế strict DNS egress policy: xử lý DNS per-link từ DHCP, NetworkManager, VPN và IPv6 mà không phá split DNS; cần lựa chọn rõ giữa strict no-leak và tương thích mạng doanh nghiệp.
+- [ ] Kiểm thử thật: SERVFAIL, timeout, DNSSEC, reconnect mạng, reboot, split DNS/VPN và đồng thời bật Zapret2.
+- [ ] Xác minh uninstall/rollback khi monitor timer đang chạy và khi upstream offline.
+
 ## Giai đoạn 9 — Gaming, GPU và terminal
 
 - [x] Profiles `base`, `terminal`, `gaming`, `all`; `--profile` trong install/wizard/update/repair.

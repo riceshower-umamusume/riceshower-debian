@@ -1,0 +1,123 @@
+#!/bin/sh
+# Managed by riceshower-debian: Cloudflare DoH
+# Active DNS health monitor. No plaintext resolver is ever added.
+set -eu
+
+PRIMARY="127.0.2.2"
+SECONDARY="127.0.2.3"
+UPSTREAMS="/run/riceshower-dnsmasq-upstreams.conf"
+STATE="/run/riceshower-dns-monitor.state"
+# Serialize timer checks with dnsmasq's ExecStartPre initialization.
+if [ "${1:-}" != "--locked" ]; then
+    exec flock -x /run/riceshower-dns-monitor.lock "$0" --locked "$@"
+fi
+shift
+MODE="${1:-check}"
+
+probe() {
+    answer="$(/usr/bin/dig -p 5353 +time=2 +tries=1 +fail +short "@$1" example.com A 2>/dev/null)" || return 1
+    [ -n "$answer" ]
+}
+
+read_state() {
+    if [ -r "$STATE" ]; then
+        sed -n 's/^upstream=//p' "$STATE" | head -n 1
+    fi
+}
+
+read_successes() {
+    if [ -r "$STATE" ]; then
+        sed -n 's/^primary_successes=//p' "$STATE" | head -n 1
+    else
+        printf '0'
+    fi
+}
+
+write_state() {
+    state_tmp="$(mktemp /run/riceshower-dns-state.XXXXXX)"
+    printf 'upstream=%s\nprimary_successes=%s\n' "$1" "$2" > "$state_tmp"
+    chmod 0600 "$state_tmp"
+    mv -f "$state_tmp" "$STATE"
+}
+
+write_upstreams() {
+    upstream_tmp="$(mktemp /run/riceshower-dns-upstreams.XXXXXX)"
+    case "$1" in
+        cloudflare) printf 'server=%s#5353\n' "$PRIMARY" > "$upstream_tmp" ;;
+        quad9) printf 'server=%s#5353\n' "$SECONDARY" > "$upstream_tmp" ;;
+        none) : > "$upstream_tmp" ;;
+        *) echo "invalid DNS upstream state: $1" >&2; rm -f "$upstream_tmp"; exit 2 ;;
+    esac
+    chmod 0644 "$upstream_tmp"
+    mv -f "$upstream_tmp" "$UPSTREAMS"
+}
+
+if [ "$MODE" = "initialize" ]; then
+    attempt=1
+    while [ "$attempt" -le 5 ]; do
+        if probe "$PRIMARY" || probe "$SECONDARY"; then
+            break
+        fi
+        sleep 2
+        attempt=$((attempt + 1))
+    done
+fi
+
+old="$(read_state || true)"
+successes="$(read_successes || printf '0')"
+case "$successes" in ''|*[!0-9]*) successes=0 ;; esac
+
+# Probe both endpoints on every run, including during primary recovery.
+primary_ok=0
+secondary_ok=0
+if probe "$PRIMARY"; then
+    primary_ok=1
+fi
+if probe "$SECONDARY"; then
+    secondary_ok=1
+fi
+
+if [ "$primary_ok" -eq 1 ]; then
+    if [ "$old" = "quad9" ] && [ "$secondary_ok" -eq 1 ]; then
+        if [ "$MODE" = "initialize" ]; then
+            # A dnsmasq restart must not bypass the three-check recovery hysteresis.
+            selected="quad9"
+        else
+            successes=$((successes + 1))
+            if [ "$successes" -lt 3 ]; then
+                selected="quad9"
+            else
+                selected="cloudflare"
+                successes=0
+            fi
+        fi
+    else
+        # Prefer any healthy primary immediately if the secondary has failed.
+        selected="cloudflare"
+        successes=0
+    fi
+elif [ "$secondary_ok" -eq 1 ]; then
+    selected="quad9"
+    successes=0
+else
+    selected="none"
+    successes=0
+fi
+
+if [ "$MODE" = "initialize" ] || [ "$selected" != "$old" ] || [ ! -f "$UPSTREAMS" ]; then
+    write_upstreams "$selected"
+    # Commit the selected state only after dnsmasq accepted the new upstream.
+    # If restart fails, keep the old state so the next timer run retries it.
+    if [ "$MODE" != "initialize" ] && [ "$old" != "$selected" ] && systemctl is-active --quiet riceshower-dnsmasq.service; then
+        systemctl restart riceshower-dnsmasq.service
+        resolvectl flush-caches || true
+    fi
+    write_state "$selected" "$successes"
+    case "$selected" in
+        cloudflare) echo "dns-monitor: active upstream Cloudflare DoH" ;;
+        quad9) echo "dns-monitor: active upstream Quad9 DoH (Cloudflare unavailable)" ;;
+        none) echo "dns-monitor: both DoH upstreams unavailable; fail-closed (no plaintext fallback)" ;;
+    esac
+else
+    write_state "$selected" "$successes"
+fi
