@@ -9,6 +9,7 @@ const COMMIT: &str = "a6618e423b91f93c7215a33a7773850f0d195ef4";
 const ROOT: &str = "/opt/riceshower-zapret2";
 const CURRENT: &str = "/opt/riceshower-zapret2/current";
 const CONFIG: &str = "/etc/zapret2/config";
+const DOH_EXCLUDE: &str = "/etc/zapret2/riceshower-doh-exclude.txt";
 const UNIT: &str = "/etc/systemd/system/riceshower-zapret2.service";
 const MARKER: &str = "# Managed by riceshower-debian: zapret2";
 
@@ -45,7 +46,7 @@ fn config_from_upstream(default: &str) -> Result<String> {
     }
     let enabled = default.replace("NFQWS2_ENABLE=0", "NFQWS2_ENABLE=1");
     Ok(format!(
-        "{MARKER}\n{enabled}\n# RiceShower desktop defaults\nFWTYPE=nftables\nMODE_FILTER=none\n"
+        "{MARKER}\n{enabled}\n# RiceShower desktop defaults\nFWTYPE=nftables\nMODE_FILTER=none\nNFQWS2_OPT=\\"$NFQWS2_OPT --ipset-exclude=$ZAPRET_RW/riceshower-doh-exclude.txt\\"\n"
     ))
 }
 
@@ -306,7 +307,7 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
         )
         .is_ok_and(|output| output.success);
     let mut snapshots = Vec::new();
-    for path in [CONFIG, UNIT, CURRENT] {
+    for path in [CONFIG, DOH_EXCLUDE, UNIT, CURRENT] {
         snapshots.push((path.to_string(), snapshot_path(runner, path)?));
     }
 
@@ -322,14 +323,22 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
             }
             if !assignment_is_enabled(&existing, "NFQWS2_ENABLE", "1")
                 || !assignment_is_enabled(&existing, "FWTYPE", "nftables")
+                || !existing.contains("riceshower-doh-exclude.txt")
             {
-                bail!("{CONFIG} has custom settings that do not enable NFQWS2 with nftables; preserving it");
+                bail!("{CONFIG} must enable NFQWS2 with nftables and exclude the DoH upstream list; preserving it");
             }
         } else {
             write_managed_file(runner, CONFIG, &generated_config)?;
         }
         let active_config =
             fs::read_to_string(CONFIG).with_context(|| format!("reading {CONFIG}"))?;
+        if let Ok(existing) = fs::read_to_string(DOH_EXCLUDE) {
+            if !existing.contains("1.0.0.1") || !existing.contains("9.9.9.10") {
+                bail!("{DOH_EXCLUDE} must exclude the configured Cloudflare and Quad9 DoH IPs; preserving it");
+            }
+        } else {
+            write_managed_file(runner, DOH_EXCLUDE, "1.0.0.1\n9.9.9.10\n")?;
+        }
         let nft_table = assignment_value(&active_config, "ZAPRET_NFT_TABLE").unwrap_or("zapret2");
         if nft_table.is_empty()
             || !nft_table
@@ -480,6 +489,17 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
                     output.stderr.trim()
                 );
             }
+            if fs::read_to_string(DOH_EXCLUDE).is_ok_and(|content| {
+                content == "1.0.0.1\\n9.9.9.10\\n"
+            }) {
+                let output = runner.run("rm", &["-f", DOH_EXCLUDE])?;
+                if !output.success {
+                    bail!("removing default DoH exclusion list failed: {}", output.stderr.trim());
+                }
+            } else if exists(runner, DOH_EXCLUDE)? {
+                println!("zapret2: preserving customized DoH exclusion list {DOH_EXCLUDE}");
+                preserved = true;
+            }
         } else {
             println!("zapret2: preserving customized configuration {CONFIG}");
             preserved = true;
@@ -514,6 +534,7 @@ mod tests {
         let config = config_from_upstream(upstream).unwrap();
         assert!(config.contains("NFQWS2_ENABLE=1"));
         assert!(config.contains("FWTYPE=nftables"));
+        assert!(config.contains("riceshower-doh-exclude.txt"));
         assert!(config.contains("MODE_FILTER=none"));
         assert_eq!(assignment_value(&config, "ZAPRET_NFT_TABLE"), None);
         assert!(config.contains("NFQWS2_PORTS_TCP=80,443"));
