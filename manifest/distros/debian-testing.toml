@@ -10,6 +10,7 @@ notes = "Testing 14/forky; uses Debian system libraries."
 
 [package_map]
 greetd = "greetd"
+dbus = "dbus"
 pipewire = "pipewire"
 wireplumber = "wireplumber"
 xdg-desktop-portal = "xdg-desktop-portal"
