@@ -19,6 +19,7 @@ const DNS_MONITOR_UNIT: &str = "/etc/systemd/system/riceshower-dns-monitor.servi
 const DNS_MONITOR_TIMER: &str = "/etc/systemd/system/riceshower-dns-monitor.timer";
 const DNS_RUNTIME_UPSTREAMS: &str = "/run/riceshower-dnsmasq-upstreams.conf";
 const DNS_RUNTIME_STATE: &str = "/run/riceshower-dns-monitor.state";
+const DNS_RUNTIME_LOCK: &str = "/run/riceshower-dns-monitor.lock";
 const RESOLVED_DROP_IN: &str =
     "/etc/systemd/system/systemd-resolved.service.d/90-riceshower-dns.conf";
 const CLOUDFLARE_MARKER: &str = "# Managed by riceshower-debian: Cloudflare DoH";
@@ -960,7 +961,10 @@ fn remove_managed_file(runner: &dyn Runner, path: &str, expected: &[&str]) -> Re
 }
 
 fn remove_runtime_state(runner: &dyn Runner) -> Result<()> {
-    let output = runner.run("rm", &["-f", DNS_RUNTIME_UPSTREAMS, DNS_RUNTIME_STATE])?;
+    let output = runner.run(
+        "rm",
+        &["-f", DNS_RUNTIME_UPSTREAMS, DNS_RUNTIME_STATE, DNS_RUNTIME_LOCK],
+    )?;
     if !output.success {
         bail!(
             "removing temporary DNS runtime state failed: {}",
@@ -1230,6 +1234,7 @@ mod tests {
         assert!(!dns_monitor_unit().contains("After=network-online.target riceshower-dnsmasq.service"));
         assert!(dns_monitor_timer().contains("OnUnitActiveSec=30s"));
         assert!(DNS_MONITOR_SCRIPT.contains("primary_successes"));
+        assert!(DNS_MONITOR_SCRIPT.contains("flock -x /run/riceshower-dns-monitor.lock"));
         assert!(DNS_MONITOR_SCRIPT.contains("dig -p 5353"));
         assert!(DNS_MONITOR_SCRIPT.contains("fail-closed"));
         assert!(DNS_MONITOR_SCRIPT.contains("# Managed by riceshower-debian: Cloudflare DoH"));
