@@ -462,7 +462,7 @@ pub fn configure_cloudflare(
 
         let state_content = format!(
             "{CLOUDFLARE_MARKER}\nresolv_backup={}\n",
-            preinstall_resolv_backup.unwrap_or("")
+            persistent_resolv_backup.as_deref().unwrap_or("")
         );
         write_managed_file(runner, DNS_STATE, &state_content, CLOUDFLARE_MARKER)?;
 
