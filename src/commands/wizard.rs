@@ -65,20 +65,20 @@ fn terminal_size(fd: libc::c_int) -> (usize, usize) {
 }
 
 fn fit_text(value: &str, width: usize) -> String {
-    let mut output = String::new();
-    let mut count = 0usize;
-    for character in value.chars() {
-        if count >= width {
-            if width > 1 {
-                output.pop();
-                output.push('…');
-            }
-            break;
-        }
-        output.push(character);
-        count += 1;
+    let characters = value.chars().collect::<Vec<_>>();
+    if characters.len() <= width {
+        return value.to_string();
     }
-    output
+    if width == 0 {
+        return String::new();
+    }
+    if width == 1 {
+        return "…".to_string();
+    }
+    characters[..width - 1]
+        .iter()
+        .collect::<String>()
+        + "…"
 }
 
 fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Option<Vec<usize>>> {
@@ -126,7 +126,7 @@ fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Op
         )?;
         let progress = match step {
             "1/4" => "[■■□□]  STEP 1 OF 4",
-            "2/4" => "[■■■□]  STEP 2 OF 4",
+            "2/4" => "[■■□□]  STEP 2 OF 4",
             "3/4" => "[■■■□]  STEP 3 OF 4",
             "4/4" => "[■■■■]  STEP 4 OF 4",
             _ => "[□□□□]  SETUP",
