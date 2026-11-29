@@ -124,6 +124,7 @@ no-poll
 server=127.0.2.2#5353
 server=127.0.2.3#5353
 cache-size=1000
+proxy-dnssec
 dns-forward-max=150
 fast-dns-retry=500,5000
 dns-loop-detect
@@ -216,7 +217,7 @@ fn resolved_config() -> &'static str {
 DNS=127.0.2.10
 Domains=~.
 FallbackDNS=
-DNSSEC=no
+DNSSEC=allow-downgrade
 DNSOverTLS=no
 DNSStubListener=yes
 "#
@@ -771,6 +772,7 @@ mod tests {
         assert!(config.contains("fast-dns-retry=500,5000"));
         assert!(config.contains("server=127.0.2.2#5353"));
         assert!(config.contains("server=127.0.2.3#5353"));
+        assert!(config.contains("proxy-dnssec"));
         assert!(config.contains("no-resolv"));
         assert!(!config.contains("1.1.1.1#53"));
     }
