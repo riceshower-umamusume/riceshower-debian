@@ -39,10 +39,7 @@ if [[ ${VERSION_CODENAME:-} == sid || ${VERSION_CODENAME:-} == unstable ]]; then
 fi
 
 is_debian_source() {
-  local base
-  base=$(basename "$1")
-  [[ $base == debian*.sources || $base == debian*.list ]] && return 0
-  grep -qE 'deb\.debian\.org|security\.debian\.org|ftp\.debian\.org' "$1"
+  has_active_debian_source "$1"
 }
 
 has_active_debian_source() {
