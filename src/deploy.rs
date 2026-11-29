@@ -337,13 +337,25 @@ pub fn install_packages(
     distro: &DistroManifest,
     packages: &[String],
     runner: &dyn Runner,
-) -> Result<()> {
+) -> Result<Vec<String>> {
     if packages.is_empty() {
-        return Ok(());
+        return Ok(Vec::new());
     }
     if distro.package_manager != "apt" {
         bail!("unsupported package manager '{}'", distro.package_manager);
     }
+
+    let mut newly_installed = Vec::new();
+    for package in packages {
+        let status = runner.run(
+            "dpkg-query",
+            &["-W", "-f=${db:Status-Status}", package],
+        )?;
+        if !status.success || status.stdout.trim() != "installed" {
+            newly_installed.push(package.clone());
+        }
+    }
+
     let mut args: Vec<&str> = vec![
         "DEBIAN_FRONTEND=noninteractive",
         "apt-get",
@@ -361,7 +373,7 @@ pub fn install_packages(
         };
         bail!("package installation failed: {details}");
     }
-    Ok(())
+    Ok(newly_installed)
 }
 
 #[cfg(test)]
@@ -471,6 +483,14 @@ mod tests {
 
     impl Runner for FakePackages {
         fn run(&self, program: &str, args: &[&str]) -> Result<CommandOutput> {
+            if program == "dpkg-query" {
+                return Ok(CommandOutput {
+                    success: false,
+                    code: Some(1),
+                    stdout: String::new(),
+                    stderr: "package is not installed".to_string(),
+                });
+            }
             assert_eq!(program, "env");
             assert_eq!(args[0], "DEBIAN_FRONTEND=noninteractive");
             assert_eq!(args[1], "apt-get");
@@ -505,6 +525,8 @@ mod tests {
             private_dependencies: Vec::new(),
             private_build_packages: Vec::new(),
         };
-        install_packages(&distro, &["pkg".to_string()], &FakePackages).unwrap();
+        let newly_installed =
+            install_packages(&distro, &["pkg".to_string()], &FakePackages).unwrap();
+        assert_eq!(newly_installed, vec!["pkg".to_string()]);
     }
 }
