@@ -85,5 +85,5 @@ packages = [
   "systemd-dev",
 ]
 source_tools = ["gamescope", "mangohud", "gamemode"]
-sources = ["contrib", "non-free"]
+sources = ["contrib", "non-free", "non-free-firmware"]
 multiarch = ["i386"]
