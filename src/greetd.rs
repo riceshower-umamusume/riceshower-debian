@@ -134,7 +134,9 @@ pub fn configure(runner: &dyn Runner, dry_run: bool) -> Result<()> {
         );
     }
 
-    println!("Noctalia Greeter configured; greetd is the selected display manager for the next boot.");
+    println!(
+        "Noctalia Greeter configured; greetd is the selected display manager for the next boot."
+    );
     Ok(())
 }
 
