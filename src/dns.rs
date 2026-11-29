@@ -387,8 +387,18 @@ pub fn configure_cloudflare(
         (RESOLVED_DROP_IN, resolved_service_drop_in()),
     ];
     let mut snapshots = Vec::new();
+    let resolv_path = "/etc/resolv.conf";
+    let stub_target = "/run/systemd/resolve/stub-resolv.conf";
+    let current_resolv = runner
+        .run("readlink", &["-f", resolv_path])
+        .ok()
+        .filter(|output| output.success)
+        .map(|output| output.stdout.trim().to_string())
+        .unwrap_or_default();
     if let Some(backup) = preinstall_resolv_backup {
-        snapshots.push(("/etc/resolv.conf".to_string(), Some(backup.to_string())));
+        snapshots.push((resolv_path.to_string(), Some(backup.to_string())));
+    } else if current_resolv != stub_target {
+        snapshots.push((resolv_path.to_string(), snapshot_path(runner, resolv_path)?));
     }
     for (path, expected) in files {
         if let Ok(current) = fs::read_to_string(path) {
@@ -490,6 +500,26 @@ pub fn configure_cloudflare(
                 "restarting systemd-resolved failed: {}",
                 output.stderr.trim()
             );
+        }
+        let current_resolv = runner
+            .run("readlink", &["-f", resolv_path])
+            .ok()
+            .filter(|output| output.success)
+            .map(|output| output.stdout.trim().to_string())
+            .unwrap_or_default();
+        if current_resolv != stub_target {
+            if let Some(backup) = preinstall_resolv_backup {
+                let unchanged = runner.run("cmp", &["-s", backup, resolv_path])?;
+                if !unchanged.success {
+                    bail!("/etc/resolv.conf changed after the installer snapshot; refusing to replace it");
+                }
+            } else if exists(runner, resolv_path)? {
+                bail!("/etc/resolv.conf is not the systemd-resolved stub and has no rollback snapshot");
+            }
+            let output = runner.run("ln", &["-sfn", stub_target, resolv_path])?;
+            if !output.success {
+                bail!("linking /etc/resolv.conf to the systemd-resolved stub failed: {}", output.stderr.trim());
+            }
         }
         let output = runner.run("resolvectl", &["flush-caches"])?;
         if !output.success {
