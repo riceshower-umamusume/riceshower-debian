@@ -447,7 +447,10 @@ fn resolved_link_lines(output: &str) -> Vec<&str> {
 
 fn report_resolved_link_routing(runner: &dyn Runner) -> Result<()> {
     let mut has_link_dns = false;
-    for (subcommand, label) in [("dns", "per-link DNS servers"), ("domain", "per-link routing domains")] {
+    for (subcommand, label) in [
+        ("dns", "per-link DNS servers"),
+        ("domain", "per-link routing domains"),
+    ] {
         let output = runner.run("resolvectl", &[subcommand])?;
         if !output.success {
             println!("  {label}: unavailable");
