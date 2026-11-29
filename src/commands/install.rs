@@ -23,6 +23,25 @@ pub(super) struct InstallOptions<'a> {
     pub latest: bool,
     pub yes: bool,
     pub cloudflare_dns: bool,
+    pub zapret2: bool,
+}
+
+fn zapret_packages() -> &'static [&'static str] {
+    &[
+        "build-essential",
+        "curl",
+        "git",
+        "iproute2",
+        "kmod",
+        "libcap-dev",
+        "libluajit-5.1-dev",
+        "libmnl-dev",
+        "libnetfilter-queue-dev",
+        "libsystemd-dev",
+        "nftables",
+        "pkg-config",
+        "zlib1g-dev",
+    ]
 }
 
 fn requested_components(requested: &[String], no_greeter: bool) -> Vec<String> {
@@ -107,6 +126,9 @@ pub(super) fn install_plan(
             "systemd-resolved".to_string(),
         ]);
     }
+    if options.zapret2 {
+        declared.extend(zapret_packages().iter().map(|package| (*package).to_string()));
+    }
     declared.extend(
         crate::hardware::detect(&SystemRunner)?
             .gpu
@@ -147,6 +169,9 @@ pub(super) fn install_plan(
         if options.cloudflare_dns {
             crate::dns::configure_cloudflare(&SudoRunner::new(SystemRunner), true, None)?;
         }
+        if options.zapret2 {
+            crate::zapret::install(&SudoRunner::new(SystemRunner), true)?;
+        }
         if !options.no_greeter {
             println!("dry-run: would configure greetd, switch to graphical.target and enable Noctalia Greeter");
         }
@@ -168,6 +193,9 @@ pub(super) fn install_plan(
             "dnsmasq-base".to_string(),
             "systemd-resolved".to_string(),
         ]);
+    }
+    if options.zapret2 {
+        packages.extend(zapret_packages().iter().map(|package| (*package).to_string()));
     }
     let hardware = crate::hardware::detect(&SystemRunner)?;
     packages.extend(
@@ -304,6 +332,9 @@ pub(super) fn install_plan(
     super::config::config(dotfiles_dir, false)?;
     if options.cloudflare_dns {
         crate::dns::configure_cloudflare(&sudo, false, resolv_backup.as_deref())?;
+    }
+    if options.zapret2 {
+        crate::zapret::install(&sudo, false)?;
     }
     if !options.no_greeter {
         crate::greetd::configure(&sudo, false)?;
