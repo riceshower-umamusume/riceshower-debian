@@ -244,7 +244,11 @@ DNSStubListener=yes
     if !output.success {
         bail!("dnscrypt-proxy.service is not active after configuration");
     }
-    let output = runner.run_with_timeout("resolvectl", &["query", "example.com"], std::time::Duration::from_secs(10))?;
+    let output = runner.run_with_timeout(
+        "resolvectl",
+        &["query", "example.com"],
+        std::time::Duration::from_secs(10),
+    )?;
     if !output.success {
         bail!("DNS health check failed after enabling Cloudflare DoH; inspect 'journalctl -u dnscrypt-proxy -u systemd-resolved'");
     }
