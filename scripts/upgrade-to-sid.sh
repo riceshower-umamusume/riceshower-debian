@@ -33,21 +33,6 @@ if [[ ${ID:-} != debian ]]; then
   exit 1
 fi
 
-# This script is only for converting stable/testing to Sid. Never run a
-# full-upgrade when the installed OS already identifies itself as Sid.
-os_is_sid=0
-case ${VERSION_CODENAME:-} in
-  sid|unstable) os_is_sid=1 ;;
-esac
-if [[ ${PRETTY_NAME:-} =~ (^|[^[:alnum:]])sid([^[:alnum:]]|$) ]] \
-  || { [[ -r /etc/debian_version ]] && grep -qiE '(^|[/[:space:]])sid([/[:space:]]|$)' /etc/debian_version; }; then
-  os_is_sid=1
-fi
-if [[ $os_is_sid -eq 1 ]]; then
-  echo "already running Debian Sid; refusing to rewrite APT sources or run apt full-upgrade"
-  exit 0
-fi
-
 is_debian_source() {
   local base
   base=$(basename "$1")
@@ -65,9 +50,11 @@ has_stable_source() {
 
 sid_only=1
 sid_source_seen=0
+debian_source_seen=0
 for file in /etc/apt/sources.list /etc/apt/sources.list.d/*.sources /etc/apt/sources.list.d/*.list; do
   [[ -f $file ]] || continue
   is_debian_source "$file" || continue
+  debian_source_seen=1
   if has_sid_source "$file"; then
     sid_source_seen=1
   fi
@@ -76,8 +63,9 @@ for file in /etc/apt/sources.list /etc/apt/sources.list.d/*.sources /etc/apt/sou
   fi
 done
 
-# Sid may be configured in deb822 files under sources.list.d; requiring it
-# specifically in the legacy sources.list caused an unnecessary full-upgrade.
+# Active Debian APT suites are authoritative: Testing and Sid can share the
+# same VERSION_CODENAME, PRETTY_NAME and /etc/debian_version (e.g. forky/sid).
+# Never full-upgrade when Debian sources already target Sid.
 if [[ $sid_source_seen -eq 1 ]] && [[ $sid_only -eq 1 ]]; then
   echo "Debian APT sources already target Sid; refusing to run apt full-upgrade"
   exit 0
@@ -86,6 +74,16 @@ if [[ $sid_source_seen -eq 1 ]] && [[ $sid_only -eq 0 ]]; then
   echo "mixed Debian Sid and non-Sid APT sources detected; refusing automatic conversion" >&2
   echo "review /etc/apt/sources.list and /etc/apt/sources.list.d/ manually" >&2
   exit 1
+fi
+
+# If no Debian APT source can identify the installed suite, use only an
+# unambiguous OS codename. The shared forky/sid label is not enough by itself.
+if [[ $debian_source_seen -eq 0 ]]; then
+  if [[ ${VERSION_CODENAME:-} == sid || ${VERSION_CODENAME:-} == unstable ]] \
+    || { [[ ${VERSION_CODENAME:-} != forky ]] && [[ ${PRETTY_NAME:-} =~ (^|[^[:alnum:]])sid([^[:alnum:]]|$) ]]; }; then
+    echo "already running Debian Sid; refusing to rewrite APT sources or run apt full-upgrade"
+    exit 0
+  fi
 fi
 case ${VERSION_CODENAME:-} in
   trixie|bookworm|stable|forky|testing|sid|unstable) ;;
