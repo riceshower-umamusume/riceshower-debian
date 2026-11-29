@@ -433,6 +433,24 @@ pub fn is_installed() -> bool {
     .any(|path| fs::read_to_string(path).is_ok_and(|content| content.contains(CLOUDFLARE_MARKER)))
 }
 
+pub fn report(runner: &dyn Runner) -> Result<()> {
+    for (unit, label) in [
+        ("riceshower-dnscrypt-cloudflare.service", "Cloudflare DoH"),
+        ("riceshower-dnscrypt-quad9.service", "Quad9 DoH"),
+        ("riceshower-dnsmasq.service", "local DNS proxy"),
+        ("riceshower-dns-monitor.timer", "DNS health monitor timer"),
+    ] {
+        let output = runner.run("systemctl", &["is-active", "--quiet", unit])?;
+        println!("  {label}: {}", if output.success { "active" } else { "inactive" });
+    }
+    let selected = fs::read_to_string("/run/riceshower-dns-monitor.state")
+        .ok()
+        .and_then(|content| dns_state_value(&content, "upstream").map(str::to_string))
+        .unwrap_or_else(|| "unknown".to_string());
+    println!("  selected DoH upstream: {selected}");
+    Ok(())
+}
+
 pub fn default_proxy_config_existed(runner: &dyn Runner) -> bool {
     exists(runner, PROXY_CONFIG).unwrap_or(false)
 }
@@ -1101,6 +1119,7 @@ mod tests {
         assert!(dns_monitor_timer().contains("OnUnitActiveSec=30s"));
         assert!(DNS_MONITOR_SCRIPT.contains("primary_successes"));
         assert!(DNS_MONITOR_SCRIPT.contains("fail-closed"));
+        assert!(DNS_MONITOR_SCRIPT.starts_with("# Managed by riceshower-debian: Cloudflare DoH"));
         assert!(config.contains("no-resolv"));
         assert!(!config.contains("1.1.1.1#53"));
     }
