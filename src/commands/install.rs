@@ -127,7 +127,11 @@ pub(super) fn install_plan(
         ]);
     }
     if options.zapret2 {
-        declared.extend(zapret_packages().iter().map(|package| (*package).to_string()));
+        declared.extend(
+            zapret_packages()
+                .iter()
+                .map(|package| (*package).to_string()),
+        );
     }
     declared.extend(
         crate::hardware::detect(&SystemRunner)?
@@ -195,7 +199,11 @@ pub(super) fn install_plan(
         ]);
     }
     if options.zapret2 {
-        packages.extend(zapret_packages().iter().map(|package| (*package).to_string()));
+        packages.extend(
+            zapret_packages()
+                .iter()
+                .map(|package| (*package).to_string()),
+        );
     }
     let hardware = crate::hardware::detect(&SystemRunner)?;
     packages.extend(
