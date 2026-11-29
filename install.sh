@@ -27,7 +27,7 @@ fi
 
 # Prefer Cargo so a pulled source update cannot silently run an older cached binary.
 if [[ -n $CARGO ]]; then
-  exec "$CARGO" run --quiet --release --manifest-path "$ROOT/Cargo.toml" -- \
+  exec "$CARGO" run --locked --quiet --release --manifest-path "$ROOT/Cargo.toml" -- \
     --manifest-dir "$ROOT/manifest" --dotfiles-dir "$ROOT/dotfiles" --profiles-dir "$ROOT/profiles" --apps-dir "$ROOT/apps" "$@"
 fi
 
