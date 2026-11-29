@@ -87,6 +87,7 @@ if [ "$MODE" = "initialize" ] || [ "$selected" != "$old" ] || [ ! -f "$UPSTREAMS
     write_state "$selected" "$successes"
     if [ "$MODE" != "initialize" ] && [ "$old" != "$selected" ] && systemctl is-active --quiet riceshower-dnsmasq.service; then
         systemctl restart riceshower-dnsmasq.service
+        resolvectl flush-caches || true
     fi
     case "$selected" in
         cloudflare) echo "dns-monitor: active upstream Cloudflare DoH" ;;
