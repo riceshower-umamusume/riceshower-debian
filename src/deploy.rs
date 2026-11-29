@@ -271,6 +271,15 @@ pub fn deploy_components(
                         .iter()
                         .map(|file| root.join(&file.path).display().to_string())
                         .collect(),
+                    file_hashes: component
+                        .inventory
+                        .files
+                        .iter()
+                        .filter(|file| file.kind != StagedKind::Directory)
+                        .map(|file| {
+                            (root.join(&file.path).display().to_string(), file.sha256.clone())
+                        })
+                        .collect(),
                 },
             );
         }
