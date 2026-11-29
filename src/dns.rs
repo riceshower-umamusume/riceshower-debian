@@ -645,10 +645,7 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
                 .filter(|output| output.success)
                 .map(|output| output.stdout.trim().to_string())
                 .unwrap_or_default();
-            let unchanged = runner.run("cmp", &["-s", backup, "/etc/resolv.conf"])?;
-            if unchanged.success {
-                // The original resolver file is still in place.
-            } else if current_link == "/run/systemd/resolve/stub-resolv.conf" {
+            if current_link == "/run/systemd/resolve/stub-resolv.conf" {
                 if exists(runner, backup)? {
                     let output = runner.run("rm", &["-f", "/etc/resolv.conf"])?;
                     if !output.success {
@@ -671,8 +668,11 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
                     preserved = true;
                 }
             } else {
-                println!("dns: /etc/resolv.conf changed after installation; preserving it");
-                preserved = true;
+                let unchanged = runner.run("cmp", &["-s", backup, "/etc/resolv.conf"])?;
+                if !unchanged.success {
+                    println!("dns: /etc/resolv.conf changed after installation; preserving it");
+                    preserved = true;
+                }
             }
         }
         let expected_lines = content.lines().count() == 2
