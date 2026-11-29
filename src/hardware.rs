@@ -183,7 +183,10 @@ pub fn detect_gpu_devices(drm_root: &Path, pci_root: &Path) -> Vec<GpuDevice> {
                     .unwrap_or_else(|| name.clone());
                 let driver = std::fs::read_link(device_path.join("driver"))
                     .ok()
-                    .and_then(|path| path.file_name().map(|name| name.to_string_lossy().into_owned()));
+                    .and_then(|path| {
+                        path.file_name()
+                            .map(|name| name.to_string_lossy().into_owned())
+                    });
                 devices.push(GpuDevice {
                     pci_address,
                     vendor: parse_gpu_vendor(&vendor_id),

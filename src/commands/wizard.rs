@@ -111,7 +111,7 @@ fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Op
                         .iter()
                         .enumerate()
                         .filter_map(|(i, value)| value.then_some(i))
-                        .collect()
+                        .collect(),
                 ));
             }
             Key::SelectAll => selected.fill(true),
