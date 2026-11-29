@@ -89,6 +89,7 @@ fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Op
             }
             Key::SelectAll => selected.fill(true),
             Key::SelectNone => selected.fill(false),
+            Key::ConfirmYes => {}
             Key::Cancel => return Ok(None),
             Key::Other => {}
         }
@@ -107,7 +108,7 @@ fn read_key() -> Result<Key> {
         b'a' | b'A' => Ok(Key::SelectAll),
         b'n' | b'N' => Ok(Key::SelectNone),
         b'y' | b'Y' => Ok(Key::ConfirmYes),
-        b'q' | b'Q' | b'n' | b'N' | 3 | 27 => {
+        b'q' | b'Q' | 3 | 27 => {
             if byte[0] == 27 {
                 let mut sequence = [0u8; 2];
                 if stdin.read_exact(&mut sequence).is_ok() && sequence[0] == b'[' {
