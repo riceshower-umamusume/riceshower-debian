@@ -33,6 +33,11 @@ if [[ ${ID:-} != debian ]]; then
   exit 1
 fi
 
+if [[ ${VERSION_CODENAME:-} == sid || ${VERSION_CODENAME:-} == unstable ]]; then
+  echo "already running Debian Sid; refusing to rewrite APT sources or run apt full-upgrade"
+  exit 0
+fi
+
 is_debian_source() {
   local base
   base=$(basename "$1")
@@ -79,10 +84,10 @@ fi
 # If no Debian APT source can identify the installed suite, use only an
 # unambiguous OS codename. The shared forky/sid label is not enough by itself.
 if [[ $debian_source_seen -eq 0 ]]; then
-  if [[ ${VERSION_CODENAME:-} == sid || ${VERSION_CODENAME:-} == unstable ]] \
-    || { [[ ${VERSION_CODENAME:-} != forky ]] && [[ ${PRETTY_NAME:-} =~ (^|[^[:alnum:]])sid([^[:alnum:]]|$) ]]; }; then
-    echo "already running Debian Sid; refusing to rewrite APT sources or run apt full-upgrade"
-    exit 0
+  if [[ ${PRETTY_NAME:-} =~ (^|[^[:alnum:]])sid([^[:alnum:]]|$) ]] \
+    || { [[ -r /etc/debian_version ]] && grep -qiE '(^|[/[:space:]])sid([/[:space:]]|$)' /etc/debian_version; }; then
+    echo "cannot distinguish Sid from Testing without active Debian APT sources; refusing full-upgrade" >&2
+    exit 1
   fi
 fi
 case ${VERSION_CODENAME:-} in
