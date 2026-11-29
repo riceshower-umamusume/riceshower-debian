@@ -29,6 +29,7 @@ pub(super) struct InstallOptions<'a> {
 fn zapret_packages() -> &'static [&'static str] {
     &[
         "build-essential",
+        "ca-certificates",
         "curl",
         "git",
         "iproute2",
@@ -37,6 +38,7 @@ fn zapret_packages() -> &'static [&'static str] {
         "libluajit-5.1-dev",
         "libmnl-dev",
         "libnetfilter-queue-dev",
+        "libnfnetlink-dev",
         "libsystemd-dev",
         "nftables",
         "pkg-config",
