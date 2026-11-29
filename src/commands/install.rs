@@ -225,7 +225,12 @@ pub(super) fn install_plan(
     } else {
         None
     };
-    let previous_packages = state::load(&state::state_path())?
+    let previous_state = state::load(&state::state_path())?;
+    let package_tracking_safe = match previous_state.as_ref() {
+        Some(saved) => saved.package_ownership_tracked,
+        None => true,
+    };
+    let previous_packages = previous_state
         .map(|saved| saved.packages)
         .unwrap_or_default();
     println!("installing host packages...");
@@ -244,6 +249,9 @@ pub(super) fn install_plan(
         &state_writer,
         false,
     )?;
+    if package_tracking_safe {
+        deploy::mark_package_ownership_tracked(&state::state_path(), &sudo)?;
+    }
     let report = preflight::check(manifest, distro, &resolved.components, &SystemRunner)?;
     report.print();
     if report.has_blocking() {
