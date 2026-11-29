@@ -45,12 +45,51 @@ is_debian_source() {
   grep -qE 'deb\.debian\.org|security\.debian\.org|ftp\.debian\.org' "$1"
 }
 
+has_deb822_suite() {
+  local file=$1 pattern=$2
+  awk -v pattern="$pattern" '
+    function finish_stanza() {
+      if (suite_match && !disabled) found=1
+      suite_match=0
+      disabled=0
+      in_suites=0
+    }
+    /^[[:space:]]*#/ { next }
+    /^[[:space:]]*$/ { finish_stanza(); next }
+    {
+      lower=tolower($0)
+      if (lower ~ /^enabled:[[:space:]]*no([[:space:]]|$)/) {
+        disabled=1
+        next
+      }
+      if (lower ~ /^suites:[[:space:]]*/) {
+        value=$0
+        sub(/^[^:]*:/, "", value)
+        if (tolower(value) ~ pattern) suite_match=1
+        in_suites=1
+        next
+      }
+      if ($0 ~ /^[[:space:]]/) {
+        if (in_suites && lower ~ pattern) suite_match=1
+        next
+      }
+      in_suites=0
+    }
+    END {
+      finish_stanza()
+      exit !found
+    }
+  ' "$file"
+}
+
 has_sid_source() {
-  grep -qE '^Suites:.*\bsid\b|^[[:space:]]*deb[[:space:]].*[[:space:]]sid([[:space:]]|$)' "$1"
+  has_deb822_suite "$1" '(^|[[:space:]])(sid|unstable)([[:space:]]|$)' && return 0
+  grep -qE '^[[:space:]]*deb[[:space:]].*[[:space:]](sid|unstable)([[:space:]]|$)' "$1"
 }
 
 has_stable_source() {
-  grep -qE '^Suites:.*\b(trixie|bookworm|bullseye|stable|testing|forky)\b|^[[:space:]]*deb[[:space:]].*[[:space:]](trixie|bookworm|bullseye|stable|testing|forky)([[:space:]]|$)' "$1"
+  has_deb822_suite "$1" '(^|[[:space:]])(trixie|bookworm|bullseye|stable|testing|forky)([[:space:]]|$)' && return 0
+  grep -qE '^[[:space:]]*deb[[:space:]].*[[:space:]](trixie|bookworm|bullseye|stable|testing|forky)([[:space:]]|$)' "$1"
 }
 
 sid_only=1
