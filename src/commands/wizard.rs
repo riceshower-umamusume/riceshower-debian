@@ -475,10 +475,10 @@ pub(super) fn wizard(
         );
     }
 
-    let (components, profiles, greeter, selected_apps) = if yes {
+    let (components, profiles, greeter, selected_apps, cloudflare_dns) = if yes {
         let components = manifest.ecosystem.components.clone();
         let greeter = components.iter().any(|id| id == "noctalia-greeter");
-        (components, Vec::new(), greeter, Vec::new())
+        (components, Vec::new(), greeter, Vec::new(), true)
     } else {
         let component_choices = manifest
             .ecosystem
@@ -523,7 +523,7 @@ pub(super) fn wizard(
             .map(|choice| choice.value == "all")
             .collect::<Vec<_>>();
         let selected = multi_select(
-            "2/3 · Select software profiles",
+            "2/4 · Select software profiles",
             &profile_choices,
             &profile_defaults,
         )?
@@ -548,7 +548,7 @@ pub(super) fn wizard(
             })
             .collect::<Vec<_>>();
         let selected = multi_select(
-            "3/3 · Optional applications",
+            "3/4 · Optional applications",
             &app_choices,
             &vec![false; app_choices.len()],
         )?
@@ -557,7 +557,19 @@ pub(super) fn wizard(
             .into_iter()
             .map(|i| app_choices[i].value.clone())
             .collect::<Vec<_>>();
-        (components, profiles, greeter, selected_apps)
+        let network_choices = vec![Choice {
+            value: "cloudflare-doh".to_string(),
+            label: "Cloudflare DNS-over-HTTPS".to_string(),
+            description: "dnscrypt-proxy · Quad9 DoH failover · systemd-resolved".to_string(),
+        }];
+        let network_selected = multi_select(
+            "4/4 · Network privacy and DNS",
+            &network_choices,
+            &[true],
+        )?
+        .context("wizard cancelled")?;
+        let cloudflare_dns = network_selected.contains(&0);
+        (components, profiles, greeter, selected_apps, cloudflare_dns)
     };
 
     let profile_summary = if profiles.is_empty() {
@@ -574,6 +586,7 @@ pub(super) fn wizard(
     println!("Selected profiles: {profile_summary}");
     println!("Greeter: {}", if greeter { "yes" } else { "no" });
     println!("Optional apps: {app_summary}");
+    println!("Cloudflare DoH DNS: {}", if cloudflare_dns { "enabled" } else { "skipped" });
 
     let options = super::install::InstallOptions {
         requested: &components,
