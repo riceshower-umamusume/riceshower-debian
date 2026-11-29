@@ -54,7 +54,7 @@ pub fn apply(runner: &dyn Runner, dry_run: bool) -> Result<()> {
 pub fn cloudflare_config() -> &'static str {
     r#"# Managed by riceshower-debian: Cloudflare DoH
 # Cloudflare and Quad9 are encrypted upstreams; unhealthy resolvers are excluded automatically.
-# Bootstrap resolvers are used only to discover/refresh encrypted resolver metadata.
+# Static stamps include resolver IPs, so startup does not depend on plaintext DNS bootstrap.
 server_names = ['cloudflare', 'quad9-doh-ip4-port443-nofilter-pri']
 listen_addresses = ['127.0.2.1:53']
 max_clients = 250
@@ -67,21 +67,19 @@ require_dnssec = false
 require_nolog = true
 require_nofilter = true
 disabled_server_names = []
-bootstrap_resolvers = ['1.1.1.1:53', '1.0.0.1:53']
 ignore_system_dns = true
-netprobe_timeout = 60
-netprobe_address = '1.1.1.1:53'
+netprobe_timeout = 15
+netprobe_address = '1.1.1.1:443'
 timeout = 5000
 keepalive = 30
 cache = true
 
-[sources]
-  [sources.'public-resolvers']
-  urls = ['https://raw.githubusercontent.com/DNSCrypt/dnscrypt-resolvers/master/v3/public-resolvers.md', 'https://download.dnscrypt.info/resolvers-list/v3/public-resolvers.md']
-  cache_file = '/var/cache/dnscrypt-proxy/public-resolvers.md'
-  minisign_key = 'RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3'
-  refresh_delay = 72
-  prefix = ''
+[static]
+  [static.'cloudflare']
+  stamp = 'sdns://AgcAAAAAAAAABzEuMC4wLjEAEmRucy5jbG91ZGZsYXJlLmNvbQovZG5zLXF1ZXJ5'
+
+  [static.'quad9-doh-ip4-port443-nofilter-pri']
+  stamp = 'sdns://AgYAAAAAAAAACDkuOS45LjEwILAZIHRLu3bJqwU-AeB7fgUORz0g95976kNfr-Q8nSQvE2RuczEwLnF1YWQ5Lm5ldDo0NDMKL2Rucy1xdWVyeQ'
 "#
 }
 
@@ -350,6 +348,9 @@ mod tests {
         );
         assert!(config.contains("doh_servers = true"));
         assert!(config.contains("listen_addresses = ['127.0.2.1:53']"));
-        assert!(!config.contains("fallback_resolvers"));
+        assert!(config.contains("[static.'cloudflare']"));
+        assert!(config.contains("[static.'quad9-doh-ip4-port443-nofilter-pri']"));
+        assert!(!config.contains("bootstrap_resolvers"));
+        assert!(!config.contains("[sources]"));
     }
 }
