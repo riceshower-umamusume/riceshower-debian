@@ -46,6 +46,17 @@ write_upstreams() {
     mv -f "$upstream_tmp" "$UPSTREAMS"
 }
 
+if [ "$MODE" = "initialize" ]; then
+    attempt=1
+    while [ "$attempt" -le 5 ]; do
+        if probe "$PRIMARY" || probe "$SECONDARY"; then
+            break
+        fi
+        sleep 2
+        attempt=$((attempt + 1))
+    done
+fi
+
 old="$(read_state || true)"
 successes="$(read_successes || printf '0')"
 case "$successes" in ''|*[!0-9]*) successes=0 ;; esac
