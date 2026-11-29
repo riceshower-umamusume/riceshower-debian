@@ -274,7 +274,10 @@ fn ensure_source(runner: &dyn Runner) -> Result<String> {
         }
         let output = runner.run("touch", &[&build_marker])?;
         if !output.success {
-            bail!("recording the successful zapret2 build failed: {}", output.stderr.trim());
+            bail!(
+                "recording the successful zapret2 build failed: {}",
+                output.stderr.trim()
+            );
         }
     }
     Ok(release)
@@ -525,7 +528,8 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
                     output.stderr.trim()
                 );
             }
-            if fs::read_to_string(DOH_EXCLUDE).is_ok_and(|content| content == "1.0.0.1\n9.9.9.10\n") {
+            if fs::read_to_string(DOH_EXCLUDE).is_ok_and(|content| content == "1.0.0.1\n9.9.9.10\n")
+            {
                 let output = runner.run("rm", &["-f", DOH_EXCLUDE])?;
                 if !output.success {
                     bail!(
