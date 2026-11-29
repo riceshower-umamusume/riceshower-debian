@@ -81,7 +81,16 @@ pub(super) fn uninstall_plan(distro: &DistroManifest, dry_run: bool, purge: bool
             failures.push(format!("{file}: {}", output.stderr.trim()));
         }
     }
-    let dns_preserved = dns::uninstall(&sudo)?;
+    let dns_tracked = saved.packages.iter().any(|package| {
+        package == "dnscrypt-proxy"
+            || package == "dnsmasq-base"
+            || package == "systemd-resolved"
+    });
+    let dns_preserved = if dns_tracked || dns::is_installed() {
+        dns::uninstall(&sudo)?
+    } else {
+        false
+    };
     let zapret_tracked = saved.packages.iter().any(|package| {
         package == "libnetfilter-queue-dev" || package == "libluajit-5.1-dev"
     });
