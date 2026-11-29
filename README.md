@@ -75,16 +75,16 @@ cd riceshower-debian
 # Cài tất cả component mặc định và cả ba profile
 ./install.sh install --yes
 
-# Tùy chọn: cài thêm binary Noctalia Greeter
+# CLI không tương tác: bật Greeter rõ ràng để chọn greetd làm display manager
 ./install.sh install --yes --greeter
 
-# Tùy chọn: build từ HEAD mới nhất của upstream main và lưu pin sau khi deploy thành công
+# Build từ HEAD mới nhất của upstream main và lưu pin sau khi deploy thành công
 ./install.sh install --yes --greeter --latest
 ```
 
 Lệnh `./install.sh` hoặc `./install.sh wizard` mở TUI tương tác bằng bàn phím: chọn component trong toàn bộ hệ sinh thái Noctalia (bao gồm Greeter), profile và ứng dụng tùy chọn. Mặc định cả 5 component Noctalia đều được tick; bỏ tick Greeter nếu không muốn cài màn hình đăng nhập. Dùng ↑/↓ để di chuyển, Space để bật/tắt, Enter để tiếp tục, `a`/`n` để chọn/bỏ chọn tất cả và `q` để hủy. Wizard hiển thị kế hoạch trước khi hỏi xác nhận cài đặt. App catalog vẫn mặc định không được chọn.
 
-`./install.sh --dry-run` mở cùng TUI và chỉ kiểm tra/in kế hoạch. `./install.sh --yes` dùng mặc định đã tài liệu hóa (tất cả component trừ Greeter, profile `all`, không cài app tùy chọn) mà không hỏi tương tác. Lệnh `install --yes` vẫn là đường CLI không tương tác.
+`./install.sh --dry-run` mở cùng TUI và chỉ kiểm tra/in kế hoạch. `./install.sh --yes` dùng mặc định đã tài liệu hóa cho Wizard (cả 5 component, profile `all`, không cài app tùy chọn). Với lệnh CLI `install --yes`, dùng `--greeter` để yêu cầu cài Greeter và chuyển greetd thành display manager mặc định.
 
 ## Repo cài những gì
 
@@ -257,7 +257,7 @@ Nếu Umbriel đang chạy, lệnh hardware đọc output/mode từ `umbriel out
 
 ## Greeter, greetd và đăng nhập
 
-Noctalia Greeter là component tùy chọn:
+Noctalia Greeter được chọn mặc định trong Wizard và có thể bỏ tick. Với lệnh CLI không tương tác, thêm `--greeter` để cài Greeter:
 
 ```bash
 ./install.sh install --dry-run --greeter
@@ -270,11 +270,11 @@ Component Greeter khai báo runtime packages `greetd` và `dbus` trên cả Debi
 2. Merge `command` và `user` vào section `[default_session]` của `/etc/greetd/config.toml`. Các section khác và tài khoản greeter hiện có được giữ nguyên. File cũ được backup trước khi thay đổi.
 3. Tạo tmpfiles rule và `/var/lib/noctalia-greeter` với quyền `0750`, owner/group theo tài khoản greetd đang dùng. Nếu helper `noctalia-greeter-apply-appearance` có sẵn, installer gọi helper để khởi tạo state.
 4. Phát hiện display manager đang được trỏ bởi `display-manager.service`; nếu đó là manager khác greetd, installer disable manager cũ cho lần boot tiếp theo.
-5. Đặt systemd default target thành `graphical.target` nếu cần và enable `greetd.service`.
+5. Đặt systemd default target thành `graphical.target`, enable `greetd.service` và xác minh `display-manager.service` thực sự trỏ tới `greetd.service`. Nếu xác minh thất bại, installer disable greetd và cố gắng khôi phục DM/default target cũ.
 
 Installer không stop display manager đang chạy và không cắt phiên desktop hiện tại; thay đổi login manager có hiệu lực sau khi reboot. Installer không tự sửa PAM và không disable các getty TTY. Nếu cấu hình greetd hoặc service không hợp lệ, lệnh sẽ báo lỗi thay vì tuyên bố cài thành công. Giữ một TTY hoặc shell quản trị dự phòng trong lần chuyển display manager đầu tiên.
 
-Mặc định installer bỏ qua Noctalia Greeter và không thay đổi display manager. Dùng `./install.sh doctor` để xem command greetd, trạng thái service và default target khi component Greeter đã được ghi nhận trong state.
+Wizard mặc định chọn Noctalia Greeter; bỏ tick để không cài hoặc không đổi display manager. Khi Greeter được chọn, greetd là display manager mặc định cho lần boot tiếp theo. Dùng `./install.sh doctor` để xem command greetd, trạng thái service và default target.
 
 ## Quản lý ứng dụng tùy chọn
 
@@ -431,7 +431,7 @@ Các file manifest/profile là nguồn chuẩn cho danh sách package và depend
 - Build source upstream có rủi ro tương thích theo thời gian. Cài đặt mặc định dùng SHA pin; `install --latest` chỉ ghi pin mới sau khi deploy thành công.
 - Cài đặt đầy đủ cần mạng, thời gian build và dung lượng đáng kể.
 - GPU detection hiện chọn vendor đầu tiên tìm thấy; máy hybrid/multi-GPU cần xem trước package plan.
-- `--greeter` cấu hình greetd cho lần boot tiếp theo, nhưng không tự sửa PAM và không disable các getty TTY.
+- Khi Greeter được chọn, greetd được đặt làm display manager mặc định cho lần boot tiếp theo; phiên DM hiện tại không bị dừng. Installer không sửa PAM và không disable các getty TTY.
 - `config` có thể thay dotfiles, login shell và DNS drop-in; đọc các file trong `dotfiles/files/` trước khi áp dụng.
 - Noctalia config hiện bật telemetry và external IP feature theo file cấu hình mặc định của repo.
 - App catalog có thể thêm third-party APT source và keyring; chỉ cài ứng dụng mà bạn tin cậy.

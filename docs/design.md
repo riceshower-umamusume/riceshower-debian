@@ -33,8 +33,11 @@ Tài liệu này ghi các quyết định đã chốt cho repo mới. Repo cũ v
 
 - Mặc định là wizard; `--yes` chạy hoàn toàn tự động với default đã ghi trong README.
 - Sudo một lần qua kitty popup nếu có; fallback terminal.
-- Trong Wizard, Greeter được chọn mặc định cùng hệ sinh thái; người dùng có thể bỏ tick. CLI không tương tác vẫn yêu cầu `--greeter`. Không tự đổi display manager, không bật
-  greetd/Noctalia Greeter, không disable getty.
+- Trong Wizard, Greeter được chọn mặc định cùng hệ sinh thái; người dùng có thể bỏ tick.
+  Khi Greeter được chọn, greetd trở thành display manager mặc định cho lần boot tiếp theo:
+  disable DM cũ (nếu có), đặt `graphical.target`, enable greetd và xác minh alias
+  `display-manager.service`. Không stop phiên DM hiện tại, không sửa PAM của Debian,
+  không disable getty và không cấp group `input`.
 - Không tự migrate/xoá bản Noctalia cũ ở `/usr` trên host hiện tại. Test v1 trên VM
   sạch Debian stable/testing/sid.
 

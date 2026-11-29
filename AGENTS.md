@@ -25,8 +25,13 @@ before broad file reading; run `codegraph sync` after structural changes. Never 
   do not silently reintroduce a lockfile-only install without the user's decision.
 - **Prefix**: components `/usr/local`; stable-only private dependencies
   `/opt/noctalia/deps`. Never overwrite `/usr` system libraries.
-- **Do not auto-switch the display manager.** Greeter configuration is opt-in through
-  `--greeter`; never grant the `input` group; handle getty/PAM explicitly.
+- **Greeter/display manager.** The target is Debian minimal without a DE/DM. When
+  Noctalia Greeter is selected, configure greetd as the default display manager for
+  the next boot, disable any previous DM for the next boot, and select
+  `graphical.target`. Do not stop the currently running DM/session. Verify that
+  `display-manager.service` resolves to `greetd.service`; roll back enable/default
+  target changes if verification fails. Never grant the `input` group; preserve
+  Debian PAM files and keep getty TTYs available.
 - **No third-party repositories**, no `--nogpgcheck`, no kernel/GPU/bootloader changes.
 - **Wizard + `--yes`.** The default flow is interactive; `--yes` must use documented
   defaults and still show the sudo action. Do not make silent destructive choices.

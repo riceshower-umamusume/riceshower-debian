@@ -119,7 +119,22 @@ pub fn configure(runner: &dyn Runner, dry_run: bool) -> Result<()> {
             .context("enabling greetd failed; attempted to restore the previous display manager");
     }
 
-    println!("Noctalia Greeter configured; greetd is enabled for the next boot.");
+    let selected_dm = display_manager_unit(runner)?;
+    if selected_dm.as_deref() != Some("greetd.service") {
+        let _ = runner.run("systemctl", &["disable", "greetd.service"]);
+        if let Some(unit) = &old_dm {
+            let _ = runner.run("systemctl", &["enable", unit]);
+        }
+        if old_target != "graphical.target" {
+            let _ = runner.run("systemctl", &["set-default", &old_target]);
+        }
+        bail!(
+            "greetd was enabled but display-manager.service does not resolve to greetd.service (detected: {}). The previous display manager/default target were restored where possible; check the installed Debian greetd package version and systemd unit aliases",
+            selected_dm.as_deref().unwrap_or("not configured")
+        );
+    }
+
+    println!("Noctalia Greeter configured; greetd is the selected display manager for the next boot.");
     Ok(())
 }
 
