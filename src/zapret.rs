@@ -279,6 +279,13 @@ fn ensure_source(runner: &dyn Runner) -> Result<String> {
     Ok(release)
 }
 
+fn stop_managed_runtime(runner: &dyn Runner) {
+    if exists(runner, CURRENT).unwrap_or(false) {
+        let script = format!("{CURRENT}/init.d/sysv/zapret2");
+        let _ = runner.run("env", &["ZAPRET_RW=/etc/zapret2", &script, "stop"]);
+    }
+}
+
 fn ensure_current_link(runner: &dyn Runner, release: &str) -> Result<()> {
     if exists(runner, CURRENT)? {
         let current = runner.run("readlink", &["-f", CURRENT])?;
@@ -437,6 +444,7 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
             "systemctl",
             &["disable", "--now", "riceshower-zapret2.service"],
         );
+        stop_managed_runtime(runner);
         let rollback = restore_snapshots(runner, &snapshots);
         let _ = runner.run("systemctl", &["daemon-reload"]);
         return match rollback {
@@ -468,6 +476,7 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
     if !output.success {
         bail!("stopping zapret2 failed: {}", output.stderr.trim());
     }
+    stop_managed_runtime(runner);
     let mut preserved = false;
     match fs::read_to_string(UNIT) {
         Ok(current) if current == unit_content() => {
