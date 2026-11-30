@@ -11,6 +11,7 @@ mkdir -p "$BIN" "$RUN"
 export RICESHOWER_DNS_RUN_DIR="$RUN"
 export RICESHOWER_DNS_DIG_BIN="$BIN/dig"
 export DNSMASQ_INACTIVE_FILE="$TMP/dnsmasq-inactive"
+export DNSMASQ_ACTIVATING_FILE="$TMP/dnsmasq-activating"
 export FAIL_PRIMARY_FILE="$TMP/fail-primary"
 export FAIL_SECONDARY_FILE="$TMP/fail-secondary"
 export FAIL_RESTART_FILE="$TMP/fail-restart"
@@ -39,8 +40,14 @@ MOCK
 cat > "$BIN/systemctl" <<'MOCK'
 #!/bin/sh
 case "$1" in
-    is-active)
-        [ ! -f "$DNSMASQ_INACTIVE_FILE" ]
+    show)
+        if [ -f "$DNSMASQ_ACTIVATING_FILE" ]; then
+            printf 'activating\\n'
+        elif [ -f "$DNSMASQ_INACTIVE_FILE" ]; then
+            printf 'inactive\\n'
+        else
+            printf 'active\\n'
+        fi
         ;;
     restart)
         [ "${2:-}" = "--no-block" ] || {
@@ -110,6 +117,13 @@ assert_eq quad9 "$(state_upstream)" "second recovery probe stays on Quad9"
 assert_eq 2 "$(state_successes)" "second recovery probe increments counter"
 run_monitor
 assert_eq cloudflare "$(state_upstream)" "third recovery probe returns to primary"
+
+# An activating dnsmasq must not be restarted while ExecStartPre is running.
+: > "$DNSMASQ_ACTIVATING_FILE"
+: > "$SYSTEMCTL_LOG"
+run_monitor
+[ ! -s "$SYSTEMCTL_LOG" ]
+rm -f "$DNSMASQ_ACTIVATING_FILE"
 
 # An inactive dnsmasq must be retried even when the selected upstream is unchanged.
 : > "$DNSMASQ_INACTIVE_FILE"
