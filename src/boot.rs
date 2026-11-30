@@ -433,7 +433,7 @@ fn partition_of(source: &str) -> Option<(String, String)> {
 
 #[cfg(test)]
 mod tests {
-    use super::partition_of;
+    use super::{partition_of, validate_efi_mount};
 
     #[test]
     fn nvme_partition() {
