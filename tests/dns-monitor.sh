@@ -42,11 +42,11 @@ cat > "$BIN/systemctl" <<'MOCK'
 case "$1" in
     show)
         if [ -f "$DNSMASQ_ACTIVATING_FILE" ]; then
-            printf 'activating\\n'
+            printf 'activating\n'
         elif [ -f "$DNSMASQ_INACTIVE_FILE" ]; then
-            printf 'inactive\\n'
+            printf 'inactive\n'
         else
-            printf 'active\\n'
+            printf 'active\n'
         fi
         ;;
     restart)
