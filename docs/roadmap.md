@@ -78,7 +78,9 @@ Các mục còn lại: app build-from-source, login/greeter thật, release có 
 - [x] Active health monitor probe trực tiếp hai upstream; failover, 3-success recovery và fail-closed.
 - [x] systemd timer 30 giây, trạng thái runtime và hiển thị trong `doctor`.
 - [x] Tùy biến Private DoH bằng DNS stamp trong instance primary; installer giữ file người dùng đã chỉnh.
-- [x] ShellCheck, cargo fmt/clippy/test/build và CI matrix Debian 13/testing/sid cho nhánh monitor đã pass.
+- [x] ShellCheck, cargo fmt, cargo check, clippy, test, build và CI matrix Debian 13/testing/sid.
+- [x] Regression tests test-first cho deadlock khi restart dnsmasq, recovery khi service inactive và đối số `--initialize`.
+- [x] Shell integration tests cho failover Cloudflare → Quad9, fail-closed, 3-probe recovery, retry khi restart lỗi và kiểm tra A/AAAA.
 - [ ] Thiết kế strict DNS egress policy: xử lý DNS per-link từ DHCP, NetworkManager, VPN và IPv6 mà không phá split DNS; cần lựa chọn rõ giữa strict no-leak và tương thích mạng doanh nghiệp.
 - [ ] Kiểm thử thật: SERVFAIL, timeout, DNSSEC, reconnect mạng, reboot, split DNS/VPN và đồng thời bật Zapret2.
 - [ ] Xác minh uninstall/rollback khi monitor timer đang chạy và khi upstream offline.
