@@ -258,7 +258,7 @@ Tính năng tạo riêng nftables table `inet riceshower_dns_egress`, chỉ xử
 
 **Không bật trên mạng doanh nghiệp/VPN hoặc split DNS.** Preflight từ chối khi DHCP/VPN cấp DNS hoặc routing domain per-link. Guard polling có độ trễ tối đa theo chu kỳ; nó không thể bảo đảm zero-window khi VPN/DHCP xuất hiện đột ngột, vì vậy đây không phải giải pháp an toàn cho laptop thường xuyên roaming giữa các mạng. Hãy tắt strict mode trước khi kết nối VPN hoặc dùng mạng có split DNS.
 
-Giới hạn: không chặn DoH/DoQ chạy trên HTTPS/QUIC, không kiểm soát DNS forwarded/container traffic, không ngăn ứng dụng dùng resolver DoH riêng. Đây là chặn egress DNS cổ điển/DoT của host, không phải chứng nhận “không rò DNS” tuyệt đối. Nếu guard không chạy hoặc topology không rõ, tính năng ưu tiên rollback thay vì tiếp tục giữ firewall block.
+Giới hạn: không chặn DoH trên HTTPS/443 hoặc DoQ dùng cổng khác 853, không kiểm soát DNS forwarded/container traffic, không ngăn ứng dụng dùng resolver DoH riêng. Đây là chặn egress DNS cổ điển/DoT của host, không phải chứng nhận “không rò DNS” tuyệt đối. Nếu guard không chạy hoặc topology không rõ, tính năng ưu tiên rollback thay vì tiếp tục giữ firewall block.
 
 **Phân biệt quan trọng:** NXDOMAIN và NOERROR/NODATA là câu trả lời DNS hợp lệ, không phải lỗi upstream. Health monitor kiểm tra khả năng phân giải độc lập với câu trả lời của truy vấn ứng dụng; vì vậy một upstream có thể trả lời SERVFAIL cho một tên miền riêng mà vẫn vượt qua probe `example.com`. Đây là health-based failover, không phải kiểm tra chính sách/độ đúng của mọi domain.
 
