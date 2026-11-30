@@ -101,6 +101,8 @@ pub fn install_plan(requested: &[ManagerId]) -> Result<Vec<PackageAction>> {
         actions.push(PackageAction::ConfigureNixMultiUser);
     }
     if selected.contains(&ManagerId::Kiri) {
+        actions.push(PackageAction::InstallAptPackage("curl".into()));
+        actions.push(PackageAction::InstallAptPackage("ca-certificates".into()));
         actions.push(PackageAction::InstallKiri);
         actions.push(PackageAction::ConfigureKiri);
     }
