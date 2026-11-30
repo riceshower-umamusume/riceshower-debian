@@ -1269,12 +1269,10 @@ mod tests {
 
     #[test]
     fn dns_monitor_accepts_systemd_execstartpre_initialize_argument() {
-        assert!(DNS_MONITOR_SCRIPT.contains(
-            "[ \"$MODE\" = \"--initialize\" ] && MODE=\"initialize\""
-        ));
-        assert!(DNS_MONITOR_SCRIPT.contains(
-            "RICESHOWER_DNS_RUN_DIR:-/run"
-        ));
+        assert!(
+            DNS_MONITOR_SCRIPT.contains("[ \"$MODE\" = \"--initialize\" ] && MODE=\"initialize\"")
+        );
+        assert!(DNS_MONITOR_SCRIPT.contains("RICESHOWER_DNS_RUN_DIR:-/run"));
     }
 
     #[test]
