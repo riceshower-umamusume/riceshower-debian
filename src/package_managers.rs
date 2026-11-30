@@ -99,6 +99,7 @@ pub fn install_plan(requested: &[ManagerId]) -> Result<Vec<PackageAction>> {
         // AppImage is a portable executable format, not a repository-backed
         // package manager. Install the Debian FUSE 2 compatibility library for
         // older AppImages; newer ones can carry their own FUSE runtime.
+        actions.push(PackageAction::InstallAptPackage("fuse3".into()));
         actions.push(PackageAction::InstallAptPackage("libfuse2t64".into()));
         actions.push(PackageAction::CreateUserDirectory("Applications".into()));
     }
