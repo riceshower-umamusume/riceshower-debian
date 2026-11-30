@@ -30,11 +30,8 @@ pub fn boot(
     if !disk.is_absolute() {
         bail!("--disk must be an absolute block device, e.g. /dev/nvme0n1");
     }
-    if uefi && !efi_dir.is_dir() {
-        bail!(
-            "UEFI detected but {} is not mounted; mount the ESP there (or pass --efi-dir)",
-            efi_dir.display()
-        );
+    if uefi {
+        validate_efi_mount(&runner, efi_dir)?;
     }
     let mut packages = vec!["os-prober".to_string(), "curl".to_string()];
     if uefi {
@@ -317,6 +314,51 @@ fn configure_grub_wallpaper(
         defaults: backup,
         wallpaper: wallpaper_exists.then_some(wallpaper_backup),
     }))
+}
+
+fn validate_efi_mount(runner: &dyn Runner, efi_dir: &Path) -> Result<()> {
+    let path = efi_dir
+        .to_str()
+        .context("EFI mount path is not valid UTF-8")?;
+    if !efi_dir.is_absolute() {
+        bail!("EFI mount path must be absolute: {}", efi_dir.display());
+    }
+
+    let output = runner.run(
+        "findmnt",
+        &[
+            "--noheadings",
+            "--output",
+            "SOURCE,FSTYPE",
+            "--mountpoint",
+            path,
+        ],
+    )?;
+    if !output.success {
+        bail!(
+            "UEFI detected but {} is not an exact mountpoint; mount the EFI System Partition there",
+            efi_dir.display()
+        );
+    }
+
+    let fields = output.stdout.split_whitespace().collect::<Vec<_>>();
+    if fields.len() != 2 || !fields[0].starts_with("/dev/") {
+        bail!(
+            "could not identify a block-device EFI System Partition mounted at {}",
+            efi_dir.display()
+        );
+    }
+    if !matches!(
+        fields[1].to_ascii_lowercase().as_str(),
+        "vfat" | "fat" | "fat12" | "fat16" | "fat32" | "msdos"
+    ) {
+        bail!(
+            "EFI partition at {} uses unsupported filesystem '{}'; an ESP must use FAT",
+            efi_dir.display(),
+            fields[1]
+        );
+    }
+    Ok(())
 }
 
 fn detect_root_disk(runner: &dyn Runner) -> Result<PathBuf> {
