@@ -34,7 +34,6 @@ pub enum PackageAction {
     ConfigureNixMultiUser,
     InstallKiri,
     ConfigureKiri,
-    CreateContainer(String),
 }
 
 /// The default wizard selection requested by the user.
@@ -312,7 +311,7 @@ mod tests {
         ] {
             assert!(selected.contains(&manager));
         }
-        assert!(!selected.contains(&ManagerId::Kiri) || selected.len() == 5);
+        assert_eq!(selected.len(), 5);
     }
 
     #[test]
@@ -349,7 +348,7 @@ mod tests {
         let selected = parse_selection(&["kiri".into()]).unwrap();
         assert!(selected.contains(&ManagerId::Apt));
         assert!(selected.contains(&ManagerId::Kiri));
-        assert!(!selected.contains(&ManagerId::Podman));
+        assert!(!candidates_contain_podman_or_distrobox(&install_plan(&selected).unwrap()));
     }
 
     #[test]
