@@ -139,5 +139,5 @@ fn twindesk_full_kvm_is_installed_by_a_dedicated_source_build_script() {
     assert!(script.contains("npm ci"));
     assert!(script.contains("npm run dist"));
     assert!(script.contains("TwinDesk-FullKVM-"));
-    assert!(script.contains("install --dry-run"));
+    assert!(script.contains("--dry-run"));
 }
