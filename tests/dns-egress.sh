@@ -84,7 +84,7 @@ printf 'clean\n' > "$RESOLVECTL_MODE"
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
 assert_contains() { grep -Fq -- "$2" "$1" || fail "expected '$2' in $1"; }
-assert_not_contains() { ! grep -Fq "$2" "$1" || fail "did not expect '$2' in $1"; }
+assert_not_contains() { ! grep -Fq -- "$2" "$1" || fail "did not expect '$2' in $1"; }
 
 # Clean, resolved-only host can explicitly opt in.
 sh "$SCRIPT" enable
