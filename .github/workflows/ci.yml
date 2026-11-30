@@ -26,7 +26,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: sudo apt-get update && sudo apt-get install -y shellcheck
-      - run: shellcheck install.sh scripts/upgrade-to-sid.sh scripts/riceshower-dns-monitor
+      - run: shellcheck install.sh scripts/upgrade-to-sid.sh scripts/riceshower-dns-monitor tests/dns-monitor.sh
+      - run: sh tests/dns-monitor.sh
 
   debian:
     name: Debian ${{ matrix.image }}
