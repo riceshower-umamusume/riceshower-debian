@@ -11,6 +11,7 @@ pub mod dotfiles;
 pub mod greetd;
 pub mod hardware;
 pub mod manifest;
+pub mod package_managers;
 mod plan;
 mod preflight;
 mod private;
