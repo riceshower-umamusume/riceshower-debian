@@ -191,6 +191,11 @@ pub(super) fn install_plan(
         if options.zapret2 {
             crate::zapret::install(&SudoRunner::new(SystemRunner), true)?;
         }
+        crate::package_managers::install(
+            &[crate::package_managers::ManagerId::Apt],
+            true,
+            &SystemRunner,
+        )?;
         if !options.no_greeter {
             println!("dry-run: would configure greetd, switch to graphical.target and enable Noctalia Greeter");
         }
