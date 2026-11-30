@@ -29,10 +29,9 @@ fn zram_is_part_of_the_base_install_and_uses_debian_systemd_generator() {
         action,
         PackageAction::InstallAptPackage(name) if name == "systemd-zram-generator"
     )));
-    assert!(plan.iter().any(|action| matches!(
-        action,
-        PackageAction::ConfigureZram
-    )));
+    assert!(plan
+        .iter()
+        .any(|action| matches!(action, PackageAction::ConfigureZram)));
 }
 
 #[test]
