@@ -175,7 +175,7 @@ NFT
     fi
     log "enabled: host OUTPUT TCP/UDP 53 and 853 are blocked except loopback"
     log "a 5-second guard rolls back on per-link DNS or routing domains; this is not instantaneous"
-    log "DoH/DoQ and forwarded/container traffic are outside this policy"
+    log "DoH over HTTPS/443, custom-port DoQ and forwarded/container traffic are outside this policy"
     trap - EXIT HUP INT TERM
 }
 
