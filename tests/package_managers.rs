@@ -49,6 +49,7 @@ fn install_plan_uses_debian_packages_and_never_docker() {
         .collect::<Vec<_>>();
     for package in [
         "flatpak",
+        "fuse3",
         "libfuse2t64",
         "nix-bin",
         "nix-setup-systemd",
