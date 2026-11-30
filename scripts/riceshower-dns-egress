@@ -39,6 +39,7 @@ has_nonempty_link_values() {
 }
 
 preflight() {
+    command -v "$NFT" >/dev/null 2>&1 || die "nft command is unavailable; refusing strict mode"
     dns_output="$("$RESOLVECTL" dns 2>/dev/null)" || die "cannot inspect systemd-resolved per-link DNS; refusing strict mode"
     domain_output="$("$RESOLVECTL" domain 2>/dev/null)" || die "cannot inspect systemd-resolved routing domains; refusing strict mode"
 
@@ -199,6 +200,9 @@ NFT
 
 disable_guard() {
     require_root
+    if [ -f "$ENABLED" ]; then
+        command -v "$NFT" >/dev/null 2>&1 || die "nft command is unavailable; preserving opt-in state so rollback can be retried"
+    fi
     if [ -f "$ENABLED" ]; then
         remove_owned_table
         remove_guard_units
