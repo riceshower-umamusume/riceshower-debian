@@ -128,6 +128,19 @@ pub fn detect_gpu(drm_root: &Path) -> GpuVendor {
         .unwrap_or(GpuVendor::Unknown)
 }
 
+pub fn recommended_packages_for_devices(devices: &[GpuDevice]) -> Vec<&'static str> {
+    let mut packages = Vec::new();
+    for device in devices {
+        for package in device.vendor.recommended_packages() {
+            if !packages.contains(package) {
+                packages.push(*package);
+            }
+        }
+    }
+    packages.sort_unstable();
+    packages
+}
+
 /// Detect display-class PCI devices first, even when no DRM card was created.
 /// DRM sysfs is used to enrich the PCI result and as a fallback on non-PCI systems.
 pub fn detect_gpu_devices(drm_root: &Path, pci_root: &Path) -> Vec<GpuDevice> {
