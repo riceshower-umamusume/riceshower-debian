@@ -63,6 +63,7 @@ dotfiles/display. Install Noctalia vẫn là lệnh `install` riêng vì cần q
 - Monitor dùng restart không chặn (`systemctl restart --no-block`) để không deadlock với `ExecStartPre` lấy cùng khóa; nếu dnsmasq inactive, chu kỳ kế tiếp sẽ thử khởi động lại.
 - Private DoH được cấu hình bằng DNS stamp trong file instance primary; file đã chỉnh sửa được installer bảo toàn.
 - Zapret2 phải loại trừ IP DoH khỏi NFQUEUE, hoặc người dùng chủ động tinh chỉnh chiến lược theo ISP.
+- Strict DNS egress là script opt-in riêng, không tham gia install plan: `scripts/riceshower-dns-egress`. Chỉ thêm nftables table `inet riceshower_dns_egress` cho OUTPUT, allow loopback, drop TCP/UDP 53 và 853 (IPv4/IPv6); không flush ruleset. Preflight/guard từ chối per-link DNS, routing domains hoặc resolver state không đọc được. Guard timer 5 giây rollback table riêng khi topology thay đổi; có độ trễ nên không cam kết zero-window khi VPN/DHCP vừa kết nối. Không hỗ trợ DoH/DoQ hoặc forwarded/container DNS.
 - DNS health monitor chưa được xem là nghiệm thu cho đến khi chạy trên Debian 13/testing/Sid, reboot, reconnect, SERVFAIL và Zapret2 thực tế.
 
 ## 8. Dotfiles, hardware và app catalog
