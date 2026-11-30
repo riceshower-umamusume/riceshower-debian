@@ -121,6 +121,11 @@ pub fn run(cli: Cli) -> Result<()> {
                     cloudflare_dns: true,
                     zapret2,
                 },
+            )?;
+            crate::package_managers::install(
+                &crate::package_managers::default_selection(),
+                dry_run,
+                &SystemRunner,
             )
         }
         Command::Update { latest, profiles } => {
