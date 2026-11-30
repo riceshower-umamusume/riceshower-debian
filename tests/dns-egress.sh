@@ -90,6 +90,7 @@ assert_not_contains() { ! grep -Fq "$2" "$1" || fail "did not expect '$2' in $1"
 sh "$SCRIPT" enable
 [ -f "$STATE/enabled" ] || fail "enable must persist opt-in state"
 [ -f "$UNITS/riceshower-dns-egress-guard.timer" ] || fail "enable must install a guard timer"
+assert_contains "$NFT_LOG" 'table inet riceshower_dns_egress'
 assert_contains "$NFT_LOG" 'meta l4proto { tcp, udp } th dport { 53, 853 }'
 assert_contains "$NFT_LOG" 'oifname "lo" accept'
 
