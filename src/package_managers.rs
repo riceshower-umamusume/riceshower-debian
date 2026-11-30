@@ -105,9 +105,7 @@ pub fn install_plan(requested: &[ManagerId]) -> Result<Vec<PackageAction>> {
         // Debian ships a native systemd integration package. Prefer it over
         // piping an unpinned upstream installer into a shell.
         actions.push(PackageAction::InstallAptPackage("nix-bin".into()));
-        actions.push(PackageAction::InstallAptPackage(
-            "nix-setup-systemd".into(),
-        ));
+        actions.push(PackageAction::InstallAptPackage("nix-setup-systemd".into()));
         actions.push(PackageAction::VerifyNixSystemd);
     }
     if selected.contains(&ManagerId::Podman) {
@@ -141,10 +139,7 @@ fn run(runner: &dyn Runner, program: &str, args: &[&str], context: &str) -> Resu
 }
 
 fn package_installed(runner: &dyn Runner, package: &str) -> Result<bool> {
-    let output = runner.run(
-        "dpkg-query",
-        &["-W", "-f=${db:Status-Abbrev}", package],
-    )?;
+    let output = runner.run("dpkg-query", &["-W", "-f=${db:Status-Abbrev}", package])?;
     Ok(output.success && output.stdout.trim_start().starts_with("ii"))
 }
 
@@ -193,7 +188,12 @@ pub fn install(requested: &[ManagerId], dry_run: bool, runner: &dyn Runner) -> R
         )?;
         let mut args = vec!["--", "apt-get", "install", "-y", "--no-install-recommends"];
         args.extend(missing.iter().copied());
-        run(runner, "sudo", &args, "installing package manager dependencies")?;
+        run(
+            runner,
+            "sudo",
+            &args,
+            "installing package manager dependencies",
+        )?;
     }
 
     for action in plan {
@@ -219,20 +219,18 @@ pub fn install(requested: &[ManagerId], dry_run: bool, runner: &dyn Runner) -> R
                 std::fs::create_dir_all(&directory)
                     .with_context(|| format!("creating {}", directory.display()))?;
             }
-            PackageAction::VerifyNixSystemd => {
-                match runner.run("nix", &["--version"]) {
-                    Ok(output) if output.success => {
-                        println!("Nix available: {}", output.stdout.trim());
-                    }
-                    Ok(output) => {
-                        eprintln!(
-                            "warning: Debian Nix packages installed, but nix CLI verification failed: {}",
-                            output.stderr.trim()
-                        );
-                    }
-                    Err(error) => eprintln!("warning: could not verify Nix CLI: {error:#}"),
+            PackageAction::VerifyNixSystemd => match runner.run("nix", &["--version"]) {
+                Ok(output) if output.success => {
+                    println!("Nix available: {}", output.stdout.trim());
                 }
-            }
+                Ok(output) => {
+                    eprintln!(
+                        "warning: Debian Nix packages installed, but nix CLI verification failed: {}",
+                        output.stderr.trim()
+                    );
+                }
+                Err(error) => eprintln!("warning: could not verify Nix CLI: {error:#}"),
+            },
             PackageAction::ConfigureRootlessPodman => {
                 match runner.run("podman", &["info", "--format", "{{.Host.Security.Rootless}}"]) {
                     Ok(output) if output.success && output.stdout.trim() == "true" => {
@@ -284,12 +282,8 @@ mod tests {
     #[test]
     fn apt_is_mandatory_and_selection_is_deduplicated() {
         assert_eq!(resolve_selection(&[]).unwrap(), vec![ManagerId::Apt]);
-        let selected = resolve_selection(&[
-            ManagerId::Flatpak,
-            ManagerId::Flatpak,
-            ManagerId::Apt,
-        ])
-        .unwrap();
+        let selected =
+            resolve_selection(&[ManagerId::Flatpak, ManagerId::Flatpak, ManagerId::Apt]).unwrap();
         assert_eq!(selected, vec![ManagerId::Apt, ManagerId::Flatpak]);
     }
 
@@ -332,12 +326,7 @@ mod tests {
             fn run(&self, _: &str, _: &[&str]) -> Result<CommandOutput> {
                 panic!("dry-run must not execute commands");
             }
-            fn run_with_stdin(
-                &self,
-                _: &str,
-                _: &[&str],
-                _: &str,
-            ) -> Result<CommandOutput> {
+            fn run_with_stdin(&self, _: &str, _: &[&str], _: &str) -> Result<CommandOutput> {
                 panic!("dry-run must not execute commands");
             }
         }
