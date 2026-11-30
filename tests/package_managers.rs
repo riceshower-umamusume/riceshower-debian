@@ -38,14 +38,24 @@ fn install_plan_uses_debian_packages_and_never_docker() {
         ManagerId::AppImage,
         ManagerId::Nix,
         ManagerId::Distrobox,
-    ]).unwrap();
-    let packages = plan.iter().filter_map(|action| match action {
-        PackageAction::InstallAptPackage(name) => Some(name.as_str()),
-        _ => None,
-    }).collect::<Vec<_>>();
+    ])
+    .unwrap();
+    let packages = plan
+        .iter()
+        .filter_map(|action| match action {
+            PackageAction::InstallAptPackage(name) => Some(name.as_str()),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
     for package in [
-        "flatpak", "nix-bin", "nix-setup-systemd", "podman", "distrobox",
-        "uidmap", "slirp4netns", "fuse-overlayfs",
+        "flatpak",
+        "nix-bin",
+        "nix-setup-systemd",
+        "podman",
+        "distrobox",
+        "uidmap",
+        "slirp4netns",
+        "fuse-overlayfs",
     ] {
         assert!(packages.contains(&package), "missing package {package}");
     }
@@ -55,13 +65,22 @@ fn install_plan_uses_debian_packages_and_never_docker() {
 #[test]
 fn appimage_is_runtime_support_not_a_fake_repository_manager() {
     let plan = install_plan(&[ManagerId::AppImage]).unwrap();
-    assert!(plan.iter().any(|action| matches!(action, PackageAction::CreateUserDirectory(path) if path == "Applications")));
-    assert!(!plan.iter().any(|action| matches!(action, PackageAction::InstallAptPackage(_))));
+    assert!(plan.iter().any(|action| matches!(
+        action,
+        PackageAction::CreateUserDirectory(path) if path == "Applications"
+    )));
+    assert!(!plan
+        .iter()
+        .any(|action| matches!(action, PackageAction::InstallAptPackage(_))));
 }
 
 #[test]
 fn podman_is_configured_rootless_and_no_container_is_created() {
     let plan = install_plan(&[ManagerId::Distrobox]).unwrap();
-    assert!(plan.iter().any(|action| matches!(action, PackageAction::ConfigureRootlessPodman)));
-    assert!(!plan.iter().any(|action| matches!(action, PackageAction::CreateContainer(_))));
+    assert!(plan
+        .iter()
+        .any(|action| matches!(action, PackageAction::ConfigureRootlessPodman)));
+    assert!(!plan
+        .iter()
+        .any(|action| matches!(action, PackageAction::CreateContainer(_))));
 }
