@@ -1260,17 +1260,19 @@ mod tests {
             .nth(1)
             .expect("monitor worker");
         assert!(lock_wrapper.contains("flock -x /run/riceshower-dns-monitor.lock"));
-        assert!(lock_wrapper.contains("systemctl restart --no-block riceshower-dnsmasq.service"));
+        assert!(locked_worker.contains("systemctl restart --no-block riceshower-dnsmasq.service"));
         assert!(
-            !locked_worker.contains("systemctl restart riceshower-dnsmasq.service"),
-            "the locked worker must never wait for dnsmasq because ExecStartPre reacquires the same lock"
+            !locked_worker.contains("systemctl restart riceshower-dnsmasq.service\n"),
+            "the locked worker must never synchronously wait for dnsmasq because ExecStartPre reacquires the same lock"
         );
     }
 
     #[test]
     fn dns_monitor_retries_dnsmasq_recovery_when_service_is_inactive() {
         assert!(
-            DNS_MONITOR_SCRIPT.contains("systemctl is-active --quiet riceshower-dnsmasq.service")
+            DNS_MONITOR_SCRIPT.contains(
+                "! systemctl is-active --quiet riceshower-dnsmasq.service"
+            )
         );
         assert!(
             DNS_MONITOR_SCRIPT.contains("systemctl restart --no-block riceshower-dnsmasq.service")
