@@ -33,7 +33,7 @@ pub enum PackageAction {
     InstallAptPackage(String),
     ConfigureFlathub,
     CreateUserDirectory(String),
-    VerifyNixSystemd,
+    ConfigureNixMultiUser,
     ConfigureRootlessPodman,
     VerifyDistrobox,
     CreateContainer(String),
@@ -97,8 +97,9 @@ pub fn install_plan(requested: &[ManagerId]) -> Result<Vec<PackageAction>> {
     }
     if selected.contains(&ManagerId::AppImage) {
         // AppImage is a portable executable format, not a repository-backed
-        // package manager. FUSE is detected at runtime; extraction remains a
-        // fallback, so this module does not force-install a FUSE ABI package.
+        // package manager. Install the Debian FUSE 2 compatibility library for
+        // older AppImages; newer ones can carry their own FUSE runtime.
+        actions.push(PackageAction::InstallAptPackage("libfuse2t64".into()));
         actions.push(PackageAction::CreateUserDirectory("Applications".into()));
     }
     if selected.contains(&ManagerId::Nix) {
@@ -106,7 +107,7 @@ pub fn install_plan(requested: &[ManagerId]) -> Result<Vec<PackageAction>> {
         // piping an unpinned upstream installer into a shell.
         actions.push(PackageAction::InstallAptPackage("nix-bin".into()));
         actions.push(PackageAction::InstallAptPackage("nix-setup-systemd".into()));
-        actions.push(PackageAction::VerifyNixSystemd);
+        actions.push(PackageAction::ConfigureNixMultiUser);
     }
     if selected.contains(&ManagerId::Podman) {
         for package in ["podman", "uidmap", "slirp4netns", "fuse-overlayfs"] {
@@ -219,18 +220,48 @@ pub fn install(requested: &[ManagerId], dry_run: bool, runner: &dyn Runner) -> R
                 std::fs::create_dir_all(&directory)
                     .with_context(|| format!("creating {}", directory.display()))?;
             }
-            PackageAction::VerifyNixSystemd => match runner.run("nix", &["--version"]) {
-                Ok(output) if output.success => {
-                    println!("Nix available: {}", output.stdout.trim());
+            PackageAction::ConfigureNixMultiUser => {
+                let username = run(runner, "id", &["-un"], "detecting current user")?;
+                let username = username.trim();
+                if username.is_empty()
+                    || !username
+                        .bytes()
+                        .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
+                {
+                    bail!("current username is not safe to use for nix-users membership");
                 }
-                Ok(output) => {
-                    eprintln!(
-                        "warning: Debian Nix packages installed, but nix CLI verification failed: {}",
-                        output.stderr.trim()
-                    );
+                let group = runner.run("getent", &["group", "nix-users"])?;
+                if !group.success {
+                    run(
+                        runner,
+                        "sudo",
+                        &["--", "groupadd", "--system", "nix-users"],
+                        "creating the Nix users group",
+                    )?;
                 }
-                Err(error) => eprintln!("warning: could not verify Nix CLI: {error:#}"),
-            },
+                let memberships = run(
+                    runner,
+                    "id",
+                    &["-nG", username],
+                    "checking Nix group membership",
+                )?;
+                if !memberships.split_whitespace().any(|group| group == "nix-users") {
+                    run(
+                        runner,
+                        "sudo",
+                        &["--", "usermod", "-aG", "nix-users", username],
+                        "adding the current user to nix-users",
+                    )?;
+                    println!("Nix group membership updated; log out and back in to activate it.");
+                }
+                run(
+                    runner,
+                    "sudo",
+                    &["--", "systemctl", "enable", "--now", "nix-daemon.socket"],
+                    "enabling the Nix multi-user daemon socket",
+                )?;
+                run(runner, "nix", &["--version"], "verifying the Nix CLI")?;
+            }
             PackageAction::ConfigureRootlessPodman => {
                 match runner.run("podman", &["info", "--format", "{{.Host.Security.Rootless}}"]) {
                     Ok(output) if output.success && output.stdout.trim() == "true" => {
@@ -311,12 +342,16 @@ mod tests {
     }
 
     #[test]
-    fn appimage_is_a_portable_runtime_not_a_package_repository() {
+    fn appimage_uses_debian_fuse_compatibility_and_user_directory() {
         let plan = install_plan(&[ManagerId::AppImage]).unwrap();
-        assert_eq!(
-            plan,
-            vec![PackageAction::CreateUserDirectory("Applications".into())]
-        );
+        assert!(plan.iter().any(|action| matches!(
+            action,
+            PackageAction::InstallAptPackage(name) if name == "libfuse2t64"
+        )));
+        assert!(plan.iter().any(|action| matches!(
+            action,
+            PackageAction::CreateUserDirectory(name) if name == "Applications"
+        )));
     }
 
     #[test]
