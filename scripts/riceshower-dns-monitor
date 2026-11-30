@@ -5,17 +5,21 @@ set -eu
 
 PRIMARY="127.0.2.2"
 SECONDARY="127.0.2.3"
-UPSTREAMS="/run/riceshower-dnsmasq-upstreams.conf"
-STATE="/run/riceshower-dns-monitor.state"
+RUN_DIR="${RICESHOWER_DNS_RUN_DIR:-/run}"
+DIG_BIN="${RICESHOWER_DNS_DIG_BIN:-/usr/bin/dig}"
+UPSTREAMS="$RUN_DIR/riceshower-dnsmasq-upstreams.conf"
+STATE="$RUN_DIR/riceshower-dns-monitor.state"
+LOCK="$RUN_DIR/riceshower-dns-monitor.lock"
 # Serialize timer checks with dnsmasq's ExecStartPre initialization.
 if [ "${1:-}" != "--locked" ]; then
-    exec flock -x /run/riceshower-dns-monitor.lock "$0" --locked "$@"
+    exec flock -x "$LOCK" "$0" --locked "$@"
 fi
 shift
 MODE="${1:-check}"
+[ "$MODE" = "--initialize" ] && MODE="initialize"
 
 probe() {
-    answer="$(/usr/bin/dig -p 5353 +time=2 +tries=1 +fail +short "@$1" example.com A 2>/dev/null)" || return 1
+    answer="$("$DIG_BIN" -p 5353 +time=2 +tries=1 +fail +short "@$1" example.com A 2>/dev/null)" || return 1
     [ -n "$answer" ]
 }
 
@@ -34,14 +38,14 @@ read_successes() {
 }
 
 write_state() {
-    state_tmp="$(mktemp /run/riceshower-dns-state.XXXXXX)"
+    state_tmp="$(mktemp "$RUN_DIR/riceshower-dns-state.XXXXXX")"
     printf 'upstream=%s\nprimary_successes=%s\n' "$1" "$2" > "$state_tmp"
     chmod 0600 "$state_tmp"
     mv -f "$state_tmp" "$STATE"
 }
 
 write_upstreams() {
-    upstream_tmp="$(mktemp /run/riceshower-dns-upstreams.XXXXXX)"
+    upstream_tmp="$(mktemp "$RUN_DIR/riceshower-dns-upstreams.XXXXXX")"
     case "$1" in
         cloudflare) printf 'server=%s#5353\n' "$PRIMARY" > "$upstream_tmp" ;;
         quad9) printf 'server=%s#5353\n' "$SECONDARY" > "$upstream_tmp" ;;
