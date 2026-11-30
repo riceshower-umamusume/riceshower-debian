@@ -415,6 +415,8 @@ Chạy `./install.sh --yes` sẽ áp dụng lựa chọn mặc định này.
 | AppImage | Cài `fuse3` + `libfuse2t64` để hỗ trợ AppImage cũ và tạo `~/Applications`; không có daemon/repository riêng |
 | Nix | Cài `nix-bin` + `nix-setup-systemd` từ Debian, thêm user hiện tại vào `nix-users` và bật `nix-daemon.socket` |
 | Kiri | Cài Kiri Lite từ installer chính thức có xác minh SHA-256; bật `kiri.service`; không cài Podman, Docker hoặc Distrobox |
+| Node.js + npm | Cài package `nodejs` và `npm` từ Debian để có runtime JavaScript và npm CLI |
+| pnpm | Cài pnpm global qua npm nếu chưa có; xác minh `node`, `npm`, `pnpm` sau cài đặt |
 
 Nix dùng tích hợp multi-user do Debian đóng gói thay vì pipe một installer không pin
 vào shell. Sau lần cài Nix đầu tiên, nếu RiceShower vừa thêm user vào nhóm
@@ -432,6 +434,33 @@ cài cửa sổ desktop và không tạo container/image mẫu.
 AppImage là định dạng executable portable, không phải repository package manager.
 RiceShower chuẩn bị FUSE 2 compatibility cho các AppImage cũ; ứng dụng mới có thể
 đóng gói runtime FUSE riêng. Không tự tải AppImage mẫu. Kiri không tự tạo container hoặc tải image mẫu.
+
+
+### TwinDesk Full KVM (source build)
+
+RiceShower có script riêng để build **đúng Full KVM edition** từ upstream
+[InukaAsith/TwinDesk](https://github.com/InukaAsith/TwinDesk), không tải nhầm bản
+Linux thường. Script cài build dependencies, chạy `npm ci`, build Linux helpers,
+chạy `TWINDESK_EDITION=full-kvm npm run dist`, rồi cài gói
+`TwinDesk-FullKVM-*.deb`.
+
+```bash
+# Chỉ xem kế hoạch, không cài package, clone source hay build
+bash scripts/install-twindesk-fullkvm.sh --dry-run
+
+# Build main upstream và cài bản Full KVM
+bash scripts/install-twindesk-fullkvm.sh
+
+# Có thể chọn branch/tag/commit upstream cụ thể
+TWINDESK_REF=main bash scripts/install-twindesk-fullkvm.sh
+```
+
+Script hiện chỉ đóng gói amd64 theo giới hạn workflow Linux upstream. Ứng dụng
+được cài nhưng **dịch vụ đặc quyền Full KVM không tự bật**: mở TwinDesk → Full
+KVM để chủ động cài dịch vụ và chấp thuận quyền truy cập input ở cấp hệ thống.
+Bản upstream hiện mô tả Linux Simple mode cho lock screen; chế độ System-wide
+để điều khiển greeter/login screen vẫn đang trong giai đoạn hoàn thiện theo
+tài liệu upstream. Không bật System-wide mặc định và không tự sửa PAM.
 
 Lệnh quản lý:
 
@@ -587,6 +616,7 @@ Script backup Debian source files vào `/var/backups/upgrade-to-sid-<timestamp>`
 │   └── files/                 # Umbriel, Noctalia, shell, Fcitx5...
 ├── scripts/
 │   ├── riceshower-dns-monitor  # Active Cloudflare/Quad9 DoH health monitor
+│   ├── install-twindesk-fullkvm.sh # Build/install upstream Full KVM edition
 │   └── upgrade-to-sid.sh
 └── docs/
     ├── design.md
