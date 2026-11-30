@@ -1269,12 +1269,12 @@ mod tests {
 
     #[test]
     fn dns_monitor_retries_dnsmasq_recovery_when_service_is_inactive() {
-        assert!(DNS_MONITOR_SCRIPT.contains(
-            "systemctl is-active --quiet riceshower-dnsmasq.service"
-        ));
-        assert!(DNS_MONITOR_SCRIPT.contains(
-            "systemctl restart --no-block riceshower-dnsmasq.service"
-        ));
+        assert!(
+            DNS_MONITOR_SCRIPT.contains("systemctl is-active --quiet riceshower-dnsmasq.service")
+        );
+        assert!(
+            DNS_MONITOR_SCRIPT.contains("systemctl restart --no-block riceshower-dnsmasq.service")
+        );
     }
 
     #[test]
