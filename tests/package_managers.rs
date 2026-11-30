@@ -49,6 +49,7 @@ fn install_plan_uses_debian_packages_and_never_docker() {
         .collect::<Vec<_>>();
     for package in [
         "flatpak",
+        "libfuse2t64",
         "nix-bin",
         "nix-setup-systemd",
         "podman",
@@ -69,9 +70,10 @@ fn appimage_is_runtime_support_not_a_fake_repository_manager() {
         action,
         PackageAction::CreateUserDirectory(path) if path == "Applications"
     )));
-    assert!(!plan
-        .iter()
-        .any(|action| matches!(action, PackageAction::InstallAptPackage(_))));
+    assert!(plan.iter().any(|action| matches!(
+        action,
+        PackageAction::InstallAptPackage(name) if name == "libfuse2t64"
+    )));
 }
 
 #[test]
