@@ -585,7 +585,8 @@ pub(super) fn wizard(
             Choice {
                 value: "kiri".to_string(),
                 label: "Kiri".to_string(),
-                description: "Kiri Lite container engine · no desktop UI or sample containers".to_string(),
+                description: "Kiri Lite container engine · no desktop UI or sample containers"
+                    .to_string(),
             },
         ];
         let package_manager_selected = multi_select(
