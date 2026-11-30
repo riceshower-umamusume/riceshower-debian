@@ -359,6 +359,63 @@ mod tests {
     }
 
     #[test]
+    fn already_installed_flatpak_is_not_reinstalled() {
+        use std::sync::Mutex;
+
+        #[derive(Default)]
+        struct RecordingRunner {
+            calls: Mutex<Vec<(String, Vec<String>)>>,
+        }
+
+        impl Runner for RecordingRunner {
+            fn run(&self, program: &str, args: &[&str]) -> Result<CommandOutput> {
+                self.calls.lock().unwrap().push((
+                    program.to_string(),
+                    args.iter().map(|arg| (*arg).to_string()).collect(),
+                ));
+                Ok(CommandOutput {
+                    success: true,
+                    code: Some(0),
+                    stdout: if program == "dpkg-query" {
+                        "ii ".into()
+                    } else {
+                        String::new()
+                    },
+                    stderr: String::new(),
+                })
+            }
+
+            fn run_with_stdin(
+                &self,
+                program: &str,
+                args: &[&str],
+                _: &str,
+            ) -> Result<CommandOutput> {
+                self.calls.lock().unwrap().push((
+                    program.to_string(),
+                    args.iter().map(|arg| (*arg).to_string()).collect(),
+                ));
+                Ok(CommandOutput {
+                    success: true,
+                    code: Some(0),
+                    stdout: String::new(),
+                    stderr: String::new(),
+                })
+            }
+        }
+
+        let runner = RecordingRunner::default();
+        install(&[ManagerId::Flatpak], false, &runner).unwrap();
+        let calls = runner.calls.lock().unwrap();
+        assert!(calls.iter().any(|(program, args)| {
+            program == "sudo" && args.iter().any(|arg| arg == "remote-add")
+        }));
+        assert!(!calls.iter().any(|(_, args)| {
+            args.iter().any(|arg| arg == "apt-get")
+        }));
+    }
+
+    #[test]
     fn dry_run_does_not_call_the_runner() {
         struct NoopRunner;
         impl Runner for NoopRunner {
