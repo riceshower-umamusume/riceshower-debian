@@ -84,7 +84,6 @@ struct SystemOverview {
     cpu: String,
     gpu: String,
     storage: String,
-    wan_ip: String,
 }
 
 fn cpu_summary(cpuinfo: &str) -> String {
@@ -143,31 +142,11 @@ fn collect_system_overview(
         .filter(|output| output.success)
         .map(|output| root_storage_summary(&output.stdout))
         .unwrap_or_else(|| "Unavailable".into());
-    let wan_ip = runner
-        .run_with_timeout(
-            "curl",
-            &[
-                "-4",
-                "-fsS",
-                "--connect-timeout",
-                "2",
-                "--max-time",
-                "3",
-                "https://api.ipify.org",
-            ],
-            std::time::Duration::from_secs(4),
-        )
-        .ok()
-        .filter(|output| output.success)
-        .map(|output| output.stdout.trim().to_string())
-        .filter(|value| value.parse::<std::net::Ipv4Addr>().is_ok())
-        .unwrap_or_else(|| "Unavailable".into());
     SystemOverview {
         os: os_name.to_string(),
         cpu,
         gpu: gpu_name.to_string(),
         storage,
-        wan_ip,
     }
 }
 
@@ -234,7 +213,6 @@ fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Op
                 ("CPU", info.cpu.as_str()),
                 ("GPU", info.gpu.as_str()),
                 ("Disk /", info.storage.as_str()),
-                ("WAN", info.wan_ip.as_str()),
             ] {
                 let line = fit_text(&format!("  {label:<6} {value}"), inner.saturating_sub(2));
                 writeln!(
