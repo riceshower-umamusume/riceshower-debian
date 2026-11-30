@@ -77,12 +77,12 @@ dotfiles/display. Install Noctalia vẫn là lệnh `install` riêng vì cần q
 - `apps/*.toml` là catalog app; hiện có fcitx5-lotus và Brave Origin Nightly.
   `install-app <id>` cài bằng `sudo apt-get` từ repo mà catalog khai báo; dry-run
   in lệnh. Chưa hỗ trợ source build cho app.
-- Package manager suite: APT bắt buộc; Flatpak, AppImage, Nix và Distrobox + Podman
-  được chọn mặc định trong Wizard nhưng có thể bỏ chọn. Flatpak dùng package Debian
-  và Flathub system remote; AppImage dùng `fuse3` + `libfuse2t64` + `~/Applications` (không
-  được xem như repository manager); Nix dùng `nix-bin` + `nix-setup-systemd`,
-  nhóm `nix-users` và `nix-daemon.socket`; Distrobox dùng Podman rootless.
-  Không cài Docker, không tạo container/image mẫu, không cài app mẫu.
+- Package manager suite: APT bắt buộc; Flatpak, AppImage, Nix và Kiri được chọn
+  mặc định trong Wizard nhưng có thể bỏ chọn. Flatpak dùng package Debian và Flathub
+  system remote; AppImage dùng `fuse3` + `libfuse2t64` + `~/Applications`; Nix dùng
+  `nix-bin` + `nix-setup-systemd`, nhóm `nix-users` và `nix-daemon.socket`; Kiri Lite
+  dùng installer upstream có xác minh SHA-256 và systemd service. Không cài Podman,
+  Docker hoặc Distrobox; không tạo container/image mẫu.
 - `package-managers` CLI hỗ trợ xem trước và cài module. Package đã có thì bỏ qua;
   không tự purge khi lỗi cấu hình về sau vì package có thể đang được ứng dụng khác
   sử dụng. Podman rootless chỉ được kiểm tra, không tự cấp subuid/subgid có thể
@@ -96,18 +96,19 @@ dotfiles/display. Install Noctalia vẫn là lệnh `install` riêng vì cần q
 ## 9. Package manager suite
 
 - APT luôn là package nền tảng và không thể bỏ chọn.
-- Wizard và lệnh `install` trực tiếp mặc định chọn Flatpak, AppImage, Nix và
-  Distrobox; Distrobox tự kéo theo Podman. `package-managers --managers ...` cho
-  phép cài riêng các module sau này.
-- Chỉ dùng package Debian cho Flatpak, FUSE 2 compatibility, Nix, Podman và Distrobox.
+- Wizard và lệnh `install` trực tiếp mặc định chọn Flatpak, AppImage, Nix và Kiri.
+  `package-managers --managers ...` cho phép cài riêng các module sau này.
+- Flatpak, FUSE 2 compatibility và Nix dùng package Debian; Kiri Lite dùng installer
+  chính thức upstream vì Kiri chưa phát hành APT repository.
 - Flathub system remote thêm bằng `remote-add --if-not-exists`.
 - Nix ưu tiên Debian `nix-bin` + `nix-setup-systemd`; không chạy installer dạng
   pipe-to-shell và không build Nix từ source. Cấu hình multi-user thêm user hiện tại
   vào `nix-users` và enable `nix-daemon.socket`.
 - AppImage được xem là định dạng portable, không có daemon/repository. Tạo
   `~/Applications`, không tự tải app mẫu.
-- Podman rootless; không cài Docker, không tự thay đổi subuid/subgid, không tạo
-  container/image mẫu.
+- Kiri Lite chạy `kiri.service` bằng systemd; không cài Podman, Docker hoặc Distrobox.
+  Không thêm user vào nhóm `kiri` tự động vì nhóm này root-equivalent; người dùng
+  chủ động cấp quyền sau khi hiểu rủi ro. Không tạo container/image mẫu.
 - Cài đặt idempotent: kiểm tra dpkg trước, chỉ cài package thiếu, không ghi đè
   Flathub remote hiện hữu. Không purge package khi cấu hình hậu cài thất bại.
 - Không tác động DNS, nftables, display manager, GRUB hoặc dữ liệu app người dùng.
