@@ -354,7 +354,8 @@ pub fn install(requested: &[ManagerId], dry_run: bool, runner: &dyn Runner) -> R
             }
             PackageAction::InstallKiri => install_kiri(runner)?,
             PackageAction::InstallPnpm => {
-                let pnpm_available = matches!(runner.run("pnpm", &["--version"]), Ok(output) if output.success);
+                let pnpm_available =
+                    matches!(runner.run("pnpm", &["--version"]), Ok(output) if output.success);
                 if !pnpm_available {
                     run(
                         runner,
@@ -366,7 +367,7 @@ pub fn install(requested: &[ManagerId], dry_run: bool, runner: &dyn Runner) -> R
                 run(runner, "node", &["--version"], "verifying Node.js")?;
                 run(runner, "npm", &["--version"], "verifying npm")?;
                 run(runner, "pnpm", &["--version"], "verifying pnpm")?;
-            },
+            }
             PackageAction::ConfigureZram => {
                 if !zram_present {
                     configure_zram(runner)?;
