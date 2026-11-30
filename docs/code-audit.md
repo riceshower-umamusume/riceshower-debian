@@ -1,96 +1,48 @@
-# Code audit — Debian-only installer
+# Code audit — RiceShower Debian installer
 
-Audit date: 2026-11-28
-Scope: every Rust source file, manifests, dotfiles, apps, install.sh, CI.
-Verification: `cargo test --all` (66), `cargo clippy --all-targets -- -D warnings`,
-`cargo build --release`, CI Debian 13/testing/sid + Rust + Shell, and a full
-install on a fresh Debian sid VM.
+Audit date: 2026-12-01  
+Scope: Rust application, shell installers, manifests, package-manager integrations, DNS/boot configuration, tests, and GitHub Actions.  
+Base reviewed: `main` at `c404441b89c39511c329f34dc8eb692f9934e7cd`; hardening work is tracked in PR #6.
 
-## File review
+## Audit approach
 
-| File | Lines | Role | Audit note |
-| --- | ---: | --- | --- |
-| `src/main.rs` | 17 | CLI entry | SIGPIPE restored; delegates to `commands::run`. |
-| `src/lib.rs` | 19 | crate modules | All modules registered; no dead module. |
-| `src/cli.rs` | 76 | clap CLI | Debian lifecycle only; stubs removed. |
-| `src/commands.rs` | 147 | dispatch | Install/update/repair/uninstall/wizard wired. |
-| `src/commands/install.rs` | 165 | install plan | Package order, private layer, GPU packages, dotfiles. |
-| `src/commands/wizard.rs` | 89 | wizard | `--yes` runs one full install; no double config. |
-| `src/commands/config.rs` | 51 | dotfiles/DNS | Uses `xdg::home`; DNS through sudo. |
-| `src/commands/update.rs` | 135 | update | Lock refresh + redeploy; no-latest redeploys. |
-| `src/commands/uninstall.rs` | 75 | uninstall | Files only, no directories; removes DNS/state. |
-| `src/commands/doctor.rs` | 95 | diagnostics | Matching version computed once. |
-| `src/commands/build.rs` | 50 | build one | Reuses the build engine. |
-| `src/commands/version.rs` | 213 | suite matching | Debian suite/tier checks. |
-| `src/plan.rs` | 236 | plan | Component/runtime closure; private deps excluded from apt. |
-| `src/preflight.rs` | 751 | preflight | APT-only; private status is non-blocking. |
-| `src/build.rs` | 734 | build/staging | Meson + CMake; prefix validation; SHA256 inventory. |
-| `src/source.rs` | 577 | source cache | SHA-keyed XDG cache; repo allowlist; tracked-only verify. |
-| `src/deploy.rs` | 463 | deploy | Transaction, backups, rollback, state, sudo tee. |
-| `src/private.rs` | 83 | private layer | `/opt/noctalia/deps`, RPATH, pkg-config/lib64. |
-| `src/state.rs` | 93 | state | `/var/lib/noctalia-setup/state.toml`. |
-| `src/dotfiles.rs` | 287 | dotfiles | Backup, mode preservation, duplicate-id check. |
-| `src/dns.rs` | 74 | DNS | Upstream reader; resolved drop-in. |
-| `src/apps.rs` | 202 | app catalog | apt source/key-file only; id/key validation. |
-| `src/hardware.rs` | 232 | hardware | GPU vendor, Umbriel outputs, display TOML. |
-| `src/process.rs` | 242 | runner | Streaming/env/process-group; sudo wrapper. |
-| `src/version.rs` | 68 | versions | Strict constraints, lenient package suffixes. |
-| `src/distro.rs` | 150 | distro detect | Debian-only; apt suite decides test vs sid. |
-| `src/atomic_file.rs` | 98 | atomic write | Temp in same directory; create_new. |
-| `src/xdg.rs` | 23 | XDG paths | Shared home/state/cache resolution. |
-| `install.sh` | 34 | entrypoint | Refuses root; re-execs via SUDO_USER. |
-| `manifest/**` | — | manifests | Debian-only; libjxl added for current Noctalia. |
-| `dotfiles/**` | — | configs | Display include uses `~`; no absolute home. |
-| `apps/**` | — | app catalog | Public keys pinned in repo. |
-| `.github/workflows/**` | — | CI | Debian 13/testing/sid matrix; release attestation. |
+This is a source-code review backed by automated CI. It is not a claim that every install path has been accepted on physical Debian hardware.
 
-## Prefix map
+The codebase has a useful separation between CLI/commands, manifest and dependency planning, source acquisition, build/staging, deployment, system integration, and package managers. Source components are resolved to immutable commits; staged artifacts have inventories and hashes; deploy state is tracked separately from user dotfiles.
 
-| Purpose | Path | Status |
-| --- | --- | --- |
-| Components | `/usr/local` | correct |
-| Stable private deps | `/opt/noctalia/deps` (lib64 RPATH) | correct |
-| Installer state | `/var/lib/noctalia-setup` | parent now created before tee |
-| User dotfiles | `$HOME/.config`, `$HOME/.local/state` | user-owned |
-| Display include | `~/.config/umbriel/display.toml` | no hardcoded home |
-| DNS drop-in | `/etc/systemd/resolved.conf.d/90-riceshower-debian.conf` | root system file |
-| Source/build cache | `$XDG_CACHE_HOME/noctalia-setup`, else `~/.cache/noctalia-setup` | shared helper |
-| App sources/keys | `/etc/apt/sources.list.d`, `/etc/apt/keyrings` | root system files |
+## Findings and changes in PR #6
 
-## Bugs found and fixed during this audit
-
-1. `dotfiles/files/umbriel/config.toml:19` — absolute `/home/riceshower` include;
-   fixed to `~` (99aff4c).
-2. `src/commands/wizard.rs` — `--yes` applied dotfiles/DNS twice; fixed (a922050).
-3. `src/commands/install.rs` — hardcoded “5 components” and stale private text;
-   fixed (a922050).
-4. `manifest/components/noctalia.toml` — missing `libjxl`, so a fresh sid without
-   the greeter failed Meson setup; fixed (d7cf47c).
-5. `src/apps.rs` — unused shell `apt_key` branch and unvalidated ids/key paths;
-   fixed (7749074).
-6. `src/deploy.rs` — state parent not created before `tee`; fresh sid deploy
-   failed and rolled back; fixed (19096e5).
-7. `src/commands/update.rs` — `update` without `--latest` bailed instead of
-   redeploying; fixed.
-8. `src/commands/doctor.rs` — suite matched twice; fixed.
-9. `src/apps.rs` / `src/dotfiles.rs` — duplicate ids accepted; now rejected.
-10. `src/source.rs` / `src/dotfiles.rs` — duplicated XDG resolution; moved to
-    `src/xdg.rs`.
-11. `src/commands/update.rs` — printed five components while install/repair
-    deployed four with the greeter opt-in; now uses the resolved plan.
+1. **UEFI ESP validation — fixed.** Before running GRUB, the installer now requires the configured EFI path to be an exact mountpoint according to `findmnt --mountpoint`, with a `/dev` block-device source and a FAT filesystem. A directory existing at `/boot/efi` is no longer treated as proof that an ESP is mounted.
+2. **Unsolicited public-IP lookup — fixed.** Wizard startup no longer calls `curl https://api.ipify.org`; the WAN row was removed from the system overview.
+3. **Deploy rollback — improved.** Rollback now removes newly deployed files and newly created empty directories in reverse order. Rollback errors are surfaced in the returned error rather than silently ignored. Existing directories are not removed.
+4. **Hybrid/multi-GPU package selection — fixed.** Recommended driver packages are combined across all detected GPUs and deduplicated instead of using only the first recognized GPU vendor.
 
 ## Verification
 
-- Fresh Debian sid VM: `install complete`; 4 components (greeter opt-in),
-  `umbriel 0.1.0`, `noctalia v5.6.0`, portal/Luciole deployed.
-- `~/.config/umbriel/display.toml` = DP-1 1920x1080@144; include `~`.
-- DNS = upstream nameservers; all home config `test:test` (not root).
-- `cargo test --all`: 66 passed; clippy exit 0; release build exit 0.
-- CI: Debian 13/testing/sid, Rust and Shell jobs green.
+Latest checked workflow for PR #6, commit `e66d9bb31f7600257345bd38d0f663af694a6f2c`:
 
-## Remaining risks
+- `cargo fmt --all -- --check`: passed.
+- `cargo check --all-targets`: passed.
+- `cargo clippy --all-targets -- -D warnings`: passed.
+- `cargo test --all`: 126 passed, 0 failed.
+- `cargo build --release`: passed.
+- `./install.sh list-components`: passed.
+- Shell job, including ShellCheck, DNS shell tests, and TwinDesk installer dry-run: passed.
+- Debian 13 / Testing / Sid matrix: still running at the time of this audit update; do not interpret the partial result as a complete matrix pass.
 
-- Login/greeter was not exercised on a real seat/GPU; the greeter remains opt-in.
-- App source builds are future work; apps currently use apt packages.
-- A direct `target/release/noctalia-setup config` run as root bypasses the
-  `install.sh` root guard.
+The regression tests were added before their implementations. CI first showed the expected failures for the missing EFI validator, the extra `curl` invocation, and the undeleted deploy directory. The multi-GPU regression test is included in the 126-test passing suite.
+
+## Runtime validation still required
+
+- No screenshot was captured from a real interactive Debian TTY after the Wizard overview changed. The available environment has no attached terminal session; CI does not render or screenshot the TUI.
+- Kiri Lite installation and its systemd service have not been runtime-tested on a Debian host.
+- Zram behavior has not been accepted after reboot on a real Debian host/VM.
+- TwinDesk Full KVM has only a CI dry-run; a real source build, package installation, and service setup on Debian Sid amd64 remain unverified.
+- Greeter/login, GPU driver selection, and multi-GPU behavior still need VM or hardware acceptance tests.
+
+## Remaining engineering risks
+
+- The recommended GPU packages are vendor-level defaults. Hybrid systems with unusual PRIME/offload, proprietary-driver, or firmware requirements still need hardware-specific acceptance.
+- The installer performs privileged system changes. Continue to keep destructive operations behind explicit confirmation and test rollback paths with injected failures.
+- DNS, bootloader, greetd, and display-server changes can only be fully validated with integration tests that exercise actual systemd, mounts, firmware mode, seats, and graphics devices.
+- Do not treat dry-run output, package-index availability, or a green Rust build as proof of a successful end-to-end desktop installation.
