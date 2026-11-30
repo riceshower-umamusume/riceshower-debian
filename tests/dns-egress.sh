@@ -129,6 +129,7 @@ rm -f "$NFT_PRESENT"
 : > "$NFT_FAIL"
 if sh "$SCRIPT" enable 2>/dev/null; then fail "must surface nft apply failure"; fi
 [ ! -f "$STATE/enabled" ] || fail "failed nft apply must not persist state"
+[ ! -e "$INSTALL_BIN/riceshower-dns-egress" ] || fail "failed nft apply must remove the newly installed helper"
 rm -f "$NFT_FAIL"
 
 # Explicit disable is idempotent and removes only the feature's own table.
