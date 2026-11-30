@@ -777,4 +777,60 @@ mod tests {
         assert!(!defaults.is_empty());
         assert!(defaults.iter().any(|id| id == "noctalia-greeter"));
     }
+    #[test]
+    fn system_overview_does_not_make_unsolicited_public_ip_requests() {
+        use crate::process::{CommandOutput, Runner};
+        use std::cell::RefCell;
+        use std::time::Duration;
+
+        struct RecordingRunner {
+            programs: RefCell<Vec<String>>,
+        }
+
+        impl Runner for RecordingRunner {
+            fn run(&self, program: &str, _: &[&str]) -> anyhow::Result<CommandOutput> {
+                self.programs.borrow_mut().push(program.to_string());
+                Ok(CommandOutput {
+                    success: false,
+                    code: Some(1),
+                    stdout: String::new(),
+                    stderr: String::new(),
+                })
+            }
+
+            fn run_with_stdin(
+                &self,
+                _: &str,
+                _: &[&str],
+                _: &str,
+            ) -> anyhow::Result<CommandOutput> {
+                anyhow::bail!("unexpected stdin")
+            }
+
+            fn run_with_timeout(
+                &self,
+                program: &str,
+                _: &[&str],
+                _: Duration,
+            ) -> anyhow::Result<CommandOutput> {
+                self.programs.borrow_mut().push(program.to_string());
+                Ok(CommandOutput {
+                    success: true,
+                    code: Some(0),
+                    stdout: if program == "df" {
+                        "Filesystem Size Used Avail Use% Mounted on\\n/dev/root 20G 5G 15G 25% /\\n".into()
+                    } else {
+                        "203.0.113.10".into()
+                    },
+                    stderr: String::new(),
+                })
+            }
+        }
+
+        let runner = RecordingRunner {
+            programs: RefCell::new(Vec::new()),
+        };
+        let _ = collect_system_overview("Debian", "GPU", &runner);
+        assert_eq!(*runner.programs.borrow(), vec!["df".to_string()]);
+    }
 }
