@@ -410,9 +410,9 @@ mod tests {
         assert!(calls.iter().any(|(program, args)| {
             program == "sudo" && args.iter().any(|arg| arg == "remote-add")
         }));
-        assert!(!calls.iter().any(|(_, args)| {
-            args.iter().any(|arg| arg == "apt-get")
-        }));
+        assert!(!calls
+            .iter()
+            .any(|(_, args)| { args.iter().any(|arg| arg == "apt-get") }));
     }
 
     #[test]
