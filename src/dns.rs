@@ -1268,6 +1268,16 @@ mod tests {
     }
 
     #[test]
+    fn dns_monitor_accepts_systemd_execstartpre_initialize_argument() {
+        assert!(DNS_MONITOR_SCRIPT.contains(
+            "[ \"$MODE\" = \"--initialize\" ] && MODE=\"initialize\""
+        ));
+        assert!(DNS_MONITOR_SCRIPT.contains(
+            "RICESHOWER_DNS_RUN_DIR:-/run"
+        ));
+    }
+
+    #[test]
     fn dns_monitor_retries_dnsmasq_recovery_when_service_is_inactive() {
         assert!(
             DNS_MONITOR_SCRIPT.contains("! systemctl is-active --quiet riceshower-dnsmasq.service")
