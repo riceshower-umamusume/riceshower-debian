@@ -142,12 +142,11 @@ pub(super) fn install_plan(
                 .map(|package| (*package).to_string()),
         );
     }
+    let detected_hardware = crate::hardware::detect(&SystemRunner)?;
     declared.extend(
-        crate::hardware::detect(&SystemRunner)?
-            .gpu
-            .recommended_packages()
-            .iter()
-            .map(|package| (*package).to_string()),
+        crate::hardware::recommended_packages_for_devices(&detected_hardware.gpu_devices)
+            .into_iter()
+            .map(str::to_string),
     );
     declared.sort();
     declared.dedup();
