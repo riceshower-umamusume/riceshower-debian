@@ -181,7 +181,7 @@ NFT
 
 guard() {
     [ -f "$ENABLED" ] || exit 0
-    if preflight >/dev/null 2>&1; then
+    if ( preflight >/dev/null 2>&1 ); then
         if ! table_exists; then
             # Reapply after reboot only if the strict-mode compatibility checks still pass.
             rules="$(mktemp)"
