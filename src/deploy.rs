@@ -571,7 +571,10 @@ mod tests {
         );
 
         assert!(result.is_err());
-        assert!(!root.exists(), "implicit parent directories must be rolled back");
+        assert!(
+            !root.exists(),
+            "implicit parent directories must be rolled back"
+        );
     }
 
     struct FakePackages;
