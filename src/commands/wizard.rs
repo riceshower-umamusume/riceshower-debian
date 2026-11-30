@@ -590,7 +590,7 @@ pub(super) fn wizard(
             },
         ];
         let package_manager_selected = multi_select(
-            "4/5 · Select package managers (APT is required)",
+            "4/5 · Select package managers (APT required; Node.js/npm/pnpm are base tooling)",
             &package_manager_choices,
             &[true; 4],
         )?
@@ -657,6 +657,7 @@ pub(super) fn wizard(
     println!("Selected profiles: {profile_summary}");
     println!("Greeter: {}", if greeter { "yes" } else { "no" });
     println!("Optional apps: {app_summary}");
+    println!("Developer toolchain: Node.js + npm + pnpm (base install)");
     println!(
         "Package managers: {}",
         package_managers
