@@ -394,7 +394,8 @@ Các backend source/Cargo/AppImage có quy tắc pin commit hoặc kiểm tra SH
 
 Wizard mặc định chọn APT (bắt buộc), Flatpak, AppImage, Nix và Distrobox + Podman.
 Có thể bỏ chọn từng tích hợp trong bước Package Managers; APT luôn được giữ làm nền
-tảng của Debian. Chạy `./install.sh --yes` sẽ áp dụng lựa chọn mặc định này.
+tảng của Debian. Cả Wizard và lệnh `install --yes` đều chọn đủ các module theo mặc định.
+Chạy `./install.sh --yes` sẽ áp dụng lựa chọn mặc định này.
 
 | Thành phần | Cách cài / cấu hình |
 | --- | --- |
