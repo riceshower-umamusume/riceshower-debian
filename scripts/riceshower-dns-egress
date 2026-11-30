@@ -153,6 +153,7 @@ NFT
 
     printf '%s\ninstalled_binary=%s\n' "$MARKER" "$installed_binary" > "$ENABLED"
     chmod 0600 "$ENABLED"
+    trap 'rollback' EXIT HUP INT TERM
     write_guard_units
     if ! "$SYSTEMCTL" daemon-reload ||
        ! "$SYSTEMCTL" enable --now riceshower-dns-egress-guard.timer; then
@@ -162,6 +163,7 @@ NFT
     log "enabled: host OUTPUT TCP/UDP 53 and 853 are blocked except loopback"
     log "a 5-second guard rolls back on per-link DNS or routing domains; this is not instantaneous"
     log "DoH/DoQ and forwarded/container traffic are outside this policy"
+    trap - EXIT HUP INT TERM
 }
 
 guard() {
