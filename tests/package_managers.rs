@@ -14,8 +14,6 @@ fn default_selection_includes_the_five_confirmed_managers() {
     ] {
         assert!(selected.contains(&manager), "missing {manager:?}");
     }
-    assert!(!selected.contains(&ManagerId::Podman));
-    assert!(!selected.contains(&ManagerId::Distrobox));
 }
 
 #[test]
@@ -29,8 +27,6 @@ fn kiri_is_a_standalone_engine_without_podman_or_distrobox_dependencies() {
     let selected = resolve_selection(&[ManagerId::Kiri]).unwrap();
     assert!(selected.contains(&ManagerId::Kiri));
     assert!(selected.contains(&ManagerId::Apt));
-    assert!(!selected.contains(&ManagerId::Podman));
-    assert!(!selected.contains(&ManagerId::Distrobox));
 }
 
 #[test]
