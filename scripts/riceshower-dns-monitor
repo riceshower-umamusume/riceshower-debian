@@ -5,18 +5,26 @@ set -eu
 
 PRIMARY="127.0.2.2"
 SECONDARY="127.0.2.3"
-UPSTREAMS="/run/riceshower-dnsmasq-upstreams.conf"
-STATE="/run/riceshower-dns-monitor.state"
+RUN_DIR="${RICESHOWER_DNS_RUN_DIR:-/run}"
+DIG_BIN="${RICESHOWER_DNS_DIG_BIN:-/usr/bin/dig}"
+UPSTREAMS="$RUN_DIR/riceshower-dnsmasq-upstreams.conf"
+STATE="$RUN_DIR/riceshower-dns-monitor.state"
+LOCK="$RUN_DIR/riceshower-dns-monitor.lock"
 # Serialize timer checks with dnsmasq's ExecStartPre initialization.
 if [ "${1:-}" != "--locked" ]; then
-    exec flock -x /run/riceshower-dns-monitor.lock "$0" --locked "$@"
+    exec flock -x "$LOCK" "$0" --locked "$@"
 fi
 shift
 MODE="${1:-check}"
+[ "$MODE" = "--initialize" ] && MODE="initialize"
+
+probe_query() {
+    response="$("$DIG_BIN" -p 5353 +time=2 +tries=1 +fail +noall +comments "@$1" example.com "$2" 2>/dev/null)" || return 1
+    printf '%s\n' "$response" | grep -q 'status: NOERROR'
+}
 
 probe() {
-    answer="$(/usr/bin/dig -p 5353 +time=2 +tries=1 +fail +short "@$1" example.com A 2>/dev/null)" || return 1
-    [ -n "$answer" ]
+    probe_query "$1" A && probe_query "$1" AAAA
 }
 
 read_state() {
@@ -34,14 +42,14 @@ read_successes() {
 }
 
 write_state() {
-    state_tmp="$(mktemp /run/riceshower-dns-state.XXXXXX)"
+    state_tmp="$(mktemp "$RUN_DIR/riceshower-dns-state.XXXXXX")"
     printf 'upstream=%s\nprimary_successes=%s\n' "$1" "$2" > "$state_tmp"
     chmod 0600 "$state_tmp"
     mv -f "$state_tmp" "$STATE"
 }
 
 write_upstreams() {
-    upstream_tmp="$(mktemp /run/riceshower-dns-upstreams.XXXXXX)"
+    upstream_tmp="$(mktemp "$RUN_DIR/riceshower-dns-upstreams.XXXXXX")"
     case "$1" in
         cloudflare) printf 'server=%s#5353\n' "$PRIMARY" > "$upstream_tmp" ;;
         quad9) printf 'server=%s#5353\n' "$SECONDARY" > "$upstream_tmp" ;;
@@ -104,12 +112,21 @@ else
     successes=0
 fi
 
-if [ "$MODE" = "initialize" ] || [ "$selected" != "$old" ] || [ ! -f "$UPSTREAMS" ]; then
+dnsmasq_state=active
+if [ "$MODE" != "initialize" ]; then
+    dnsmasq_state="$(systemctl show --property=ActiveState --value riceshower-dnsmasq.service 2>/dev/null || true)"
+fi
+case "$dnsmasq_state" in
+    active|activating|reloading) dnsmasq_active=1 ;;
+    *) dnsmasq_active=0 ;;
+esac
+
+if [ "$MODE" = "initialize" ] || [ "$selected" != "$old" ] || [ ! -f "$UPSTREAMS" ] || [ "$dnsmasq_active" -eq 0 ]; then
     write_upstreams "$selected"
-    # Commit the selected state only after dnsmasq accepted the new upstream.
-    # If restart fails, keep the old state so the next timer run retries it.
-    if [ "$MODE" != "initialize" ] && [ "$old" != "$selected" ] && systemctl is-active --quiet riceshower-dnsmasq.service; then
-        systemctl restart riceshower-dnsmasq.service
+    # Queue the restart instead of waiting: ExecStartPre reacquires this lock.
+    # If startup fails, the next timer tick sees an inactive dnsmasq and retries.
+    if [ "$MODE" != "initialize" ] && { [ "$old" != "$selected" ] || [ "$dnsmasq_active" -eq 0 ]; }; then
+        systemctl restart --no-block riceshower-dnsmasq.service
         resolvectl flush-caches || true
     fi
     write_state "$selected" "$successes"

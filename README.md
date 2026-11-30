@@ -229,13 +229,36 @@ Khi target đã tồn tại và nội dung khác, installer tạo backup trướ
 Wizard chọn Cloudflare DoH mặc định. Khi bật, installer cài hai instance `dnscrypt-proxy` độc lập, `dnsmasq-base` và một health monitor chủ động:
 
 - Cloudflare DoH và Quad9 DoH no-filter chạy độc lập tại `127.0.2.2:5353` và `127.0.2.3:5353`; `dnsmasq` nhận truy vấn local tại `127.0.2.10:53`.
-- Script `scripts/riceshower-dns-monitor` kiểm tra trực tiếp từng upstream bằng `dig +fail` mỗi 30 giây. Khi Cloudflare lỗi (bao gồm SERVFAIL), monitor chuyển sang Quad9; khi Cloudflare phục hồi, cần 3 lần probe liên tiếp thành công mới quay lại primary để tránh flapping.
+- Script `scripts/riceshower-dns-monitor` kiểm tra trực tiếp từng upstream bằng truy vấn A và AAAA, xác nhận RCODE NOERROR mỗi 30 giây. Khi Cloudflare lỗi (bao gồm SERVFAIL), monitor chuyển sang Quad9; khi Cloudflare phục hồi, cần 3 lần probe liên tiếp thành công mới quay lại primary để tránh flapping.
 - Khi cả hai upstream không trả lời, monitor bỏ upstream khỏi cấu hình runtime của dnsmasq. Không thêm DNS plaintext; hệ thống fail-closed.
+- Khi đổi upstream, monitor dùng `systemctl restart --no-block` để không chờ `dnsmasq` chạy lại trong lúc đang giữ khóa mà `ExecStartPre` cần lấy. Nếu `dnsmasq` inactive hoặc restart bị từ chối, monitor thử lại ở chu kỳ kế tiếp.
 - DNS global của `systemd-resolved` trỏ tới `127.0.2.10`, không cấu hình `FallbackDNS`. Lưu ý: DNS per-link và routing domain cụ thể nhận từ DHCP/NetworkManager vẫn có thể được `systemd-resolved` ưu tiên cho split DNS; `doctor` hiển thị các DNS server/domain per-link để phát hiện cấu hình này. Vì vậy `~.` global không đồng nghĩa với cam kết tuyệt đối không có truy vấn DNS đi ra resolver của mạng.
 - DNS stamps chứa IP và TLS hostname để bootstrap DoH không cần truy vấn DNS plaintext. Health monitor và timer được cài qua systemd; `doctor` báo trạng thái service/timer và upstream đang chọn.
 - Cấu hình và `/etc/resolv.conf` được snapshot trước khi thay đổi; installer kiểm tra TOML, script probe, cấu hình dnsmasq và truy vấn DNS sau khi bật dịch vụ.
 
 **Giới hạn routing cần biết:** `systemd-resolved` chọn DNS server theo routing domain cụ thể nhất. Nếu DHCP hoặc NetworkManager cấp một domain per-link cụ thể (ví dụ `corp.example`) cùng DNS server của router, truy vấn domain đó có thể đi tới resolver per-link thay vì DNS global của RiceShower. `./install.sh doctor` sẽ liệt kê các DNS server và routing domain per-link hiện có; kiểm tra chúng trước khi coi máy là không rò DNS. Muốn đảm bảo mọi truy vấn unicast DNS đều đi qua DoH cần chính sách chặn/ép DNS per-link ở tầng mạng, phần này chưa được tự động áp dụng vì có thể phá split DNS của mạng doanh nghiệp/VPN.
+
+### Strict DNS Egress (opt-in, không tự bật)
+
+Đây là lớp firewall độc lập, không được bật bởi Wizard, `install`, `config`, `repair` hay update. Chỉ cân nhắc khi máy dùng RiceShower local DNS proxy và bạn chủ động chấp nhận chính sách chặn DNS truyền thống ra ngoài:
+
+```bash
+# Chỉ kiểm tra điều kiện, không sửa firewall
+sudo sh ./scripts/riceshower-dns-egress preflight
+
+# Bật có chủ đích
+sudo sh ./scripts/riceshower-dns-egress enable
+
+# Xem trạng thái / rollback ngay
+sudo sh ./scripts/riceshower-dns-egress status
+sudo sh ./scripts/riceshower-dns-egress disable
+```
+
+Tính năng tạo riêng nftables table `inet riceshower_dns_egress`, chỉ xử lý OUTPUT của host: cho phép loopback, chặn TCP/UDP port 53 và 853 (DoT), áp dụng cho IPv4 và IPv6. Không flush ruleset, không thay chain/table của nftables khác. Guard systemd kiểm tra mỗi 5 giây; nếu thấy DNS per-link, routing domain hoặc không thể đọc topology resolver, nó xóa table riêng và tắt trạng thái opt-in. Guard cũng phục hồi table sau reboot nếu preflight vẫn sạch. Lưu ý: table nftables không được persist trực tiếp; timer bắt đầu kiểm tra sau `OnBootSec=30s`, nên có khoảng thời gian đầu boot chưa được lọc. Đây không phải cam kết zero-leak xuyên suốt reboot.
+
+**Không bật trên mạng doanh nghiệp/VPN hoặc split DNS.** Preflight từ chối khi DHCP/VPN cấp DNS hoặc routing domain per-link. Guard polling có độ trễ tối đa theo chu kỳ; nó không thể bảo đảm zero-window khi VPN/DHCP xuất hiện đột ngột, vì vậy đây không phải giải pháp an toàn cho laptop thường xuyên roaming giữa các mạng. Hãy tắt strict mode trước khi kết nối VPN hoặc dùng mạng có split DNS.
+
+Giới hạn: không chặn DoH trên HTTPS/443 hoặc DoQ dùng cổng khác 853, không kiểm soát DNS forwarded/container traffic, không ngăn ứng dụng dùng resolver DoH riêng. Đây là chặn egress DNS cổ điển/DoT của host, không phải chứng nhận “không rò DNS” tuyệt đối. Nếu guard không chạy hoặc topology không rõ, tính năng ưu tiên rollback thay vì tiếp tục giữ firewall block.
 
 **Phân biệt quan trọng:** NXDOMAIN và NOERROR/NODATA là câu trả lời DNS hợp lệ, không phải lỗi upstream. Health monitor kiểm tra khả năng phân giải độc lập với câu trả lời của truy vấn ứng dụng; vì vậy một upstream có thể trả lời SERVFAIL cho một tên miền riêng mà vẫn vượt qua probe `example.com`. Đây là health-based failover, không phải kiểm tra chính sách/độ đúng của mọi domain.
 

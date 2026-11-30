@@ -58,10 +58,12 @@ dotfiles/display. Install Noctalia vẫn là lệnh `install` riêng vì cần q
 - Local topology: systemd-resolved global DNS → dnsmasq `127.0.2.10:53` → một upstream DoH đã được health monitor chọn.
 - Caveat: `systemd-resolved` có thể ưu tiên DNS server per-link khi có routing domain cụ thể hơn (thường do DHCP/VPN cung cấp). `doctor` hiển thị DNS server và routing domain per-link; không tuyên bố strict no-leak khi các route này tồn tại. Ép mọi truy vấn qua DoH cần một chính sách mạng tương thích split DNS/VPN.
 - Cloudflare DoH là primary; Quad9 no-filter là secondary. Mỗi upstream chạy trong một dnscrypt-proxy instance/service riêng.
-- Monitor probe bằng DNS query trực tiếp qua từng loopback upstream mỗi 30 giây. Primary fail → secondary; primary cần 3 probe thành công liên tiếp để phục hồi vai trò primary.
+- Monitor probe trực tiếp từng loopback upstream bằng truy vấn A và AAAA, yêu cầu RCODE NOERROR mỗi 30 giây. Primary fail → secondary; primary cần 3 probe thành công liên tiếp để phục hồi vai trò primary.
 - Cả hai upstream fail → không có upstream plaintext; fail-closed.
+- Monitor dùng restart không chặn (`systemctl restart --no-block`) để không deadlock với `ExecStartPre` lấy cùng khóa; nếu dnsmasq inactive, chu kỳ kế tiếp sẽ thử khởi động lại.
 - Private DoH được cấu hình bằng DNS stamp trong file instance primary; file đã chỉnh sửa được installer bảo toàn.
 - Zapret2 phải loại trừ IP DoH khỏi NFQUEUE, hoặc người dùng chủ động tinh chỉnh chiến lược theo ISP.
+- Strict DNS egress là script opt-in riêng, không tham gia install plan: `scripts/riceshower-dns-egress`. Chỉ thêm nftables table `inet riceshower_dns_egress` cho OUTPUT, allow loopback, drop TCP/UDP 53 và 853 (IPv4/IPv6); không flush ruleset. Preflight/guard từ chối per-link DNS, routing domains hoặc resolver state không đọc được. Guard timer 5 giây rollback table riêng khi topology thay đổi; có độ trễ nên không cam kết zero-window khi VPN/DHCP vừa kết nối. nftables table là runtime-only; guard khởi chạy sau `OnBootSec=30s`, vì vậy boot window cũng chưa được lọc và không thể tuyên bố zero-leak qua reboot. Không chặn DoH trên HTTPS/443, DoQ dùng cổng khác 853 hoặc forwarded/container DNS; UDP/853 (DoQ mặc định) bị chặn cùng TCP/UDP 53/853.
 - DNS health monitor chưa được xem là nghiệm thu cho đến khi chạy trên Debian 13/testing/Sid, reboot, reconnect, SERVFAIL và Zapret2 thực tế.
 
 ## 8. Dotfiles, hardware và app catalog

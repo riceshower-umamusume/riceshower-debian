@@ -1241,12 +1241,42 @@ mod tests {
         );
         assert!(dns_monitor_timer().contains("OnUnitActiveSec=30s"));
         assert!(DNS_MONITOR_SCRIPT.contains("primary_successes"));
-        assert!(DNS_MONITOR_SCRIPT.contains("flock -x /run/riceshower-dns-monitor.lock"));
-        assert!(DNS_MONITOR_SCRIPT.contains("dig -p 5353"));
+        assert!(DNS_MONITOR_SCRIPT.contains("exec flock -x \"$LOCK\""));
+        assert!(DNS_MONITOR_SCRIPT.contains("\"$DIG_BIN\" -p 5353"));
         assert!(DNS_MONITOR_SCRIPT.contains("fail-closed"));
         assert!(DNS_MONITOR_SCRIPT.contains("# Managed by riceshower-debian: Cloudflare DoH"));
         assert!(config.contains("no-resolv"));
         assert!(!config.contains("1.1.1.1#53"));
+    }
+
+    #[test]
+    fn dns_monitor_never_waits_for_dnsmasq_restart_while_holding_its_lock() {
+        assert!(DNS_MONITOR_SCRIPT.contains("exec flock -x \"$LOCK\""));
+        assert!(
+            DNS_MONITOR_SCRIPT.contains("systemctl restart --no-block riceshower-dnsmasq.service")
+        );
+        assert!(
+            !DNS_MONITOR_SCRIPT.contains("systemctl restart riceshower-dnsmasq.service\n"),
+            "the monitor must never synchronously wait for dnsmasq because ExecStartPre reacquires the same lock"
+        );
+    }
+
+    #[test]
+    fn dns_monitor_accepts_systemd_execstartpre_initialize_argument() {
+        assert!(
+            DNS_MONITOR_SCRIPT.contains("[ \"$MODE\" = \"--initialize\" ] && MODE=\"initialize\"")
+        );
+        assert!(DNS_MONITOR_SCRIPT.contains("RICESHOWER_DNS_RUN_DIR:-/run"));
+    }
+
+    #[test]
+    fn dns_monitor_retries_dnsmasq_recovery_when_service_is_inactive() {
+        assert!(DNS_MONITOR_SCRIPT
+            .contains("systemctl show --property=ActiveState --value riceshower-dnsmasq.service"));
+        assert!(DNS_MONITOR_SCRIPT.contains("active|activating|reloading"));
+        assert!(
+            DNS_MONITOR_SCRIPT.contains("systemctl restart --no-block riceshower-dnsmasq.service")
+        );
     }
 
     #[test]
