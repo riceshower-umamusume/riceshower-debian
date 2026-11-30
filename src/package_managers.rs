@@ -245,7 +245,10 @@ pub fn install(requested: &[ManagerId], dry_run: bool, runner: &dyn Runner) -> R
                     &["-nG", username],
                     "checking Nix group membership",
                 )?;
-                if !memberships.split_whitespace().any(|group| group == "nix-users") {
+                if !memberships
+                    .split_whitespace()
+                    .any(|group| group == "nix-users")
+                {
                     run(
                         runner,
                         "sudo",
