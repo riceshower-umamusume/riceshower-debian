@@ -96,7 +96,9 @@ dotfiles/display. Install Noctalia vẫn là lệnh `install` riêng vì cần q
 ## 9. Package manager suite
 
 - APT luôn là package nền tảng và không thể bỏ chọn.
-- Wizard default: Flatpak, AppImage, Nix và Distrobox; Distrobox tự kéo theo Podman.
+- Wizard và lệnh `install` trực tiếp mặc định chọn Flatpak, AppImage, Nix và
+  Distrobox; Distrobox tự kéo theo Podman. `package-managers --managers ...` cho
+  phép cài riêng các module sau này.
 - Chỉ dùng package Debian cho Flatpak, FUSE 2 compatibility, Nix, Podman và Distrobox.
 - Flathub system remote thêm bằng `remote-add --if-not-exists`.
 - Nix ưu tiên Debian `nix-bin` + `nix-setup-systemd`; không chạy installer dạng
