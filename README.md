@@ -390,6 +390,54 @@ Kiến trúc được lấy bằng `dpkg --print-architecture`. App install thà
 
 Các backend source/Cargo/AppImage có quy tắc pin commit hoặc kiểm tra SHA-256. Source build recipe là lệnh shell tin cậy được duy trì trong repository, không phải sandbox.
 
+## Package managers
+
+Wizard mặc định chọn APT (bắt buộc), Flatpak, AppImage, Nix và Distrobox + Podman.
+Có thể bỏ chọn từng tích hợp trong bước Package Managers; APT luôn được giữ làm nền
+tảng của Debian. Chạy `./install.sh --yes` sẽ áp dụng lựa chọn mặc định này.
+
+| Thành phần | Cách cài / cấu hình |
+| --- | --- |
+| APT | Giữ nguyên APT của Debian làm nền tảng hệ thống |
+| Flatpak | Cài package Debian `flatpak`, thêm Flathub system remote bằng `--if-not-exists` |
+| AppImage | Cài `libfuse2t64` để hỗ trợ AppImage cũ và tạo `~/Applications`; không có daemon/repository riêng |
+| Nix | Cài `nix-bin` + `nix-setup-systemd` từ Debian, thêm user hiện tại vào `nix-users` và bật `nix-daemon.socket` |
+| Distrobox + Podman | Cài `distrobox`, `podman`, `uidmap`, `slirp4netns`, `fuse-overlayfs`; chỉ kiểm tra rootless, không bật rootful |
+
+Nix dùng tích hợp multi-user do Debian đóng gói thay vì pipe một installer không pin
+vào shell. Sau lần cài Nix đầu tiên, nếu RiceShower vừa thêm user vào nhóm
+`nix-users`, hãy đăng xuất rồi đăng nhập lại để nhóm có hiệu lực. Podman rootless
+cần user namespace/subuid/subgid phù hợp; RiceShower cảnh báo nếu chưa xác nhận được
+cấu hình và không tự cấp dải UID/GID có nguy cơ xung đột.
+
+AppImage là định dạng executable portable, không phải repository package manager.
+RiceShower chuẩn bị FUSE 2 compatibility cho các AppImage cũ; ứng dụng mới có thể
+đóng gói runtime FUSE riêng. Không tự tải AppImage mẫu. Distrobox không tự tạo
+container hoặc tải image mẫu. Không cài Docker.
+
+Lệnh quản lý:
+
+```bash
+# Xem trước kế hoạch cài đủ các module
+./install.sh package-managers --dry-run
+
+# Cài đủ các module mặc định
+./install.sh package-managers
+
+# Chỉ cài Flatpak và Nix (APT vẫn luôn được giữ)
+./install.sh package-managers --managers flatpak,nix --dry-run
+./install.sh package-managers --managers flatpak,nix
+
+# Xem trợ giúp
+./install.sh package-managers --help
+```
+
+Lệnh này có tính idempotent ở mức package và Flathub remote: chỉ cài package còn
+thiếu, không ghi đè remote đã tồn tại, không xóa package hoặc dữ liệu người dùng.
+Nếu một bước cấu hình sau APT thất bại, package đã cài vẫn được giữ để lần chạy sau
+tiếp tục an toàn; RiceShower không tự purge dependency để giả lập rollback vì có
+thể gỡ nhầm package mà ứng dụng khác đang dùng.
+
 ## Các lệnh
 
 Tất cả lệnh đều có thể nhận `--dry-run` ở cấp global để xem kế hoạch mà không thực hiện thay đổi được hỗ trợ bởi lệnh đó.
