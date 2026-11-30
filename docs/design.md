@@ -85,8 +85,8 @@ dotfiles/display. Install Noctalia vẫn là lệnh `install` riêng vì cần q
   Docker hoặc Distrobox; không tạo container/image mẫu.
 - `package-managers` CLI hỗ trợ xem trước và cài module. Package đã có thì bỏ qua;
   không tự purge khi lỗi cấu hình về sau vì package có thể đang được ứng dụng khác
-  sử dụng. Podman rootless chỉ được kiểm tra, không tự cấp subuid/subgid có thể
-  xung đột. Nix cần logout/login nếu user vừa được thêm vào `nix-users`.
+  sử dụng. Kiri Lite chạy qua systemd; không tự thêm user vào nhóm `kiri` vì nhóm
+  này root-equivalent. Nix cần logout/login nếu user vừa được thêm vào `nix-users`.
 - `hardware` in thêm package GPU đề xuất theo vendor (AMD/Intel/NVIDIA); chưa tự
   cài driver/package.
 - Không đưa DNS/private value hoặc token vào repo public; module DNS/private sẽ có
