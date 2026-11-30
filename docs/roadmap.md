@@ -103,3 +103,19 @@ Các mục còn lại: app build-from-source, login/greeter thật, release có 
   build deps + apt fallback; test source pass trong VM sid.
 - [x] GPU detection thật trên host AMD RX 580 (RADV/Mesa 26.2.7, DP-1 144Hz).
 - [ ] Steam first-run, 32-bit Vulkan và GPU vendor trên máy thật.
+
+
+## Giai đoạn 11 — Package manager suite
+
+- [x] Chốt APT bắt buộc + Flatpak + AppImage + Nix + Distrobox/Podman theo lựa chọn người dùng.
+- [x] Test contract cho default selection, APT dependency, Distrobox → Podman,
+  Debian package plan, AppImage FUSE compatibility và dry-run không có side effect.
+- [x] Package manager planner/installer ban đầu và CLI `package-managers`.
+- [x] Wizard chọn 4 module tùy chọn; APT luôn được giữ. `--yes` chọn đủ cả 5.
+- [x] Debian package path cho Nix multi-user; không dùng unpinned pipe-to-shell installer.
+- [ ] Cargo fmt/check/Clippy/test/build và CI matrix Debian 13/testing/sid xanh.
+- [ ] VM acceptance: Flatpak remote, AppImage FUSE 2, Nix daemon/group sau logout-login,
+  Podman rootless và Distrobox version.
+- [ ] Test lỗi mạng, apt package đã cài, apt install thất bại, Flathub đã tồn tại,
+  user thiếu subuid/subgid; xác nhận retry idempotent và không purge dependency.
+- [ ] Hoàn thiện doctor/status và lifecycle/update policy cho từng module.
