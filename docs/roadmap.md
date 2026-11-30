@@ -81,7 +81,10 @@ Các mục còn lại: app build-from-source, login/greeter thật, release có 
 - [x] ShellCheck, cargo fmt, cargo check, clippy, test, build và CI matrix Debian 13/testing/sid.
 - [x] Regression tests test-first cho deadlock khi restart dnsmasq, recovery khi service inactive và đối số `--initialize`.
 - [x] Shell integration tests cho failover Cloudflare → Quad9, fail-closed, 3-probe recovery, retry khi restart lỗi và kiểm tra A/AAAA.
-- [ ] Thiết kế strict DNS egress policy: xử lý DNS per-link từ DHCP, NetworkManager, VPN và IPv6 mà không phá split DNS; cần lựa chọn rõ giữa strict no-leak và tương thích mạng doanh nghiệp.
+- [x] Strict DNS egress opt-in riêng: nftables table độc lập, IPv4/IPv6 TCP/UDP 53 + 853, loopback allow, không flush ruleset.
+- [x] Preflight từ chối DHCP/VPN per-link DNS và split-DNS routing domains; guard timer rollback khi topology đổi hoặc không đọc được.
+- [x] Shell simulation tests cho clean, DHCP, VPN, split DNS, pre-existing nft table, nft apply failure và explicit rollback.
+- [ ] Runtime acceptance trên máy thật: reconnect VPN/DHCP, kiểm tra race trong chu kỳ guard, DNSSEC, Zapret2 và rollback sau reboot. Strict mode vẫn không bật mặc định.
 - [ ] Kiểm thử thật: SERVFAIL, timeout, DNSSEC, reconnect mạng, reboot, split DNS/VPN và đồng thời bật Zapret2.
 - [ ] Xác minh uninstall/rollback khi monitor timer đang chạy và khi upstream offline.
 
