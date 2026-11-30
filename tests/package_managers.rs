@@ -35,6 +35,12 @@ fn zram_is_part_of_the_base_install_and_uses_debian_systemd_generator() {
 }
 
 #[test]
+fn base_profile_does_not_install_a_competing_zram_manager() {
+    let base = include_str!("../profiles/base.toml");
+    assert!(!base.contains("\\\"zram-tools\\\""));
+}
+
+#[test]
 fn kiri_is_a_standalone_engine_without_podman_or_distrobox_dependencies() {
     let selected = resolve_selection(&[ManagerId::Kiri]).unwrap();
     assert!(selected.contains(&ManagerId::Kiri));
