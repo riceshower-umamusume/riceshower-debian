@@ -95,7 +95,7 @@ sh "$SCRIPT" disable
 : > "$NFT_LOG"
 printf 'dhcp\n' > "$RESOLVECTL_MODE"
 if sh "$SCRIPT" enable 2>/dev/null; then fail "must reject DHCP per-link DNS"; fi
-assert_not_contains "$NFT_LOG" ' -f '
+assert_not_contains "$NFT_LOG" '-f '
 [ ! -f "$STATE/enabled" ] || fail "rejected enable must not persist state"
 
 # VPN/split DNS must block activation and must trigger rollback if it appears later.
