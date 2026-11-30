@@ -6,6 +6,7 @@ use crate::process::Runner;
 use crate::state::{self, InstalledComponent};
 use anyhow::{bail, Context, Result};
 use sha2::{Digest, Sha256};
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -190,6 +191,7 @@ pub fn deploy_components(
         .join("backups")
         .join(&timestamp);
     let mut applied: Vec<Applied> = Vec::new();
+    let mut tracked_directories = HashSet::new();
 
     let result = (|| -> Result<()> {
         for component in components {
@@ -208,19 +210,15 @@ pub fn deploy_components(
                 }
                 match file.kind {
                     StagedKind::Directory => {
-                        let existed = target.exists();
                         if dry_run {
                             println!("  dir  {}", target.display());
                         } else {
+                            track_missing_directories(
+                                &target,
+                                &mut applied,
+                                &mut tracked_directories,
+                            );
                             writer.create_dir(&target, file.mode)?;
-                        }
-                        if !existed {
-                            applied.push(Applied {
-                                target,
-                                backup: None,
-                                existed: false,
-                                directory: true,
-                            });
                         }
                     }
                     StagedKind::File | StagedKind::Symlink => {
@@ -253,6 +251,11 @@ pub fn deploy_components(
                             );
                         } else {
                             if let Some(parent) = target.parent() {
+                                track_missing_directories(
+                                    parent,
+                                    &mut applied,
+                                    &mut tracked_directories,
+                                );
                                 writer.create_dir(parent, 0o755)?;
                             }
                             match file.kind {
@@ -340,6 +343,28 @@ pub fn deploy_components(
                 )))
             }
         }
+    }
+}
+
+fn track_missing_directories(
+    path: &Path,
+    applied: &mut Vec<Applied>,
+    tracked: &mut HashSet<PathBuf>,
+) {
+    let mut missing = path
+        .ancestors()
+        .filter(|ancestor| !ancestor.exists() && !tracked.contains(*ancestor))
+        .map(Path::to_path_buf)
+        .collect::<Vec<_>>();
+    missing.reverse();
+    for directory in missing {
+        tracked.insert(directory.clone());
+        applied.push(Applied {
+            target: directory,
+            backup: None,
+            existed: false,
+            directory: true,
+        });
     }
 }
 
