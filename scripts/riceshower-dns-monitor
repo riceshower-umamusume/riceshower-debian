@@ -104,12 +104,17 @@ else
     successes=0
 fi
 
-if [ "$MODE" = "initialize" ] || [ "$selected" != "$old" ] || [ ! -f "$UPSTREAMS" ]; then
+dnsmasq_active=1
+if [ "$MODE" != "initialize" ] && ! systemctl is-active --quiet riceshower-dnsmasq.service; then
+    dnsmasq_active=0
+fi
+
+if [ "$MODE" = "initialize" ] || [ "$selected" != "$old" ] || [ ! -f "$UPSTREAMS" ] || [ "$dnsmasq_active" -eq 0 ]; then
     write_upstreams "$selected"
-    # Commit the selected state only after dnsmasq accepted the new upstream.
-    # If restart fails, keep the old state so the next timer run retries it.
-    if [ "$MODE" != "initialize" ] && [ "$old" != "$selected" ] && systemctl is-active --quiet riceshower-dnsmasq.service; then
-        systemctl restart riceshower-dnsmasq.service
+    # Queue the restart instead of waiting: ExecStartPre reacquires this lock.
+    # If startup fails, the next timer tick sees an inactive dnsmasq and retries.
+    if [ "$MODE" != "initialize" ] && { [ "$old" != "$selected" ] || [ "$dnsmasq_active" -eq 0 ]; }; then
+        systemctl restart --no-block riceshower-dnsmasq.service
         resolvectl flush-caches || true
     fi
     write_state "$selected" "$successes"
