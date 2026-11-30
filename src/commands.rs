@@ -56,6 +56,14 @@ pub fn run(cli: Cli) -> Result<()> {
         ),
         Command::Config => config::config(&dotfiles_dir, dry_run),
         Command::Hardware => config::hardware_command(),
+        Command::PackageManagers { managers } => {
+            let selected = if managers.is_empty() {
+                crate::package_managers::default_selection()
+            } else {
+                crate::package_managers::parse_selection(&managers)?
+            };
+            crate::package_managers::install(&selected, dry_run, &SystemRunner)
+        }
         Command::ListApps => apps::print(&apps_dir),
         Command::InstallApp { id } => apps::install(&apps_dir, &id, dry_run, &SystemRunner),
         Command::Build {
