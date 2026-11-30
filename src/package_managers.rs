@@ -17,7 +17,7 @@ pub enum ManagerId {
 }
 
 impl ManagerId {
-    const ORDER: [Self; 6] = [
+    const ORDER: [Self; 5] = [
         Self::Apt,
         Self::Flatpak,
         Self::AppImage,
