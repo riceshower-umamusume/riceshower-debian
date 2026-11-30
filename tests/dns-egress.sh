@@ -21,6 +21,7 @@ export NFT_LOG="$TMP/nft.log"
 export RESOLVECTL_MODE="$TMP/resolvectl-mode"
 export NFT_PRESENT="$TMP/nft-present"
 export NFT_FAIL="$TMP/nft-fail"
+export NFT_DELETE_FAIL="$TMP/nft-delete-fail"
 SCRIPT="$ROOT/scripts/riceshower-dns-egress"
 
 cat > "$BIN/nft" <<'MOCK'
@@ -37,6 +38,7 @@ case "$1" in
     exit 0
     ;;
   delete)
+    [ ! -f "$NFT_DELETE_FAIL" ] || exit 1
     rm -f "$NFT_PRESENT"
     exit 0
     ;;
