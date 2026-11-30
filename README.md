@@ -244,14 +244,14 @@ Wizard chọn Cloudflare DoH mặc định. Khi bật, installer cài hai instan
 
 ```bash
 # Chỉ kiểm tra điều kiện, không sửa firewall
-sudo ./scripts/riceshower-dns-egress preflight
+sudo sh ./scripts/riceshower-dns-egress preflight
 
 # Bật có chủ đích
-sudo ./scripts/riceshower-dns-egress enable
+sudo sh ./scripts/riceshower-dns-egress enable
 
 # Xem trạng thái / rollback ngay
-sudo ./scripts/riceshower-dns-egress status
-sudo ./scripts/riceshower-dns-egress disable
+sudo sh ./scripts/riceshower-dns-egress status
+sudo sh ./scripts/riceshower-dns-egress disable
 ```
 
 Tính năng tạo riêng nftables table `inet riceshower_dns_egress`, chỉ xử lý OUTPUT của host: cho phép loopback, chặn TCP/UDP port 53 và 853 (DoT), áp dụng cho IPv4 và IPv6. Không flush ruleset, không thay chain/table của nftables khác. Guard systemd kiểm tra mỗi 5 giây; nếu thấy DNS per-link, routing domain hoặc không thể đọc topology resolver, nó xóa table riêng và tắt trạng thái opt-in. Guard cũng phục hồi table sau reboot nếu preflight vẫn sạch.
