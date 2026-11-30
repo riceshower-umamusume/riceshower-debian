@@ -392,7 +392,7 @@ Các backend source/Cargo/AppImage có quy tắc pin commit hoặc kiểm tra SH
 
 ## Package managers
 
-Wizard mặc định chọn APT (bắt buộc), Flatpak, AppImage, Nix và Kiri.
+Zram là thành phần nền tảng: nếu máy chưa có zram, RiceShower cài `systemd-zram-generator` và kích hoạt swap. Wizard mặc định chọn APT (bắt buộc), Flatpak, AppImage, Nix và Kiri.
 Có thể bỏ chọn từng tích hợp trong bước Package Managers; APT luôn được giữ làm nền
 tảng của Debian. Cả Wizard và lệnh `install --yes` đều chọn đủ các module theo mặc định.
 Chạy `./install.sh --yes` sẽ áp dụng lựa chọn mặc định này.
@@ -400,6 +400,7 @@ Chạy `./install.sh --yes` sẽ áp dụng lựa chọn mặc định này.
 | Thành phần | Cách cài / cấu hình |
 | --- | --- |
 | APT | Giữ nguyên APT của Debian làm nền tảng hệ thống |
+| Zram | Tự cài `systemd-zram-generator` nếu chưa có zram; dùng cấu hình mặc định Debian, bật swap và xác minh `/dev/zram*` |
 | Flatpak | Cài package Debian `flatpak`, thêm Flathub system remote bằng `--if-not-exists` |
 | AppImage | Cài `fuse3` + `libfuse2t64` để hỗ trợ AppImage cũ và tạo `~/Applications`; không có daemon/repository riêng |
 | Nix | Cài `nix-bin` + `nix-setup-systemd` từ Debian, thêm user hiện tại vào `nix-users` và bật `nix-daemon.socket` |
@@ -408,6 +409,8 @@ Chạy `./install.sh --yes` sẽ áp dụng lựa chọn mặc định này.
 Nix dùng tích hợp multi-user do Debian đóng gói thay vì pipe một installer không pin
 vào shell. Sau lần cài Nix đầu tiên, nếu RiceShower vừa thêm user vào nhóm
 `nix-users`, hãy đăng xuất rồi đăng nhập lại để nhóm có hiệu lực.
+
+Zram dùng systemd generator với cấu hình mặc định của Debian (kích thước mặc định tối đa 4 GiB hoặc 50% RAM, tùy giá trị thấp hơn). RiceShower nhận diện swap zram đang hoạt động hoặc `zram-tools`/`systemd-zram-generator` đã cài và không cài chồng, không sửa cấu hình hiện hữu.
 
 Kiri chạy daemon hệ thống qua systemd. RiceShower không tự thêm user vào nhóm
 `kiri`, vì nhóm này có quyền tương đương root và có thể mount mọi đường dẫn host
