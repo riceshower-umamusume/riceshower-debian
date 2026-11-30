@@ -114,6 +114,9 @@ Các mục còn lại: app build-from-source, login/greeter thật, release có 
 - [x] Package manager planner/installer ban đầu và CLI `package-managers`.
 - [x] Wizard chọn 4 module tùy chọn; APT luôn được giữ. `--yes` chọn đủ cả 5.
 - [x] Debian package path cho Nix multi-user; không dùng unpinned pipe-to-shell installer.
+- [x] Node.js + npm từ Debian; pnpm cài global qua npm nếu chưa có.
+- [x] Script source-build TwinDesk đúng `full-kvm` edition, chỉ cài package `.deb` sau khi build thành công; Full KVM service cần người dùng bật/chấp thuận trong app.
+- [ ] Build/test TwinDesk Full KVM thật trên Debian Sid amd64; kiểm tra Simple mode, uinput và lock-screen thực tế.
 - [ ] Cargo fmt/check/Clippy/test/build và CI matrix Debian 13/testing/sid xanh.
 - [ ] VM acceptance: Flatpak remote, AppImage FUSE 2, Nix daemon/group sau logout-login,
   Kiri Lite service, socket và container smoke test.
