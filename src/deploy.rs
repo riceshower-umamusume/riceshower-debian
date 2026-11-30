@@ -16,6 +16,7 @@ pub trait DeployWriter {
     fn symlink(&self, target: &Path, link: &Path) -> Result<()>;
     fn copy(&self, source: &Path, target: &Path) -> Result<()>;
     fn remove_file(&self, path: &Path) -> Result<()>;
+    fn remove_dir(&self, path: &Path) -> Result<()>;
     fn write_file(&self, path: &Path, content: &[u8], mode: u32) -> Result<()>;
 }
 
@@ -57,8 +58,15 @@ impl DeployWriter for DirectWriter {
     }
 
     fn remove_file(&self, path: &Path) -> Result<()> {
-        if path.exists() {
+        if fs::symlink_metadata(path).is_ok() {
             fs::remove_file(path).with_context(|| format!("removing {}", path.display()))?;
+        }
+        Ok(())
+    }
+
+    fn remove_dir(&self, path: &Path) -> Result<()> {
+        if path.is_dir() {
+            fs::remove_dir(path).with_context(|| format!("removing directory {}", path.display()))?;
         }
         Ok(())
     }
@@ -130,6 +138,11 @@ impl DeployWriter for SudoWriter<'_> {
     fn remove_file(&self, path: &Path) -> Result<()> {
         let path = path.to_str().context("non-UTF-8 deploy path")?;
         self.checked("rm", &["-f", "--", path])
+    }
+
+    fn remove_dir(&self, path: &Path) -> Result<()> {
+        let path = path.to_str().context("non-UTF-8 deploy directory path")?;
+        self.checked("rmdir", &["--", path])
     }
 
     fn write_file(&self, path: &Path, content: &[u8], _mode: u32) -> Result<()> {
@@ -297,19 +310,36 @@ pub fn deploy_components(
         Ok(())
     })();
 
-    if result.is_err() {
-        for item in applied.iter().rev() {
-            if item.directory {
-                continue;
+    match result {
+        Ok(()) => Ok(()),
+        Err(original) => {
+            let mut rollback_errors = Vec::new();
+            for item in applied.iter().rev() {
+                let rollback = if item.directory {
+                    writer.remove_dir(&item.target)
+                } else if let Some(backup) = &item.backup {
+                    writer
+                        .remove_file(&item.target)
+                        .and_then(|()| writer.copy(backup, &item.target))
+                } else if !item.existed {
+                    writer.remove_file(&item.target)
+                } else {
+                    Ok(())
+                };
+                if let Err(error) = rollback {
+                    rollback_errors.push(format!("{}: {error:#}", item.target.display()));
+                }
             }
-            if let Some(backup) = &item.backup {
-                let _ = writer.copy(backup, &item.target);
-            } else if !item.existed {
-                let _ = writer.remove_file(&item.target);
+            if rollback_errors.is_empty() {
+                Err(original)
+            } else {
+                Err(original.context(format!(
+                    "rollback was incomplete; manual recovery may be required: {}",
+                    rollback_errors.join("; ")
+                )))
             }
         }
     }
-    result
 }
 
 fn matches_staged_file(path: &Path, staged: &crate::build::StagedFile) -> Result<bool> {
