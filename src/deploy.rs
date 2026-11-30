@@ -66,7 +66,8 @@ impl DeployWriter for DirectWriter {
 
     fn remove_dir(&self, path: &Path) -> Result<()> {
         if path.is_dir() {
-            fs::remove_dir(path).with_context(|| format!("removing directory {}", path.display()))?;
+            fs::remove_dir(path)
+                .with_context(|| format!("removing directory {}", path.display()))?;
         }
         Ok(())
     }
