@@ -15,6 +15,7 @@ export FAIL_PRIMARY_FILE="$TMP/fail-primary"
 export FAIL_SECONDARY_FILE="$TMP/fail-secondary"
 export FAIL_RESTART_FILE="$TMP/fail-restart"
 export SYSTEMCTL_LOG="$TMP/systemctl.log"
+export DIG_LOG="$TMP/dig.log"
 export PATH="$BIN:$PATH"
 MONITOR="$TMP/riceshower-dns-monitor"
 cp "$ROOT/scripts/riceshower-dns-monitor" "$MONITOR"
@@ -26,12 +27,13 @@ server=""
 for arg do
     case "$arg" in @*) server="$arg" ;; esac
 done
+printf '%s\n' "$*" >> "$DIG_LOG"
 case "$server" in
     @127.0.2.2) [ ! -f "$FAIL_PRIMARY_FILE" ] || exit 1 ;;
     @127.0.2.3) [ ! -f "$FAIL_SECONDARY_FILE" ] || exit 1 ;;
     *) exit 2 ;;
 esac
-printf '192.0.2.1\n'
+printf ';; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 1\n'
 MOCK
 
 cat > "$BIN/systemctl" <<'MOCK'
@@ -80,6 +82,8 @@ run_monitor() {
 # Initialization must recognize the unit's --initialize argument.
 run_monitor --initialize
 assert_eq cloudflare "$(state_upstream)" "initialize selects healthy primary"
+grep -q 'example.com A' "$DIG_LOG"
+grep -q 'example.com AAAA' "$DIG_LOG"
 
 # Primary failure must fail over to Quad9 and queue a nonblocking restart.
 : > "$FAIL_PRIMARY_FILE"
