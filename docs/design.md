@@ -79,7 +79,7 @@ dotfiles/display. Install Noctalia vẫn là lệnh `install` riêng vì cần q
   in lệnh. Chưa hỗ trợ source build cho app.
 - Package manager suite: APT bắt buộc; Flatpak, AppImage, Nix và Distrobox + Podman
   được chọn mặc định trong Wizard nhưng có thể bỏ chọn. Flatpak dùng package Debian
-  và Flathub system remote; AppImage dùng `libfuse2t64` + `~/Applications` (không
+  và Flathub system remote; AppImage dùng `fuse3` + `fuse3` + `libfuse2t64` + `~/Applications` (không
   được xem như repository manager); Nix dùng `nix-bin` + `nix-setup-systemd`,
   nhóm `nix-users` và `nix-daemon.socket`; Distrobox dùng Podman rootless.
   Không cài Docker, không tạo container/image mẫu, không cài app mẫu.
