@@ -107,7 +107,16 @@ remove_owned_table() {
 }
 
 rollback() {
-    remove_owned_table || true
+    if [ -f "$ENABLED" ]; then
+        command -v "$NFT" >/dev/null 2>&1 || {
+            log "nft command is unavailable; preserving state and guard so rollback can be retried"
+            return 1
+        }
+        remove_owned_table || {
+            log "could not remove the RiceShower nftables table; preserving state and guard"
+            return 1
+        }
+    fi
     remove_guard_units
     if [ -f "$ENABLED" ]; then
         binary_owned="$(sed -n 's/^installed_binary=//p' "$ENABLED" | head -n 1)"
@@ -156,7 +165,8 @@ NFT
 
     printf '%s\ninstalled_binary=%s\n' "$MARKER" "$installed_binary" > "$ENABLED"
     chmod 0600 "$ENABLED"
-    trap 'rollback' EXIT HUP INT TERM
+    trap 'rollback' EXIT
+    trap 'rollback; exit 1' HUP INT TERM
     write_guard_units
     if ! "$SYSTEMCTL" daemon-reload ||
        ! "$SYSTEMCTL" enable --now riceshower-dns-egress-guard.timer; then
