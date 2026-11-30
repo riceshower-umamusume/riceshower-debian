@@ -483,6 +483,40 @@ mod tests {
         assert!(!state.exists());
     }
 
+    #[test]
+    fn rollback_removes_directories_created_by_a_failed_deploy() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().join("root");
+        let staging = directory.path().join("staging");
+        fs::create_dir_all(staging.join("usr/local/bin")).unwrap();
+        fs::write(staging.join("usr/local/bin/tool"), "ok").unwrap();
+
+        let mut item = file("usr/local/bin");
+        item.kind = StagedKind::Directory;
+        item.mode = 0o755;
+        item.size = 0;
+        item.sha256.clear();
+        let mut component = component(&staging);
+        component.inventory.files.insert(0, item);
+
+        let blocker = directory.path().join("state-parent");
+        fs::write(&blocker, "not a directory").unwrap();
+        let state = blocker.join("state.toml");
+
+        let result = deploy_components(
+            &root,
+            &[component],
+            &[],
+            "debian-sid",
+            &state,
+            &DirectWriter,
+            false,
+        );
+
+        assert!(result.is_err());
+        assert!(!root.join("usr/local/bin").exists());
+    }
+
     struct FakePackages;
 
     impl Runner for FakePackages {
