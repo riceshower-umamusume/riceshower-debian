@@ -409,7 +409,6 @@ mod tests {
         );
     }
 
-
     use crate::process::{CommandOutput, Runner};
     use std::path::Path;
 
@@ -437,19 +436,28 @@ mod tests {
 
     #[test]
     fn efi_validation_rejects_an_unmounted_directory() {
-        let runner = FindmntRunner { success: false, output: "" };
+        let runner = FindmntRunner {
+            success: false,
+            output: "",
+        };
         assert!(validate_efi_mount(&runner, Path::new("/boot/efi")).is_err());
     }
 
     #[test]
     fn efi_validation_rejects_non_fat_filesystems() {
-        let runner = FindmntRunner { success: true, output: "/dev/sda1 ext4" };
+        let runner = FindmntRunner {
+            success: true,
+            output: "/dev/sda1 ext4",
+        };
         assert!(validate_efi_mount(&runner, Path::new("/boot/efi")).is_err());
     }
 
     #[test]
     fn efi_validation_accepts_a_mounted_fat_esp() {
-        let runner = FindmntRunner { success: true, output: "/dev/nvme0n1p1 vfat" };
+        let runner = FindmntRunner {
+            success: true,
+            output: "/dev/nvme0n1p1 vfat",
+        };
         assert!(validate_efi_mount(&runner, Path::new("/boot/efi")).is_ok());
     }
 }
