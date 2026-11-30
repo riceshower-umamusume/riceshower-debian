@@ -89,6 +89,17 @@ Lệnh `./install.sh` hoặc `./install.sh wizard` mở TUI tương tác bằng 
 
 `./install.sh --dry-run` mở cùng TUI và chỉ kiểm tra/in kế hoạch. `./install.sh --yes` dùng mặc định đã tài liệu hóa cho Wizard (cả 5 component, profile `all`, không cài app tùy chọn). Với lệnh CLI `install --yes`, dùng `--greeter` để yêu cầu cài Greeter và chuyển greetd thành display manager mặc định.
 
+### Zram (tự động cho mọi kiểu cài đặt)
+
+Zram là thành phần nền tảng, không phải lựa chọn tùy chọn trong Wizard. Cả `install --yes`, Wizard và lệnh `package-managers` đều kiểm tra zram trước khi cài:
+
+- Nếu đã có zram swap đang hoạt động, giữ nguyên.
+- Nếu máy đã dùng `zram-tools` hoặc `systemd-zram-generator`, không cài thêm một trình quản lý zram khác và không ghi đè cấu hình hiện tại.
+- Nếu chưa có zram, cài `systemd-zram-generator` từ Debian, yêu cầu systemd tạo `dev-zram0.swap`, rồi xác minh swap zram đã hoạt động.
+- `--dry-run` chỉ hiển thị kế hoạch; không cài package, reload systemd hay bật swap.
+
+Installer không tự đặt lại kích thước zram hoặc thay đổi cấu hình zram do người dùng quản lý. Sau khi cài, có thể kiểm tra bằng `swapon --show` và `zramctl`.
+
 ## Repo cài những gì
 
 ### 1. Năm component Noctalia
