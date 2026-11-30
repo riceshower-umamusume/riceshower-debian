@@ -254,7 +254,7 @@ sudo sh ./scripts/riceshower-dns-egress status
 sudo sh ./scripts/riceshower-dns-egress disable
 ```
 
-Tính năng tạo riêng nftables table `inet riceshower_dns_egress`, chỉ xử lý OUTPUT của host: cho phép loopback, chặn TCP/UDP port 53 và 853 (DoT), áp dụng cho IPv4 và IPv6. Không flush ruleset, không thay chain/table của nftables khác. Guard systemd kiểm tra mỗi 5 giây; nếu thấy DNS per-link, routing domain hoặc không thể đọc topology resolver, nó xóa table riêng và tắt trạng thái opt-in. Guard cũng phục hồi table sau reboot nếu preflight vẫn sạch.
+Tính năng tạo riêng nftables table `inet riceshower_dns_egress`, chỉ xử lý OUTPUT của host: cho phép loopback, chặn TCP/UDP port 53 và 853 (DoT), áp dụng cho IPv4 và IPv6. Không flush ruleset, không thay chain/table của nftables khác. Guard systemd kiểm tra mỗi 5 giây; nếu thấy DNS per-link, routing domain hoặc không thể đọc topology resolver, nó xóa table riêng và tắt trạng thái opt-in. Guard cũng phục hồi table sau reboot nếu preflight vẫn sạch. Lưu ý: table nftables không được persist trực tiếp; timer bắt đầu kiểm tra sau `OnBootSec=30s`, nên có khoảng thời gian đầu boot chưa được lọc. Đây không phải cam kết zero-leak xuyên suốt reboot.
 
 **Không bật trên mạng doanh nghiệp/VPN hoặc split DNS.** Preflight từ chối khi DHCP/VPN cấp DNS hoặc routing domain per-link. Guard polling có độ trễ tối đa theo chu kỳ; nó không thể bảo đảm zero-window khi VPN/DHCP xuất hiện đột ngột, vì vậy đây không phải giải pháp an toàn cho laptop thường xuyên roaming giữa các mạng. Hãy tắt strict mode trước khi kết nối VPN hoặc dùng mạng có split DNS.
 
