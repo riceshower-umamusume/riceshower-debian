@@ -433,6 +433,10 @@ Lệnh quản lý:
 ./install.sh package-managers --managers flatpak,nix --dry-run
 ./install.sh package-managers --managers flatpak,nix
 
+# Chỉ cài Kiri Lite (APT vẫn luôn được giữ)
+./install.sh package-managers --managers kiri --dry-run
+./install.sh package-managers --managers kiri
+
 # Xem trợ giúp
 ./install.sh package-managers --help
 ```
