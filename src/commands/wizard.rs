@@ -639,15 +639,8 @@ pub(super) fn wizard(
             zapret2,
         )
     };
-    let (
-        components,
-        profiles,
-        greeter,
-        selected_apps,
-        package_managers,
-        cloudflare_dns,
-        zapret2,
-    ) = selections;
+    let (components, profiles, greeter, selected_apps, package_managers, cloudflare_dns, zapret2) =
+        selections;
 
     let profile_summary = if profiles.is_empty() {
         "all (default)".to_string()
