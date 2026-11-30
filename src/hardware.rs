@@ -430,6 +430,37 @@ mod tests {
     }
 
     #[test]
+    fn combines_driver_packages_for_every_detected_gpu_without_duplicates() {
+        let devices = vec![
+            GpuDevice {
+                pci_address: "0000:00:02.0".into(),
+                vendor: GpuVendor::Intel,
+                vendor_id: "0x8086".into(),
+                device_id: None,
+                driver: None,
+                drm_available: false,
+            },
+            GpuDevice {
+                pci_address: "0000:01:00.0".into(),
+                vendor: GpuVendor::Nvidia,
+                vendor_id: "0x10de".into(),
+                device_id: None,
+                driver: None,
+                drm_available: false,
+            },
+        ];
+        let packages = recommended_packages_for_devices(&devices);
+        assert!(packages.contains(&"firmware-intel-graphics"));
+        assert!(packages.contains(&"intel-media-va-driver"));
+        assert!(packages.contains(&"nvidia-driver"));
+        assert!(packages.contains(&"nvidia-vulkan-icd"));
+        assert_eq!(
+            packages.iter().filter(|package| **package == "mesa-vulkan-drivers").count(),
+            1
+        );
+    }
+
+    #[test]
     fn display_toml_contains_output_mode() {
         let hardware = Hardware {
             gpu: GpuVendor::Amd,
