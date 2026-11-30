@@ -77,6 +77,7 @@ dotfiles/display. Install Noctalia vẫn là lệnh `install` riêng vì cần q
 - `apps/*.toml` là catalog app; hiện có fcitx5-lotus và Brave Origin Nightly.
   `install-app <id>` cài bằng `sudo apt-get` từ repo mà catalog khai báo; dry-run
   in lệnh. Chưa hỗ trợ source build cho app.
+- Zram là cấu hình nền tảng độc lập với lựa chọn package manager: nếu chưa có swap zram và chưa cài `zram-tools`/`systemd-zram-generator`, cài `systemd-zram-generator`, reload systemd generators, bật `dev-zram0.swap` và xác minh `/dev/zram*`. Không sửa cấu hình hoặc cài chồng nếu phát hiện zram hiện hữu. Dùng default config Debian.
 - Package manager suite: APT bắt buộc; Flatpak, AppImage, Nix và Kiri được chọn
   mặc định trong Wizard nhưng có thể bỏ chọn. Flatpak dùng package Debian và Flathub
   system remote; AppImage dùng `fuse3` + `libfuse2t64` + `~/Applications`; Nix dùng
