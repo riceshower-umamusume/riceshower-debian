@@ -1250,6 +1250,34 @@ mod tests {
     }
 
     #[test]
+    fn dns_monitor_never_waits_for_dnsmasq_restart_while_holding_its_lock() {
+        let lock_wrapper = DNS_MONITOR_SCRIPT
+            .split("MODE=\"")
+            .next()
+            .expect("monitor lock wrapper");
+        let locked_worker = DNS_MONITOR_SCRIPT
+            .split("MODE=\"")
+            .nth(1)
+            .expect("monitor worker");
+        assert!(lock_wrapper.contains("flock -x /run/riceshower-dns-monitor.lock"));
+        assert!(lock_wrapper.contains("systemctl restart --no-block riceshower-dnsmasq.service"));
+        assert!(
+            !locked_worker.contains("systemctl restart riceshower-dnsmasq.service"),
+            "the locked worker must never wait for dnsmasq because ExecStartPre reacquires the same lock"
+        );
+    }
+
+    #[test]
+    fn dns_monitor_retries_dnsmasq_recovery_when_service_is_inactive() {
+        assert!(DNS_MONITOR_SCRIPT.contains(
+            "systemctl is-active --quiet riceshower-dnsmasq.service"
+        ));
+        assert!(DNS_MONITOR_SCRIPT.contains(
+            "systemctl restart --no-block riceshower-dnsmasq.service"
+        ));
+    }
+
+    #[test]
     fn resolved_link_report_detects_only_nonempty_link_entries() {
         let output = "Global: 127.0.2.10\nLink 2 (eth0): 192.168.1.1\nLink 3 (wlan0):\n";
         assert_eq!(
