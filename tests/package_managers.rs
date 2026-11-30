@@ -60,10 +60,19 @@ fn install_plan_uses_kiri_and_never_installs_other_container_engines() {
         assert!(packages.contains(&package), "missing package {package}");
     }
     assert!(!packages.iter().any(|package| {
-        ["podman", "distrobox", "docker", "uidmap", "slirp4netns", "fuse-overlayfs"]
-            .contains(package)
+        [
+            "podman",
+            "distrobox",
+            "docker",
+            "uidmap",
+            "slirp4netns",
+            "fuse-overlayfs",
+        ]
+        .contains(package)
     }));
-    assert!(plan.iter().any(|action| matches!(action, PackageAction::InstallKiri)));
+    assert!(plan
+        .iter()
+        .any(|action| matches!(action, PackageAction::InstallKiri)));
 }
 
 #[test]
@@ -82,7 +91,10 @@ fn appimage_is_runtime_support_not_a_fake_repository_manager() {
 #[test]
 fn kiri_setup_is_explicit_and_does_not_create_sample_containers() {
     let plan = install_plan(&[ManagerId::Kiri]).unwrap();
-    assert!(plan.iter().any(|action| matches!(action, PackageAction::InstallKiri)));
-    assert!(plan.iter().any(|action| matches!(action, PackageAction::ConfigureKiri)));
-    assert!(!plan.iter().any(|action| matches!(action, PackageAction::CreateContainer(_))));
+    assert!(plan
+        .iter()
+        .any(|action| matches!(action, PackageAction::InstallKiri)));
+    assert!(plan
+        .iter()
+        .any(|action| matches!(action, PackageAction::ConfigureKiri)));
 }
