@@ -1252,7 +1252,9 @@ mod tests {
     #[test]
     fn dns_monitor_never_waits_for_dnsmasq_restart_while_holding_its_lock() {
         assert!(DNS_MONITOR_SCRIPT.contains("exec flock -x \"$LOCK\""));
-        assert!(DNS_MONITOR_SCRIPT.contains("systemctl restart --no-block riceshower-dnsmasq.service"));
+        assert!(
+            DNS_MONITOR_SCRIPT.contains("systemctl restart --no-block riceshower-dnsmasq.service")
+        );
         assert!(
             !DNS_MONITOR_SCRIPT.contains("systemctl restart riceshower-dnsmasq.service\n"),
             "the monitor must never synchronously wait for dnsmasq because ExecStartPre reacquires the same lock"
