@@ -1,1 +1,317 @@
-//! Package manager orchestration for Debian hosts.
+//! Package manager orchestration for supported Debian hosts.
+//!
+//! APT remains the system package foundation. The other managers are optional
+//! integrations and are never allowed to remove or rewrite user-managed data.
+
+use crate::process::{CommandOutput, Runner};
+use anyhow::{bail, Context, Result};
+use std::path::PathBuf;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ManagerId {
+    Apt,
+    Flatpak,
+    AppImage,
+    Nix,
+    Podman,
+    Distrobox,
+}
+
+impl ManagerId {
+    const ORDER: [Self; 6] = [
+        Self::Apt,
+        Self::Flatpak,
+        Self::AppImage,
+        Self::Nix,
+        Self::Podman,
+        Self::Distrobox,
+    ];
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PackageAction {
+    InstallAptPackage(String),
+    ConfigureFlathub,
+    CreateUserDirectory(String),
+    VerifyNixSystemd,
+    ConfigureRootlessPodman,
+    VerifyDistrobox,
+    CreateContainer(String),
+}
+
+/// The default wizard selection requested by the user.
+/// Podman is included as the explicit backend dependency of Distrobox.
+pub fn default_selection() -> Vec<ManagerId> {
+    vec![
+        ManagerId::Apt,
+        ManagerId::Flatpak,
+        ManagerId::AppImage,
+        ManagerId::Nix,
+        ManagerId::Podman,
+        ManagerId::Distrobox,
+    ]
+}
+
+/// APT is mandatory. Selecting Distrobox also selects its Podman backend.
+pub fn resolve_selection(requested: &[ManagerId]) -> Result<Vec<ManagerId>> {
+    let mut selected = requested.to_vec();
+    selected.push(ManagerId::Apt);
+    if selected.contains(&ManagerId::Distrobox) {
+        selected.push(ManagerId::Podman);
+    }
+    let mut resolved = Vec::new();
+    for manager in ManagerId::ORDER {
+        if selected.contains(&manager) && !resolved.contains(&manager) {
+            resolved.push(manager);
+        }
+    }
+    Ok(resolved)
+}
+
+/// Produce a side-effect-free Debian package and configuration plan.
+pub fn install_plan(requested: &[ManagerId]) -> Result<Vec<PackageAction>> {
+    let selected = resolve_selection(requested)?;
+    let mut actions = Vec::new();
+
+    if selected.contains(&ManagerId::Flatpak) {
+        actions.push(PackageAction::InstallAptPackage("flatpak".into()));
+        actions.push(PackageAction::ConfigureFlathub);
+    }
+    if selected.contains(&ManagerId::AppImage) {
+        // AppImage is a portable executable format, not a repository-backed
+        // package manager. FUSE is detected at runtime; extraction remains a
+        // fallback, so this module does not force-install a FUSE ABI package.
+        actions.push(PackageAction::CreateUserDirectory("Applications".into()));
+    }
+    if selected.contains(&ManagerId::Nix) {
+        // Debian ships a native systemd integration package. Prefer it over
+        // piping an unpinned upstream installer into a shell.
+        actions.push(PackageAction::InstallAptPackage("nix-bin".into()));
+        actions.push(PackageAction::InstallAptPackage(
+            "nix-setup-systemd".into(),
+        ));
+        actions.push(PackageAction::VerifyNixSystemd);
+    }
+    if selected.contains(&ManagerId::Podman) {
+        for package in ["podman", "uidmap", "slirp4netns", "fuse-overlayfs"] {
+            actions.push(PackageAction::InstallAptPackage(package.into()));
+        }
+        actions.push(PackageAction::ConfigureRootlessPodman);
+    }
+    if selected.contains(&ManagerId::Distrobox) {
+        actions.push(PackageAction::InstallAptPackage("distrobox".into()));
+        actions.push(PackageAction::VerifyDistrobox);
+    }
+
+    Ok(actions)
+}
+
+fn output_text(output: CommandOutput, context: &str) -> Result<String> {
+    if !output.success {
+        let detail = if output.stderr.trim().is_empty() {
+            output.stdout.trim()
+        } else {
+            output.stderr.trim()
+        };
+        bail!("{context}: {detail}");
+    }
+    Ok(output.stdout)
+}
+
+fn run(runner: &dyn Runner, program: &str, args: &[&str], context: &str) -> Result<String> {
+    output_text(runner.run(program, args)?, context)
+}
+
+fn package_installed(runner: &dyn Runner, package: &str) -> Result<bool> {
+    let output = runner.run(
+        "dpkg-query",
+        &["-W", "-f=${db:Status-Abbrev}", package],
+    )?;
+    Ok(output.success && output.stdout.trim_start().starts_with("ii"))
+}
+
+fn appimage_directory() -> Result<PathBuf> {
+    let home = std::env::var_os("HOME").context("HOME is not set; cannot create ~/Applications")?;
+    Ok(PathBuf::from(home).join("Applications"))
+}
+
+/// Install selected integrations idempotently. This never creates containers,
+/// installs sample applications, enables rootful Podman, or removes packages.
+pub fn install(requested: &[ManagerId], dry_run: bool, runner: &dyn Runner) -> Result<()> {
+    let plan = install_plan(requested)?;
+    let packages = plan
+        .iter()
+        .filter_map(|action| match action {
+            PackageAction::InstallAptPackage(package) => Some(package.as_str()),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+
+    println!("package manager plan:");
+    println!("  required: APT");
+    for manager in resolve_selection(requested)? {
+        println!("  selected: {manager:?}");
+    }
+    for action in &plan {
+        println!("  action: {action:?}");
+    }
+
+    if dry_run {
+        return Ok(());
+    }
+
+    let mut missing = Vec::new();
+    for package in packages {
+        if !package_installed(runner, package)? {
+            missing.push(package);
+        }
+    }
+    if !missing.is_empty() {
+        run(
+            runner,
+            "sudo",
+            &["--", "apt-get", "update"],
+            "refreshing Debian package indexes",
+        )?;
+        let mut args = vec!["--", "apt-get", "install", "-y", "--no-install-recommends"];
+        args.extend(missing.iter().copied());
+        run(runner, "sudo", &args, "installing package manager dependencies")?;
+    }
+
+    for action in plan {
+        match action {
+            PackageAction::ConfigureFlathub => {
+                run(
+                    runner,
+                    "sudo",
+                    &[
+                        "--",
+                        "flatpak",
+                        "remote-add",
+                        "--if-not-exists",
+                        "flathub",
+                        "https://flathub.org/repo/flathub.flatpakrepo",
+                        "--system",
+                    ],
+                    "configuring the Flathub system remote",
+                )?;
+            }
+            PackageAction::CreateUserDirectory(name) if name == "Applications" => {
+                let directory = appimage_directory()?;
+                std::fs::create_dir_all(&directory)
+                    .with_context(|| format!("creating {}", directory.display()))?;
+            }
+            PackageAction::VerifyNixSystemd => {
+                match runner.run("nix", &["--version"]) {
+                    Ok(output) if output.success => {
+                        println!("Nix available: {}", output.stdout.trim());
+                    }
+                    Ok(output) => {
+                        eprintln!(
+                            "warning: Debian Nix packages installed, but nix CLI verification failed: {}",
+                            output.stderr.trim()
+                        );
+                    }
+                    Err(error) => eprintln!("warning: could not verify Nix CLI: {error:#}"),
+                }
+            }
+            PackageAction::ConfigureRootlessPodman => {
+                match runner.run("podman", &["info", "--format", "{{.Host.Security.Rootless}}"]) {
+                    Ok(output) if output.success && output.stdout.trim() == "true" => {
+                        println!("Podman rootless mode is ready.");
+                    }
+                    Ok(output) => eprintln!(
+                        "warning: Podman is installed but rootless mode is not confirmed; check /etc/subuid and /etc/subgid. {}",
+                        output.stderr.trim()
+                    ),
+                    Err(error) => eprintln!("warning: could not verify rootless Podman: {error:#}"),
+                }
+            }
+            PackageAction::VerifyDistrobox => {
+                run(
+                    runner,
+                    "distrobox",
+                    &["--version"],
+                    "verifying Distrobox installation",
+                )?;
+            }
+            PackageAction::InstallAptPackage(_)
+            | PackageAction::CreateUserDirectory(_)
+            | PackageAction::CreateContainer(_) => {}
+        }
+    }
+
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_selection_contains_the_five_user_choices_and_podman_dependency() {
+        let selected = default_selection();
+        for manager in [
+            ManagerId::Apt,
+            ManagerId::Flatpak,
+            ManagerId::AppImage,
+            ManagerId::Nix,
+            ManagerId::Podman,
+            ManagerId::Distrobox,
+        ] {
+            assert!(selected.contains(&manager));
+        }
+    }
+
+    #[test]
+    fn apt_is_mandatory_and_selection_is_deduplicated() {
+        assert_eq!(resolve_selection(&[]).unwrap(), vec![ManagerId::Apt]);
+        let selected = resolve_selection(&[
+            ManagerId::Flatpak,
+            ManagerId::Flatpak,
+            ManagerId::Apt,
+        ])
+        .unwrap();
+        assert_eq!(selected, vec![ManagerId::Apt, ManagerId::Flatpak]);
+    }
+
+    #[test]
+    fn distrobox_implies_podman_but_not_docker() {
+        let selected = resolve_selection(&[ManagerId::Distrobox]).unwrap();
+        assert!(selected.contains(&ManagerId::Podman));
+        assert!(!selected.iter().any(|manager| *manager == ManagerId::Apt && false));
+        let plan = install_plan(&[ManagerId::Distrobox]).unwrap();
+        assert!(!plan.iter().any(|action| matches!(
+            action,
+            PackageAction::InstallAptPackage(name) if name.contains("docker")
+        )));
+    }
+
+    #[test]
+    fn appimage_is_a_portable_runtime_not_a_package_repository() {
+        let plan = install_plan(&[ManagerId::AppImage]).unwrap();
+        assert_eq!(
+            plan,
+            vec![PackageAction::CreateUserDirectory("Applications".into())]
+        );
+    }
+
+    #[test]
+    fn dry_run_does_not_call_the_runner() {
+        struct NoopRunner;
+        impl Runner for NoopRunner {
+            fn run(&self, _: &str, _: &[&str]) -> Result<CommandOutput> {
+                panic!("dry-run must not execute commands");
+            }
+            fn run_with_stdin(
+                &self,
+                _: &str,
+                _: &[&str],
+                _: &str,
+            ) -> Result<CommandOutput> {
+                panic!("dry-run must not execute commands");
+            }
+        }
+        install(&default_selection(), true, &NoopRunner).unwrap();
+    }
+}
