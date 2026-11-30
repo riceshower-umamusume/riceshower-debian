@@ -16,7 +16,9 @@ export FAIL_SECONDARY_FILE="$TMP/fail-secondary"
 export FAIL_RESTART_FILE="$TMP/fail-restart"
 export SYSTEMCTL_LOG="$TMP/systemctl.log"
 export PATH="$BIN:$PATH"
-MONITOR="$ROOT/scripts/riceshower-dns-monitor"
+MONITOR="$TMP/riceshower-dns-monitor"
+cp "$ROOT/scripts/riceshower-dns-monitor" "$MONITOR"
+chmod +x "$MONITOR"
 
 cat > "$BIN/dig" <<'MOCK'
 #!/bin/sh
