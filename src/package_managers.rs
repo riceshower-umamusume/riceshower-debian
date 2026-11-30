@@ -52,6 +52,24 @@ pub fn default_selection() -> Vec<ManagerId> {
     ]
 }
 
+/// Parse stable CLI identifiers. "podman" is accepted for users who want
+/// the backend independently of Distrobox.
+pub fn parse_selection(ids: &[String]) -> Result<Vec<ManagerId>> {
+    let mut selected = Vec::new();
+    for id in ids {
+        selected.push(match id.as_str() {
+            "apt" => ManagerId::Apt,
+            "flatpak" => ManagerId::Flatpak,
+            "appimage" => ManagerId::AppImage,
+            "nix" => ManagerId::Nix,
+            "podman" => ManagerId::Podman,
+            "distrobox" => ManagerId::Distrobox,
+            _ => bail!("unknown package manager '{id}'"),
+        });
+    }
+    resolve_selection(&selected)
+}
+
 /// APT is mandatory. Selecting Distrobox also selects its Podman backend.
 pub fn resolve_selection(requested: &[ManagerId]) -> Result<Vec<ManagerId>> {
     let mut selected = requested.to_vec();
@@ -279,12 +297,23 @@ mod tests {
     fn distrobox_implies_podman_but_not_docker() {
         let selected = resolve_selection(&[ManagerId::Distrobox]).unwrap();
         assert!(selected.contains(&ManagerId::Podman));
-        assert!(!selected.iter().any(|manager| *manager == ManagerId::Apt && false));
         let plan = install_plan(&[ManagerId::Distrobox]).unwrap();
         assert!(!plan.iter().any(|action| matches!(
             action,
             PackageAction::InstallAptPackage(name) if name.contains("docker")
         )));
+    }
+
+    #[test]
+    fn cli_parser_rejects_unknown_manager_ids() {
+        assert!(parse_selection(&["flatpak".into(), "unknown".into()]).is_err());
+    }
+
+    #[test]
+    fn cli_parser_adds_apt_and_distrobox_backend_dependencies() {
+        let selected = parse_selection(&["distrobox".into()]).unwrap();
+        assert!(selected.contains(&ManagerId::Apt));
+        assert!(selected.contains(&ManagerId::Podman));
     }
 
     #[test]
