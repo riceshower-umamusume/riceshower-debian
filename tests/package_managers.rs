@@ -56,6 +56,8 @@ fn install_plan_uses_kiri_and_never_installs_other_container_engines() {
         "libfuse2t64",
         "nix-bin",
         "nix-setup-systemd",
+        "curl",
+        "ca-certificates",
     ] {
         assert!(packages.contains(&package), "missing package {package}");
     }
