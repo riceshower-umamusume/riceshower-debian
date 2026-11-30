@@ -1,0 +1,230 @@
+#!/bin/sh
+# RiceShower opt-in DNS egress guard. Never enabled by the installer.
+set -eu
+
+TABLE="riceshower_dns_egress"
+MARKER="RiceShower strict DNS egress opt-in"
+STATE_DIR="${RICESHOWER_DNS_EGRESS_STATE_DIR:-/var/lib/riceshower-dns-egress}"
+UNIT_DIR="${RICESHOWER_DNS_EGRESS_UNIT_DIR:-/etc/systemd/system}"
+BIN_DIR="${RICESHOWER_DNS_EGRESS_BIN_DIR:-/usr/local/sbin}"
+NFT="${RICESHOWER_DNS_EGRESS_NFT_BIN:-/usr/sbin/nft}"
+RESOLVECTL="${RICESHOWER_DNS_EGRESS_RESOLVECTL_BIN:-/usr/bin/resolvectl}"
+SYSTEMCTL="${RICESHOWER_DNS_EGRESS_SYSTEMCTL_BIN:-/usr/bin/systemctl}"
+INSTALLED_BIN="$BIN_DIR/riceshower-dns-egress"
+SERVICE="$UNIT_DIR/riceshower-dns-egress-guard.service"
+TIMER="$UNIT_DIR/riceshower-dns-egress-guard.timer"
+ENABLED="$STATE_DIR/enabled"
+
+log() { printf 'dns-egress: %s\n' "$*"; }
+die() { log "ERROR: $*" >&2; exit 1; }
+
+require_root() {
+    [ "${RICESHOWER_DNS_EGRESS_TEST_MODE:-0}" = 1 ] && return 0
+    [ "$(id -u)" -eq 0 ] || die "run this command as root"
+}
+
+table_exists() {
+    "$NFT" list table inet "$TABLE" >/dev/null 2>&1
+}
+
+has_nonempty_link_values() {
+    awk -F: '
+        /^Link / {
+            value = $2
+            gsub(/^[ \t]+|[ \t]+$/, "", value)
+            if (value != "") found = 1
+        }
+        END { exit !found }
+    '
+}
+
+preflight() {
+    dns_output="$("$RESOLVECTL" dns 2>/dev/null)" || die "cannot inspect systemd-resolved per-link DNS; refusing strict mode"
+    domain_output="$("$RESOLVECTL" domain 2>/dev/null)" || die "cannot inspect systemd-resolved routing domains; refusing strict mode"
+
+    printf '%s\n' "$dns_output" | grep -Eq '^Global:.*127\.0\.2\.10' ||
+        die "global resolver is not RiceShower's local DNS proxy (127.0.2.10)"
+    if printf '%s\n' "$dns_output" | has_nonempty_link_values; then
+        die "per-link DNS is configured (often DHCP or VPN); strict mode is unsafe on this network"
+    fi
+    if printf '%s\n' "$domain_output" | has_nonempty_link_values; then
+        die "per-link routing domains/split DNS are configured; strict mode would break enterprise name resolution"
+    fi
+
+    for unit in \
+        riceshower-dnsmasq.service \
+        riceshower-dnscrypt-cloudflare.service \
+        riceshower-dnscrypt-quad9.service
+    do
+        "$SYSTEMCTL" is-active --quiet "$unit" ||
+            die "$unit is not active; refusing to install an egress block"
+    done
+}
+
+write_guard_units() {
+    mkdir -p "$UNIT_DIR"
+    cat > "$SERVICE.tmp" <<UNIT
+# $MARKER
+[Unit]
+Description=RiceShower strict DNS egress compatibility guard
+After=network-online.target systemd-resolved.service riceshower-dnsmasq.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=$INSTALLED_BIN guard
+UNIT
+    cat > "$TIMER.tmp" <<UNIT
+# $MARKER
+[Unit]
+Description=Check VPN/DHCP/split-DNS compatibility for RiceShower strict DNS egress
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=5s
+AccuracySec=1s
+Unit=riceshower-dns-egress-guard.service
+
+[Install]
+WantedBy=timers.target
+UNIT
+    mv -f "$SERVICE.tmp" "$SERVICE"
+    mv -f "$TIMER.tmp" "$TIMER"
+}
+
+remove_guard_units() {
+    "$SYSTEMCTL" disable --now riceshower-dns-egress-guard.timer >/dev/null 2>&1 || true
+    rm -f "$SERVICE" "$TIMER" "$SERVICE.tmp" "$TIMER.tmp"
+    "$SYSTEMCTL" daemon-reload >/dev/null 2>&1 || true
+}
+
+remove_owned_table() {
+    [ -f "$ENABLED" ] || return 0
+    table_exists && "$NFT" delete table inet "$TABLE"
+}
+
+rollback() {
+    remove_owned_table || true
+    remove_guard_units
+    if [ -f "$ENABLED" ]; then
+        binary_owned="$(sed -n 's/^installed_binary=//p' "$ENABLED" | head -n 1)"
+        rm -f "$ENABLED"
+        rmdir "$STATE_DIR" 2>/dev/null || true
+        [ "$binary_owned" = 1 ] && rm -f "$INSTALLED_BIN"
+    fi
+}
+
+enable_guard() {
+    require_root
+    [ ! -e "$ENABLED" ] || die "strict mode is already enabled; use status or disable"
+    preflight
+    if table_exists; then
+        die "nftables table inet $TABLE already exists and is not owned by this feature; preserving it"
+    fi
+
+    mkdir -p "$STATE_DIR" "$BIN_DIR"
+    installed_binary=0
+    if [ -e "$INSTALLED_BIN" ]; then
+        cmp -s "$0" "$INSTALLED_BIN" ||
+            die "$INSTALLED_BIN already exists and is not the RiceShower guard; preserving it"
+    else
+        install -m 0755 "$0" "$INSTALLED_BIN"
+        installed_binary=1
+    fi
+
+    rules="$(mktemp)"
+    trap 'rm -f "$rules"' EXIT HUP INT TERM
+    cat > "$rules" <<NFT
+table inet $TABLE {
+    chain output {
+        type filter hook output priority filter; policy accept;
+        oifname "lo" accept
+        meta l4proto { tcp, udp } th dport { 53, 853 } counter drop
+    }
+}
+NFT
+    if ! "$NFT" -f "$rules"; then
+        rm -f "$rules"
+        [ "$installed_binary" = 1 ] && rm -f "$INSTALLED_BIN"
+        die "nftables rejected the isolated rule table; no state was enabled"
+    fi
+    rm -f "$rules"
+    trap - EXIT HUP INT TERM
+
+    printf '%s\ninstalled_binary=%s\n' "$MARKER" "$installed_binary" > "$ENABLED"
+    chmod 0600 "$ENABLED"
+    write_guard_units
+    if ! "$SYSTEMCTL" daemon-reload ||
+       ! "$SYSTEMCTL" enable --now riceshower-dns-egress-guard.timer; then
+        rollback
+        die "could not activate the compatibility guard; firewall table and opt-in state rolled back"
+    fi
+    log "enabled: host OUTPUT TCP/UDP 53 and 853 are blocked except loopback"
+    log "a 5-second guard rolls back on per-link DNS or routing domains; this is not instantaneous"
+    log "DoH/DoQ and forwarded/container traffic are outside this policy"
+}
+
+guard() {
+    [ -f "$ENABLED" ] || exit 0
+    if preflight >/dev/null 2>&1; then
+        if ! table_exists; then
+            # Reapply after reboot only if the strict-mode compatibility checks still pass.
+            rules="$(mktemp)"
+            cat > "$rules" <<NFT
+table inet $TABLE {
+    chain output {
+        type filter hook output priority filter; policy accept;
+        oifname "lo" accept
+        meta l4proto { tcp, udp } th dport { 53, 853 } counter drop
+    }
+}
+NFT
+            if ! "$NFT" -f "$rules"; then
+                rm -f "$rules"
+                rollback
+                die "guard could not restore the DNS egress table; opt-in state rolled back"
+            fi
+            rm -f "$rules"
+        fi
+        exit 0
+    fi
+    log "network resolver topology changed or is unavailable; rolling back strict mode"
+    rollback
+    exit 1
+}
+
+disable_guard() {
+    require_root
+    if [ -f "$ENABLED" ]; then
+        remove_owned_table
+        remove_guard_units
+        binary_owned="$(sed -n 's/^installed_binary=//p' "$ENABLED" | head -n 1)"
+        rm -f "$ENABLED"
+        rmdir "$STATE_DIR" 2>/dev/null || true
+        [ "$binary_owned" = 1 ] && rm -f "$INSTALLED_BIN"
+        log "disabled; only the RiceShower-owned nftables table and guard units were removed"
+    else
+        log "already disabled; no firewall table was touched"
+    fi
+}
+
+status() {
+    if [ -f "$ENABLED" ]; then
+        log "opt-in state: enabled"
+        if table_exists; then log "nftables table: present"; else log "nftables table: absent (guard will reapply after a clean preflight)"; fi
+    else
+        log "opt-in state: disabled"
+    fi
+}
+
+case "${1:-}" in
+    enable) enable_guard ;;
+    guard) guard ;;
+    disable|rollback) disable_guard ;;
+    status) status ;;
+    preflight) require_root; preflight; log "preflight passed; no firewall changes made" ;;
+    *)
+        echo "Usage: $0 {preflight|enable|status|guard|disable|rollback}" >&2
+        exit 2
+        ;;
+esac
