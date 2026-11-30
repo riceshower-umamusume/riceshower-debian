@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: sudo apt-get update && sudo apt-get install -y shellcheck
-      - run: shellcheck install.sh scripts/upgrade-to-sid.sh scripts/riceshower-dns-monitor tests/dns-monitor.sh
+      - run: shellcheck install.sh scripts/upgrade-to-sid.sh scripts/riceshower-dns-monitor scripts/riceshower-dns-egress tests/dns-monitor.sh tests/dns-egress.sh
       - run: sh tests/dns-monitor.sh
       - run: sh tests/dns-egress.sh
 
