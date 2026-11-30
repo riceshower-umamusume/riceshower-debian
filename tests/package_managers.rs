@@ -3,17 +3,19 @@ use noctalia_setup::package_managers::{
 };
 
 #[test]
-fn default_selection_includes_all_five_confirmed_managers() {
+fn default_selection_includes_the_five_confirmed_managers() {
     let selected = default_selection();
     for manager in [
         ManagerId::Apt,
         ManagerId::Flatpak,
         ManagerId::AppImage,
         ManagerId::Nix,
-        ManagerId::Distrobox,
+        ManagerId::Kiri,
     ] {
         assert!(selected.contains(&manager), "missing {manager:?}");
     }
+    assert!(!selected.contains(&ManagerId::Podman));
+    assert!(!selected.contains(&ManagerId::Distrobox));
 }
 
 #[test]
@@ -23,21 +25,22 @@ fn apt_is_always_required_even_when_not_selected() {
 }
 
 #[test]
-fn distrobox_selection_adds_podman_as_a_dependency() {
-    let selected = resolve_selection(&[ManagerId::Distrobox]).unwrap();
-    assert!(selected.contains(&ManagerId::Distrobox));
-    assert!(selected.contains(&ManagerId::Podman));
+fn kiri_is_a_standalone_engine_without_podman_or_distrobox_dependencies() {
+    let selected = resolve_selection(&[ManagerId::Kiri]).unwrap();
+    assert!(selected.contains(&ManagerId::Kiri));
     assert!(selected.contains(&ManagerId::Apt));
+    assert!(!selected.contains(&ManagerId::Podman));
+    assert!(!selected.contains(&ManagerId::Distrobox));
 }
 
 #[test]
-fn install_plan_uses_debian_packages_and_never_docker() {
+fn install_plan_uses_kiri_and_never_installs_other_container_engines() {
     let plan = install_plan(&[
         ManagerId::Apt,
         ManagerId::Flatpak,
         ManagerId::AppImage,
         ManagerId::Nix,
-        ManagerId::Distrobox,
+        ManagerId::Kiri,
     ])
     .unwrap();
     let packages = plan
@@ -53,15 +56,14 @@ fn install_plan_uses_debian_packages_and_never_docker() {
         "libfuse2t64",
         "nix-bin",
         "nix-setup-systemd",
-        "podman",
-        "distrobox",
-        "uidmap",
-        "slirp4netns",
-        "fuse-overlayfs",
     ] {
         assert!(packages.contains(&package), "missing package {package}");
     }
-    assert!(!packages.iter().any(|package| package.contains("docker")));
+    assert!(!packages.iter().any(|package| {
+        ["podman", "distrobox", "docker", "uidmap", "slirp4netns", "fuse-overlayfs"]
+            .contains(package)
+    }));
+    assert!(plan.iter().any(|action| matches!(action, PackageAction::InstallKiri)));
 }
 
 #[test]
@@ -78,12 +80,9 @@ fn appimage_is_runtime_support_not_a_fake_repository_manager() {
 }
 
 #[test]
-fn podman_is_configured_rootless_and_no_container_is_created() {
-    let plan = install_plan(&[ManagerId::Distrobox]).unwrap();
-    assert!(plan
-        .iter()
-        .any(|action| matches!(action, PackageAction::ConfigureRootlessPodman)));
-    assert!(!plan
-        .iter()
-        .any(|action| matches!(action, PackageAction::CreateContainer(_))));
+fn kiri_setup_is_explicit_and_does_not_create_sample_containers() {
+    let plan = install_plan(&[ManagerId::Kiri]).unwrap();
+    assert!(plan.iter().any(|action| matches!(action, PackageAction::InstallKiri)));
+    assert!(plan.iter().any(|action| matches!(action, PackageAction::ConfigureKiri)));
+    assert!(!plan.iter().any(|action| matches!(action, PackageAction::CreateContainer(_))));
 }
