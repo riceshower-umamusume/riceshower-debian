@@ -100,7 +100,9 @@ remove_guard_units() {
 
 remove_owned_table() {
     [ -f "$ENABLED" ] || return 0
-    table_exists && "$NFT" delete table inet "$TABLE"
+    if table_exists; then
+        "$NFT" delete table inet "$TABLE"
+    fi
 }
 
 rollback() {
