@@ -13,8 +13,7 @@ pub enum ManagerId {
     Flatpak,
     AppImage,
     Nix,
-    Podman,
-    Distrobox,
+    Kiri,
 }
 
 impl ManagerId {
@@ -23,8 +22,7 @@ impl ManagerId {
         Self::Flatpak,
         Self::AppImage,
         Self::Nix,
-        Self::Podman,
-        Self::Distrobox,
+        Self::Kiri,
     ];
 }
 
@@ -34,26 +32,23 @@ pub enum PackageAction {
     ConfigureFlathub,
     CreateUserDirectory(String),
     ConfigureNixMultiUser,
-    ConfigureRootlessPodman,
-    VerifyDistrobox,
+    InstallKiri,
+    ConfigureKiri,
     CreateContainer(String),
 }
 
 /// The default wizard selection requested by the user.
-/// Podman is included as the explicit backend dependency of Distrobox.
 pub fn default_selection() -> Vec<ManagerId> {
     vec![
         ManagerId::Apt,
         ManagerId::Flatpak,
         ManagerId::AppImage,
         ManagerId::Nix,
-        ManagerId::Podman,
-        ManagerId::Distrobox,
+        ManagerId::Kiri,
     ]
 }
 
-/// Parse stable CLI identifiers. "podman" is accepted for users who want
-/// the backend independently of Distrobox.
+/// Parse stable CLI identifiers for the supported package-manager suite.
 pub fn parse_selection(ids: &[String]) -> Result<Vec<ManagerId>> {
     let mut selected = Vec::new();
     for id in ids {
@@ -62,21 +57,17 @@ pub fn parse_selection(ids: &[String]) -> Result<Vec<ManagerId>> {
             "flatpak" => ManagerId::Flatpak,
             "appimage" => ManagerId::AppImage,
             "nix" => ManagerId::Nix,
-            "podman" => ManagerId::Podman,
-            "distrobox" => ManagerId::Distrobox,
+            "kiri" => ManagerId::Kiri,
             _ => bail!("unknown package manager '{id}'"),
         });
     }
     resolve_selection(&selected)
 }
 
-/// APT is mandatory. Selecting Distrobox also selects its Podman backend.
+/// APT is mandatory; Kiri is an independent container engine.
 pub fn resolve_selection(requested: &[ManagerId]) -> Result<Vec<ManagerId>> {
     let mut selected = requested.to_vec();
     selected.push(ManagerId::Apt);
-    if selected.contains(&ManagerId::Distrobox) {
-        selected.push(ManagerId::Podman);
-    }
     let mut resolved = Vec::new();
     for manager in ManagerId::ORDER {
         if selected.contains(&manager) && !resolved.contains(&manager) {
@@ -110,15 +101,9 @@ pub fn install_plan(requested: &[ManagerId]) -> Result<Vec<PackageAction>> {
         actions.push(PackageAction::InstallAptPackage("nix-setup-systemd".into()));
         actions.push(PackageAction::ConfigureNixMultiUser);
     }
-    if selected.contains(&ManagerId::Podman) {
-        for package in ["podman", "uidmap", "slirp4netns", "fuse-overlayfs"] {
-            actions.push(PackageAction::InstallAptPackage(package.into()));
-        }
-        actions.push(PackageAction::ConfigureRootlessPodman);
-    }
-    if selected.contains(&ManagerId::Distrobox) {
-        actions.push(PackageAction::InstallAptPackage("distrobox".into()));
-        actions.push(PackageAction::VerifyDistrobox);
+    if selected.contains(&ManagerId::Kiri) {
+        actions.push(PackageAction::InstallKiri);
+        actions.push(PackageAction::ConfigureKiri);
     }
 
     Ok(actions)
@@ -150,8 +135,34 @@ fn appimage_directory() -> Result<PathBuf> {
     Ok(PathBuf::from(home).join("Applications"))
 }
 
-/// Install selected integrations idempotently. This never creates containers,
-/// installs sample applications, enables rootful Podman, or removes packages.
+/// Download the upstream installer before executing it (never pipe network data
+/// directly into a shell). The official installer verifies the selected Linux
+/// package against Kiri's SHA256SUMS-linux manifest. Kiri Lite avoids bundling
+/// the optional desktop window and Docker CLI on minimal Debian installations.
+fn install_kiri(runner: &dyn Runner) -> Result<()> {
+    let script = std::env::temp_dir().join(format!("riceshower-kiri-install-{}.sh", std::process::id()));
+    let script_path = script.to_string_lossy().into_owned();
+    let result = (|| {
+        run(
+            runner,
+            "curl",
+            &["--fail", "--location", "--silent", "--show-error", "--proto", "=https", "--tlsv1.2", "--output", &script_path, "https://runkiri.com/install.sh"],
+            "downloading the official Kiri installer",
+        )?;
+        run(
+            runner,
+            "env",
+            &["KIRI_LITE=1", "bash", &script_path],
+            "installing Kiri Lite with upstream checksum verification",
+        )?;
+        Ok(())
+    })();
+    let _ = std::fs::remove_file(&script);
+    result
+}
+
+/// Install selected integrations idempotently. Kiri is installed as the
+/// lightweight engine-only package; no sample containers or images are created.
 pub fn install(requested: &[ManagerId], dry_run: bool, runner: &dyn Runner) -> Result<()> {
     let plan = install_plan(requested)?;
     let packages = plan
@@ -266,29 +277,19 @@ pub fn install(requested: &[ManagerId], dry_run: bool, runner: &dyn Runner) -> R
                 )?;
                 run(runner, "nix", &["--version"], "verifying the Nix CLI")?;
             }
-            PackageAction::ConfigureRootlessPodman => {
-                match runner.run("podman", &["info", "--format", "{{.Host.Security.Rootless}}"]) {
-                    Ok(output) if output.success && output.stdout.trim() == "true" => {
-                        println!("Podman rootless mode is ready.");
-                    }
-                    Ok(output) => eprintln!(
-                        "warning: Podman is installed but rootless mode is not confirmed; check /etc/subuid and /etc/subgid. {}",
-                        output.stderr.trim()
-                    ),
-                    Err(error) => eprintln!("warning: could not verify rootless Podman: {error:#}"),
-                }
-            }
-            PackageAction::VerifyDistrobox => {
+            PackageAction::InstallKiri => install_kiri(runner)?,
+            PackageAction::ConfigureKiri => {
                 run(
                     runner,
-                    "distrobox",
-                    &["--version"],
-                    "verifying Distrobox installation",
+                    "sudo",
+                    &["--", "systemctl", "enable", "--now", "kiri.service"],
+                    "enabling the Kiri engine service",
                 )?;
+                run(runner, "kiri", &["--version"], "verifying the Kiri CLI")?;
+                println!("Kiri is running. Membership in the 'kiri' group is optional and root-equivalent; RiceShower does not grant it automatically.");
             }
             PackageAction::InstallAptPackage(_)
-            | PackageAction::CreateUserDirectory(_)
-            | PackageAction::CreateContainer(_) => {}
+            | PackageAction::CreateUserDirectory(_) => {}
         }
     }
 
@@ -300,18 +301,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn default_selection_contains_the_five_user_choices_and_podman_dependency() {
+    fn default_selection_contains_the_five_user_choices_including_kiri() {
         let selected = default_selection();
         for manager in [
             ManagerId::Apt,
             ManagerId::Flatpak,
             ManagerId::AppImage,
             ManagerId::Nix,
-            ManagerId::Podman,
-            ManagerId::Distrobox,
+            ManagerId::Kiri,
         ] {
             assert!(selected.contains(&manager));
         }
+        assert!(!selected.contains(&ManagerId::Kiri) || selected.len() == 5);
     }
 
     #[test]
@@ -323,14 +324,19 @@ mod tests {
     }
 
     #[test]
-    fn distrobox_implies_podman_but_not_docker() {
-        let selected = resolve_selection(&[ManagerId::Distrobox]).unwrap();
-        assert!(selected.contains(&ManagerId::Podman));
-        let plan = install_plan(&[ManagerId::Distrobox]).unwrap();
-        assert!(!plan.iter().any(|action| matches!(
+    fn kiri_is_standalone_and_never_plans_podman_or_distrobox() {
+        let selected = resolve_selection(&[ManagerId::Kiri]).unwrap();
+        assert!(selected.contains(&ManagerId::Kiri));
+        assert!(!candidates_contain_podman_or_distrobox(&install_plan(&[ManagerId::Kiri]).unwrap()));
+    }
+
+    fn candidates_contain_podman_or_distrobox(plan: &[PackageAction]) -> bool {
+        plan.iter().any(|action| matches!(
             action,
-            PackageAction::InstallAptPackage(name) if name.contains("docker")
-        )));
+            PackageAction::InstallAptPackage(name)
+                if ["podman", "distrobox", "uidmap", "slirp4netns", "fuse-overlayfs"]
+                    .contains(&name.as_str())
+        ))
     }
 
     #[test]
@@ -339,10 +345,11 @@ mod tests {
     }
 
     #[test]
-    fn cli_parser_adds_apt_and_distrobox_backend_dependencies() {
-        let selected = parse_selection(&["distrobox".into()]).unwrap();
+    fn cli_parser_adds_apt_and_kiri_without_other_container_engines() {
+        let selected = parse_selection(&["kiri".into()]).unwrap();
         assert!(selected.contains(&ManagerId::Apt));
-        assert!(selected.contains(&ManagerId::Podman));
+        assert!(selected.contains(&ManagerId::Kiri));
+        assert!(!selected.contains(&ManagerId::Podman));
     }
 
     #[test]
