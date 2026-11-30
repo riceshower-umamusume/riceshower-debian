@@ -1241,7 +1241,7 @@ mod tests {
         );
         assert!(dns_monitor_timer().contains("OnUnitActiveSec=30s"));
         assert!(DNS_MONITOR_SCRIPT.contains("primary_successes"));
-        assert!(DNS_MONITOR_SCRIPT.contains("flock -x /run/riceshower-dns-monitor.lock"));
+        assert!(DNS_MONITOR_SCRIPT.contains('exec flock -x "$LOCK"'));
         assert!(DNS_MONITOR_SCRIPT.contains("dig -p 5353"));
         assert!(DNS_MONITOR_SCRIPT.contains("fail-closed"));
         assert!(DNS_MONITOR_SCRIPT.contains("# Managed by riceshower-debian: Cloudflare DoH"));
