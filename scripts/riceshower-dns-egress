@@ -144,8 +144,19 @@ enable_guard() {
         installed_binary=1
     fi
 
+    if ! printf '%s\ninstalled_binary=%s\n' "$MARKER" "$installed_binary" > "$ENABLED"; then
+        [ "$installed_binary" = 1 ] && rm -f "$INSTALLED_BIN"
+        die "could not persist opt-in state before firewall activation"
+    fi
+    if ! chmod 0600 "$ENABLED"; then
+        rm -f "$ENABLED"
+        [ "$installed_binary" = 1 ] && rm -f "$INSTALLED_BIN"
+        die "could not protect opt-in state before firewall activation"
+    fi
+    trap 'rollback' EXIT
+    trap 'rollback; exit 1' HUP INT TERM
+
     rules="$(mktemp)"
-    trap 'rm -f "$rules"' EXIT HUP INT TERM
     cat > "$rules" <<NFT
 table inet $TABLE {
     chain output {
@@ -157,16 +168,9 @@ table inet $TABLE {
 NFT
     if ! "$NFT" -f "$rules"; then
         rm -f "$rules"
-        [ "$installed_binary" = 1 ] && rm -f "$INSTALLED_BIN"
-        die "nftables rejected the isolated rule table; no state was enabled"
+        die "nftables rejected the isolated rule table; opt-in state is being rolled back"
     fi
     rm -f "$rules"
-    trap - EXIT HUP INT TERM
-
-    printf '%s\ninstalled_binary=%s\n' "$MARKER" "$installed_binary" > "$ENABLED"
-    chmod 0600 "$ENABLED"
-    trap 'rollback' EXIT
-    trap 'rollback; exit 1' HUP INT TERM
     write_guard_units
     if ! "$SYSTEMCTL" daemon-reload ||
        ! "$SYSTEMCTL" enable --now riceshower-dns-egress-guard.timer; then
