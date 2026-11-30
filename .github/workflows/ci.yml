@@ -27,9 +27,10 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: sudo apt-get update && sudo apt-get install -y shellcheck
-      - run: shellcheck install.sh scripts/upgrade-to-sid.sh scripts/riceshower-dns-monitor scripts/riceshower-dns-egress tests/dns-monitor.sh tests/dns-egress.sh
+      - run: shellcheck install.sh scripts/upgrade-to-sid.sh scripts/riceshower-dns-monitor scripts/riceshower-dns-egress scripts/install-twindesk-fullkvm.sh tests/dns-monitor.sh tests/dns-egress.sh
       - run: sh tests/dns-monitor.sh
       - run: sh tests/dns-egress.sh
+      - run: bash scripts/install-twindesk-fullkvm.sh --dry-run
 
   debian:
     name: Debian ${{ matrix.image }}
@@ -58,8 +59,9 @@ jobs:
             printf '%s\n' "$output" | grep -q "would run: apt-get update"
           fi
       - run: apt-get update && apt-get install -y curl ca-certificates build-essential pkg-config git
+      - run: apt-cache show systemd-zram-generator flatpak fuse3 libfuse2t64 nix-bin nix-setup-systemd nodejs npm >/dev/null
       - run: mkdir -p "$CARGO_HOME" "$RUSTUP_HOME" && curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | env HOME=/root CARGO_HOME="$CARGO_HOME" RUSTUP_HOME="$RUSTUP_HOME" sh -s -- -y --profile minimal
       - run: echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
       - run: cargo fmt --all -- --check && cargo check --all-targets && cargo clippy --all-targets -- -D warnings && cargo test --all && cargo build --release
       - run: useradd -m ci && chown -R ci:ci . "$CARGO_HOME" "$RUSTUP_HOME"
-      - run: su ci -c 'cd "$GITHUB_WORKSPACE" && export PATH="/opt/cargo/bin:$PATH" CARGO_HOME=/opt/cargo RUSTUP_HOME=/opt/rustup && ./install.sh list-components && ./install.sh install --dry-run --greeter --latest'
+      - run: su ci -c 'cd "$GITHUB_WORKSPACE" && export PATH="/opt/cargo/bin:$PATH" CARGO_HOME=/opt/cargo RUSTUP_HOME=/opt/rustup && ./install.sh list-components && ./install.sh install --dry-run --greeter --latest && ./install.sh package-managers --dry-run'

@@ -191,6 +191,11 @@ pub(super) fn install_plan(
         if options.zapret2 {
             crate::zapret::install(&SudoRunner::new(SystemRunner), true)?;
         }
+        crate::package_managers::install(
+            &[crate::package_managers::ManagerId::Apt],
+            true,
+            &SystemRunner,
+        )?;
         if !options.no_greeter {
             println!("dry-run: would configure greetd, switch to graphical.target and enable Noctalia Greeter");
         }
@@ -251,6 +256,16 @@ pub(super) fn install_plan(
         .unwrap_or_default();
     println!("installing host packages...");
     let newly_installed_packages = deploy::install_packages(distro, &packages, &sudo)?;
+
+    // Zram is a base-system feature, not an optional package-manager choice.
+    // Run the APT-only package plan for every normal install so both the
+    // interactive wizard and `install --yes` ensure zram is present.
+    crate::package_managers::install(
+        &[crate::package_managers::ManagerId::Apt],
+        false,
+        &SystemRunner,
+    )?;
+
     let mut tracked_packages = previous_packages;
     tracked_packages.extend(newly_installed_packages);
     tracked_packages.sort();

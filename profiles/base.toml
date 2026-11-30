@@ -5,7 +5,6 @@ packages = [
   "firmware-linux",
   "firmware-misc-nonfree",
   "earlyoom",
-  "zram-tools",
   "timeshift",
   "build-essential",
   "curl",

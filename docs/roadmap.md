@@ -103,3 +103,23 @@ Các mục còn lại: app build-from-source, login/greeter thật, release có 
   build deps + apt fallback; test source pass trong VM sid.
 - [x] GPU detection thật trên host AMD RX 580 (RADV/Mesa 26.2.7, DP-1 144Hz).
 - [ ] Steam first-run, 32-bit Vulkan và GPU vendor trên máy thật.
+
+
+## Giai đoạn 11 — Package manager suite
+
+- [x] Chốt APT bắt buộc + Flatpak + AppImage + Nix + Kiri theo lựa chọn người dùng.
+- [x] Zram nền tảng cho cả Wizard và CLI `install --yes`: systemd-zram-generator tự cài nếu chưa có zram; giữ nguyên zram-tools/generator hiện hữu; kích hoạt và xác minh swap.
+- [x] Test contract cho default selection, APT dependency, zram plan/detection, Kiri standalone,
+  Debian package plan, AppImage FUSE compatibility và dry-run không có side effect.
+- [x] Package manager planner/installer ban đầu và CLI `package-managers`.
+- [x] Wizard chọn 4 module tùy chọn; APT luôn được giữ. `--yes` chọn đủ cả 5.
+- [x] Debian package path cho Nix multi-user; không dùng unpinned pipe-to-shell installer.
+- [x] Node.js + npm từ Debian; pnpm cài global qua npm nếu chưa có.
+- [x] Script source-build TwinDesk đúng `full-kvm` edition, chỉ cài package `.deb` sau khi build thành công; Full KVM service cần người dùng bật/chấp thuận trong app.
+- [ ] Build/test TwinDesk Full KVM thật trên Debian Sid amd64; kiểm tra Simple mode, uinput và lock-screen thực tế.
+- [ ] Cargo fmt/check/Clippy/test/build và CI matrix Debian 13/testing/sid xanh.
+- [ ] VM acceptance: Flatpak remote, AppImage FUSE 2, Nix daemon/group sau logout-login,
+  Kiri Lite service, socket và container smoke test.
+- [ ] Test lỗi mạng, apt package đã cài, apt install thất bại, Flathub đã tồn tại,
+  user thiếu subuid/subgid; xác nhận retry idempotent và không purge dependency.
+- [ ] Hoàn thiện doctor/status và lifecycle/update policy cho từng module.

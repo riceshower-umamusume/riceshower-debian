@@ -77,7 +77,39 @@ dotfiles/display. Install Noctalia vẫn là lệnh `install` riêng vì cần q
 - `apps/*.toml` là catalog app; hiện có fcitx5-lotus và Brave Origin Nightly.
   `install-app <id>` cài bằng `sudo apt-get` từ repo mà catalog khai báo; dry-run
   in lệnh. Chưa hỗ trợ source build cho app.
+- Zram là cấu hình nền tảng độc lập với lựa chọn package manager: nếu chưa có swap zram và chưa cài `zram-tools`/`systemd-zram-generator`, cài `systemd-zram-generator`, reload systemd generators, bật `dev-zram0.swap` và xác minh `/dev/zram*`. Không sửa cấu hình hoặc cài chồng nếu phát hiện zram hiện hữu. Dùng default config Debian.
+- Package manager suite: APT bắt buộc; Flatpak, AppImage, Nix và Kiri được chọn
+  mặc định trong Wizard nhưng có thể bỏ chọn. Flatpak dùng package Debian và Flathub
+  system remote; AppImage dùng `fuse3` + `libfuse2t64` + `~/Applications`; Nix dùng
+  `nix-bin` + `nix-setup-systemd`, nhóm `nix-users` và `nix-daemon.socket`; Kiri Lite
+  dùng installer upstream có xác minh SHA-256 và systemd service. Không cài Podman,
+  Docker hoặc Distrobox; không tạo container/image mẫu.
+- `package-managers` CLI hỗ trợ xem trước và cài module. Package đã có thì bỏ qua;
+  không tự purge khi lỗi cấu hình về sau vì package có thể đang được ứng dụng khác
+  sử dụng. Kiri Lite chạy qua systemd; không tự thêm user vào nhóm `kiri` vì nhóm
+  này root-equivalent. Nix cần logout/login nếu user vừa được thêm vào `nix-users`.
 - `hardware` in thêm package GPU đề xuất theo vendor (AMD/Intel/NVIDIA); chưa tự
   cài driver/package.
 - Không đưa DNS/private value hoặc token vào repo public; module DNS/private sẽ có
   local override riêng.
+
+
+## 9. Package manager suite
+
+- APT luôn là package nền tảng và không thể bỏ chọn.
+- Wizard và lệnh `install` trực tiếp mặc định chọn Flatpak, AppImage, Nix và Kiri.
+  `package-managers --managers ...` cho phép cài riêng các module sau này.
+- Flatpak, FUSE 2 compatibility và Nix dùng package Debian; Kiri Lite dùng installer
+  chính thức upstream vì Kiri chưa phát hành APT repository.
+- Flathub system remote thêm bằng `remote-add --if-not-exists`.
+- Nix ưu tiên Debian `nix-bin` + `nix-setup-systemd`; không chạy installer dạng
+  pipe-to-shell và không build Nix từ source. Cấu hình multi-user thêm user hiện tại
+  vào `nix-users` và enable `nix-daemon.socket`.
+- AppImage được xem là định dạng portable, không có daemon/repository. Tạo
+  `~/Applications`, không tự tải app mẫu.
+- Kiri Lite chạy `kiri.service` bằng systemd; không cài Podman, Docker hoặc Distrobox.
+  Không thêm user vào nhóm `kiri` tự động vì nhóm này root-equivalent; người dùng
+  chủ động cấp quyền sau khi hiểu rủi ro. Không tạo container/image mẫu.
+- Cài đặt idempotent: kiểm tra dpkg trước, chỉ cài package thiếu, không ghi đè
+  Flathub remote hiện hữu. Không purge package khi cấu hình hậu cài thất bại.
+- Không tác động DNS, nftables, display manager, GRUB hoặc dữ liệu app người dùng.

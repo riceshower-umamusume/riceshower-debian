@@ -476,7 +476,7 @@ pub(super) fn wizard(
         );
     }
 
-    let (components, profiles, greeter, selected_apps, cloudflare_dns, zapret2) = if yes {
+    let selections = if yes {
         let components = manifest.ecosystem.components.clone();
         let greeter = components.iter().any(|id| id == "noctalia-greeter");
         (
@@ -484,6 +484,7 @@ pub(super) fn wizard(
             Vec::new(),
             greeter,
             Vec::new(),
+            crate::package_managers::default_selection(),
             true,
             crate::zapret::is_installed(),
         )
@@ -504,7 +505,7 @@ pub(super) fn wizard(
         // by default. Users can opt out of any component by unticking it.
         let component_defaults = vec![true; component_choices.len()];
         let selected = multi_select(
-            "1/4 · Select Noctalia components",
+            "1/5 · Select Noctalia components",
             &component_choices,
             &component_defaults,
         )?
@@ -531,7 +532,7 @@ pub(super) fn wizard(
             .map(|choice| choice.value == "all")
             .collect::<Vec<_>>();
         let selected = multi_select(
-            "2/4 · Select software profiles",
+            "2/5 · Select software profiles",
             &profile_choices,
             &profile_defaults,
         )?
@@ -556,7 +557,7 @@ pub(super) fn wizard(
             })
             .collect::<Vec<_>>();
         let selected = multi_select(
-            "3/4 · Optional applications",
+            "3/5 · Optional applications",
             &app_choices,
             &vec![false; app_choices.len()],
         )?
@@ -565,6 +566,47 @@ pub(super) fn wizard(
             .into_iter()
             .map(|i| app_choices[i].value.clone())
             .collect::<Vec<_>>();
+        let package_manager_choices = vec![
+            Choice {
+                value: "flatpak".to_string(),
+                label: "Flatpak".to_string(),
+                description: "desktop apps via Flathub".to_string(),
+            },
+            Choice {
+                value: "appimage".to_string(),
+                label: "AppImage".to_string(),
+                description: "portable apps · ~/Applications".to_string(),
+            },
+            Choice {
+                value: "nix".to_string(),
+                label: "Nix".to_string(),
+                description: "Debian nix-bin + systemd integration".to_string(),
+            },
+            Choice {
+                value: "kiri".to_string(),
+                label: "Kiri".to_string(),
+                description: "Kiri Lite container engine · no desktop UI or sample containers"
+                    .to_string(),
+            },
+        ];
+        let package_manager_selected = multi_select(
+            "4/5 · Select package managers (APT required; Node.js/npm/pnpm are base tooling)",
+            &package_manager_choices,
+            &[true; 4],
+        )?
+        .context("wizard cancelled")?;
+        let mut package_managers = vec![crate::package_managers::ManagerId::Apt];
+        for index in package_manager_selected {
+            package_managers.push(match package_manager_choices[index].value.as_str() {
+                "flatpak" => crate::package_managers::ManagerId::Flatpak,
+                "appimage" => crate::package_managers::ManagerId::AppImage,
+                "nix" => crate::package_managers::ManagerId::Nix,
+                "kiri" => crate::package_managers::ManagerId::Kiri,
+                _ => unreachable!("wizard package manager choices are static"),
+            });
+        }
+        let package_managers = crate::package_managers::resolve_selection(&package_managers)?;
+
         let network_choices = vec![
             Choice {
                 value: "cloudflare-doh".to_string(),
@@ -581,7 +623,7 @@ pub(super) fn wizard(
         ];
         let network_defaults = [true, crate::zapret::is_installed()];
         let network_selected = multi_select(
-            "4/4 · Network privacy and DPI bypass",
+            "5/5 · Network privacy and DPI bypass",
             &network_choices,
             &network_defaults,
         )?
@@ -593,10 +635,13 @@ pub(super) fn wizard(
             profiles,
             greeter,
             selected_apps,
+            package_managers,
             cloudflare_dns,
             zapret2,
         )
     };
+    let (components, profiles, greeter, selected_apps, package_managers, cloudflare_dns, zapret2) =
+        selections;
 
     let profile_summary = if profiles.is_empty() {
         "all (default)".to_string()
@@ -612,6 +657,15 @@ pub(super) fn wizard(
     println!("Selected profiles: {profile_summary}");
     println!("Greeter: {}", if greeter { "yes" } else { "no" });
     println!("Optional apps: {app_summary}");
+    println!("Developer toolchain: Node.js + npm + pnpm (base install)");
+    println!(
+        "Package managers: {}",
+        package_managers
+            .iter()
+            .map(|manager| format!("{manager:?}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
     println!(
         "Cloudflare DoH DNS: {}",
         if cloudflare_dns { "enabled" } else { "skipped" }
@@ -645,6 +699,7 @@ pub(super) fn wizard(
     for id in &selected_apps {
         apps::install(apps_dir, id, true, &SystemRunner)?;
     }
+    crate::package_managers::install(&package_managers, true, &SystemRunner)?;
     if dry_run {
         println!("dry-run: selection and plans validated; no changes made");
         return Ok(());
@@ -675,6 +730,8 @@ pub(super) fn wizard(
         profiles_dir,
         options,
     )?;
+
+    crate::package_managers::install(&package_managers, false, &SystemRunner)?;
 
     if !app_failures.is_empty() {
         bail!(

@@ -89,6 +89,17 @@ Lệnh `./install.sh` hoặc `./install.sh wizard` mở TUI tương tác bằng 
 
 `./install.sh --dry-run` mở cùng TUI và chỉ kiểm tra/in kế hoạch. `./install.sh --yes` dùng mặc định đã tài liệu hóa cho Wizard (cả 5 component, profile `all`, không cài app tùy chọn). Với lệnh CLI `install --yes`, dùng `--greeter` để yêu cầu cài Greeter và chuyển greetd thành display manager mặc định.
 
+### Zram (tự động cho mọi kiểu cài đặt)
+
+Zram là thành phần nền tảng, không phải lựa chọn tùy chọn trong Wizard. Cả `install --yes`, Wizard và lệnh `package-managers` đều kiểm tra zram trước khi cài:
+
+- Nếu đã có zram swap đang hoạt động, giữ nguyên.
+- Nếu máy đã dùng `zram-tools` hoặc `systemd-zram-generator`, không cài thêm một trình quản lý zram khác và không ghi đè cấu hình hiện tại.
+- Nếu chưa có zram, cài `systemd-zram-generator` từ Debian, yêu cầu systemd tạo `dev-zram0.swap`, rồi xác minh swap zram đã hoạt động.
+- `--dry-run` chỉ hiển thị kế hoạch; không cài package, reload systemd hay bật swap.
+
+Installer không tự đặt lại kích thước zram hoặc thay đổi cấu hình zram do người dùng quản lý. Sau khi cài, có thể kiểm tra bằng `swapon --show` và `zramctl`.
+
 ## Repo cài những gì
 
 ### 1. Năm component Noctalia
@@ -119,7 +130,6 @@ Nếu không chỉ định `--profile`, installer dùng profile `all`, bao gồm
 | `firmware-linux`, `firmware-misc-nonfree` | Firmware phần cứng |
 | CPU microcode | Microcode theo hãng CPU được phát hiện |
 | `earlyoom` | Xử lý tình trạng thiếu bộ nhớ |
-| `zram-tools` | RAM nén |
 | `timeshift` | Snapshot hệ thống |
 | `build-essential` | Toolchain build cơ bản |
 | `curl`, `wget`, `git`, `ca-certificates`, `gnupg` | Công cụ tải và xác minh nguồn |
@@ -390,6 +400,95 @@ Kiến trúc được lấy bằng `dpkg --print-architecture`. App install thà
 
 Các backend source/Cargo/AppImage có quy tắc pin commit hoặc kiểm tra SHA-256. Source build recipe là lệnh shell tin cậy được duy trì trong repository, không phải sandbox.
 
+## Package managers
+
+Zram là thành phần nền tảng: nếu máy chưa có zram, RiceShower cài `systemd-zram-generator` và kích hoạt swap. Wizard mặc định chọn APT (bắt buộc), Flatpak, AppImage, Nix và Kiri.
+Có thể bỏ chọn từng tích hợp trong bước Package Managers; APT luôn được giữ làm nền
+tảng của Debian. Cả Wizard và lệnh `install --yes` đều chọn đủ các module theo mặc định.
+Chạy `./install.sh --yes` sẽ áp dụng lựa chọn mặc định này.
+
+| Thành phần | Cách cài / cấu hình |
+| --- | --- |
+| APT | Giữ nguyên APT của Debian làm nền tảng hệ thống |
+| Zram | Tự cài `systemd-zram-generator` nếu chưa có zram; dùng cấu hình mặc định Debian, bật swap và xác minh `/dev/zram*` |
+| Flatpak | Cài package Debian `flatpak`, thêm Flathub system remote bằng `--if-not-exists` |
+| AppImage | Cài `fuse3` + `libfuse2t64` để hỗ trợ AppImage cũ và tạo `~/Applications`; không có daemon/repository riêng |
+| Nix | Cài `nix-bin` + `nix-setup-systemd` từ Debian, thêm user hiện tại vào `nix-users` và bật `nix-daemon.socket` |
+| Kiri | Cài Kiri Lite từ installer chính thức có xác minh SHA-256; bật `kiri.service`; không cài Podman, Docker hoặc Distrobox |
+| Node.js + npm | Cài package `nodejs` và `npm` từ Debian để có runtime JavaScript và npm CLI |
+| pnpm | Cài pnpm global qua npm nếu chưa có; xác minh `node`, `npm`, `pnpm` sau cài đặt |
+
+Nix dùng tích hợp multi-user do Debian đóng gói thay vì pipe một installer không pin
+vào shell. Sau lần cài Nix đầu tiên, nếu RiceShower vừa thêm user vào nhóm
+`nix-users`, hãy đăng xuất rồi đăng nhập lại để nhóm có hiệu lực.
+
+Zram dùng systemd generator với cấu hình mặc định của Debian (kích thước mặc định tối đa 4 GiB hoặc 50% RAM, tùy giá trị thấp hơn). RiceShower nhận diện swap zram đang hoạt động hoặc `zram-tools`/`systemd-zram-generator` đã cài và không cài chồng, không sửa cấu hình hiện hữu.
+
+Kiri chạy daemon hệ thống qua systemd. RiceShower không tự thêm user vào nhóm
+`kiri`, vì nhóm này có quyền tương đương root và có thể mount mọi đường dẫn host
+vào container. Nếu bạn chủ động chấp nhận quyền đó, hãy tự chạy
+`sudo usermod -aG kiri "$USER"` rồi đăng xuất/đăng nhập lại. Có thể dùng
+`sudo kiri ps` mà không cần cấp quyền nhóm. RiceShower dùng Kiri Lite để tránh
+cài cửa sổ desktop và không tạo container/image mẫu.
+
+AppImage là định dạng executable portable, không phải repository package manager.
+RiceShower chuẩn bị FUSE 2 compatibility cho các AppImage cũ; ứng dụng mới có thể
+đóng gói runtime FUSE riêng. Không tự tải AppImage mẫu. Kiri không tự tạo container hoặc tải image mẫu.
+
+
+### TwinDesk Full KVM (source build)
+
+RiceShower có script riêng để build **đúng Full KVM edition** từ upstream
+[InukaAsith/TwinDesk](https://github.com/InukaAsith/TwinDesk), không tải nhầm bản
+Linux thường. Script cài build dependencies, chạy `npm ci`, build Linux helpers,
+chạy `TWINDESK_EDITION=full-kvm npm run dist`, rồi cài gói
+`TwinDesk-FullKVM-*.deb`.
+
+```bash
+# Chỉ xem kế hoạch, không cài package, clone source hay build
+bash scripts/install-twindesk-fullkvm.sh --dry-run
+
+# Build main upstream và cài bản Full KVM
+bash scripts/install-twindesk-fullkvm.sh
+
+# Có thể chọn branch/tag/commit upstream cụ thể
+TWINDESK_REF=main bash scripts/install-twindesk-fullkvm.sh
+```
+
+Script hiện chỉ đóng gói amd64 theo giới hạn workflow Linux upstream. Ứng dụng
+được cài nhưng **dịch vụ đặc quyền Full KVM không tự bật**: mở TwinDesk → Full
+KVM để chủ động cài dịch vụ và chấp thuận quyền truy cập input ở cấp hệ thống.
+Bản upstream hiện mô tả Linux Simple mode cho lock screen; chế độ System-wide
+để điều khiển greeter/login screen vẫn đang trong giai đoạn hoàn thiện theo
+tài liệu upstream. Không bật System-wide mặc định và không tự sửa PAM.
+
+Lệnh quản lý:
+
+```bash
+# Xem trước kế hoạch cài đủ các module
+./install.sh package-managers --dry-run
+
+# Cài đủ các module mặc định
+./install.sh package-managers
+
+# Chỉ cài Flatpak và Nix (APT vẫn luôn được giữ)
+./install.sh package-managers --managers flatpak,nix --dry-run
+./install.sh package-managers --managers flatpak,nix
+
+# Chỉ cài Kiri Lite (APT vẫn luôn được giữ)
+./install.sh package-managers --managers kiri --dry-run
+./install.sh package-managers --managers kiri
+
+# Xem trợ giúp
+./install.sh package-managers --help
+```
+
+Lệnh này có tính idempotent ở mức package và Flathub remote: chỉ cài package còn
+thiếu, không ghi đè remote đã tồn tại, không xóa package hoặc dữ liệu người dùng.
+Nếu một bước cấu hình sau APT thất bại, package đã cài vẫn được giữ để lần chạy sau
+tiếp tục an toàn; RiceShower không tự purge dependency để giả lập rollback vì có
+thể gỡ nhầm package mà ứng dụng khác đang dùng.
+
 ## Các lệnh
 
 Tất cả lệnh đều có thể nhận `--dry-run` ở cấp global để xem kế hoạch mà không thực hiện thay đổi được hỗ trợ bởi lệnh đó.
@@ -517,6 +616,7 @@ Script backup Debian source files vào `/var/backups/upgrade-to-sid-<timestamp>`
 │   └── files/                 # Umbriel, Noctalia, shell, Fcitx5...
 ├── scripts/
 │   ├── riceshower-dns-monitor  # Active Cloudflare/Quad9 DoH health monitor
+│   ├── install-twindesk-fullkvm.sh # Build/install upstream Full KVM edition
 │   └── upgrade-to-sid.sh
 └── docs/
     ├── design.md

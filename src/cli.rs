@@ -89,6 +89,12 @@ pub enum Command {
     Config,
     /// Print detected GPU/output/mode information
     Hardware,
+    /// Install or verify the selected package manager integrations
+    PackageManagers {
+        /// Comma-separated IDs: apt,flatpak,appimage,nix,kiri
+        #[arg(long, value_delimiter = ',')]
+        managers: Vec<String>,
+    },
     /// List the app catalog
     ListApps,
     /// Install one app from the catalog
