@@ -583,9 +583,9 @@ pub(super) fn wizard(
                 description: "Debian nix-bin + systemd integration".to_string(),
             },
             Choice {
-                value: "distrobox".to_string(),
-                label: "Distrobox + Podman".to_string(),
-                description: "rootless container backend · no sample containers".to_string(),
+                value: "kiri".to_string(),
+                label: "Kiri".to_string(),
+                description: "Kiri Lite container engine · no desktop UI or sample containers".to_string(),
             },
         ];
         let package_manager_selected = multi_select(
@@ -600,7 +600,7 @@ pub(super) fn wizard(
                 "flatpak" => crate::package_managers::ManagerId::Flatpak,
                 "appimage" => crate::package_managers::ManagerId::AppImage,
                 "nix" => crate::package_managers::ManagerId::Nix,
-                "distrobox" => crate::package_managers::ManagerId::Distrobox,
+                "kiri" => crate::package_managers::ManagerId::Kiri,
                 _ => unreachable!("wizard package manager choices are static"),
             });
         }
