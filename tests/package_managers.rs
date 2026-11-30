@@ -23,6 +23,19 @@ fn apt_is_always_required_even_when_not_selected() {
 }
 
 #[test]
+fn zram_is_part_of_the_base_install_and_uses_debian_systemd_generator() {
+    let plan = install_plan(&[]).unwrap();
+    assert!(plan.iter().any(|action| matches!(
+        action,
+        PackageAction::InstallAptPackage(name) if name == "systemd-zram-generator"
+    )));
+    assert!(plan.iter().any(|action| matches!(
+        action,
+        PackageAction::ConfigureZram
+    )));
+}
+
+#[test]
 fn kiri_is_a_standalone_engine_without_podman_or_distrobox_dependencies() {
     let selected = resolve_selection(&[ManagerId::Kiri]).unwrap();
     assert!(selected.contains(&ManagerId::Kiri));
