@@ -392,7 +392,7 @@ Các backend source/Cargo/AppImage có quy tắc pin commit hoặc kiểm tra SH
 
 ## Package managers
 
-Wizard mặc định chọn APT (bắt buộc), Flatpak, AppImage, Nix và Distrobox + Podman.
+Wizard mặc định chọn APT (bắt buộc), Flatpak, AppImage, Nix và Kiri.
 Có thể bỏ chọn từng tích hợp trong bước Package Managers; APT luôn được giữ làm nền
 tảng của Debian. Cả Wizard và lệnh `install --yes` đều chọn đủ các module theo mặc định.
 Chạy `./install.sh --yes` sẽ áp dụng lựa chọn mặc định này.
@@ -403,18 +403,22 @@ Chạy `./install.sh --yes` sẽ áp dụng lựa chọn mặc định này.
 | Flatpak | Cài package Debian `flatpak`, thêm Flathub system remote bằng `--if-not-exists` |
 | AppImage | Cài `fuse3` + `libfuse2t64` để hỗ trợ AppImage cũ và tạo `~/Applications`; không có daemon/repository riêng |
 | Nix | Cài `nix-bin` + `nix-setup-systemd` từ Debian, thêm user hiện tại vào `nix-users` và bật `nix-daemon.socket` |
-| Distrobox + Podman | Cài `distrobox`, `podman`, `uidmap`, `slirp4netns`, `fuse-overlayfs`; chỉ kiểm tra rootless, không bật rootful |
+| Kiri | Cài Kiri Lite từ installer chính thức có xác minh SHA-256; bật `kiri.service`; không cài Podman, Docker hoặc Distrobox |
 
 Nix dùng tích hợp multi-user do Debian đóng gói thay vì pipe một installer không pin
 vào shell. Sau lần cài Nix đầu tiên, nếu RiceShower vừa thêm user vào nhóm
-`nix-users`, hãy đăng xuất rồi đăng nhập lại để nhóm có hiệu lực. Podman rootless
-cần user namespace/subuid/subgid phù hợp; RiceShower cảnh báo nếu chưa xác nhận được
-cấu hình và không tự cấp dải UID/GID có nguy cơ xung đột.
+`nix-users`, hãy đăng xuất rồi đăng nhập lại để nhóm có hiệu lực.
+
+Kiri chạy daemon hệ thống qua systemd. RiceShower không tự thêm user vào nhóm
+`kiri`, vì nhóm này có quyền tương đương root và có thể mount mọi đường dẫn host
+vào container. Nếu bạn chủ động chấp nhận quyền đó, hãy tự chạy
+`sudo usermod -aG kiri "$USER"` rồi đăng xuất/đăng nhập lại. Có thể dùng
+`sudo kiri ps` mà không cần cấp quyền nhóm. RiceShower dùng Kiri Lite để tránh
+cài cửa sổ desktop và không tạo container/image mẫu.
 
 AppImage là định dạng executable portable, không phải repository package manager.
 RiceShower chuẩn bị FUSE 2 compatibility cho các AppImage cũ; ứng dụng mới có thể
-đóng gói runtime FUSE riêng. Không tự tải AppImage mẫu. Distrobox không tự tạo
-container hoặc tải image mẫu. Không cài Docker.
+đóng gói runtime FUSE riêng. Không tự tải AppImage mẫu. Kiri không tự tạo container hoặc tải image mẫu.
 
 Lệnh quản lý:
 
