@@ -118,6 +118,14 @@ printf 'vpn\n' > "$RESOLVECTL_MODE"
 if sh "$SCRIPT" guard 2>/dev/null; then fail "guard must rollback on VPN DNS"; fi
 [ ! -f "$NFT_PRESENT" ] || fail "VPN guard must remove egress table"
 
+# If resolved topology cannot be inspected, the guard must fail closed and rollback.
+printf 'clean\n' > "$RESOLVECTL_MODE"
+sh "$SCRIPT" enable
+printf 'unknown\n' > "$RESOLVECTL_MODE"
+if sh "$SCRIPT" guard 2>/dev/null; then fail "guard must rollback when resolver topology is unavailable"; fi
+[ ! -f "$STATE/enabled" ] || fail "unknown resolver topology must clear opt-in state"
+[ ! -f "$NFT_PRESENT" ] || fail "unknown resolver topology must remove the firewall table"
+
 # Existing nft table is never overwritten or deleted when not owned by us.
 : > "$NFT_PRESENT"
 printf 'clean\n' > "$RESOLVECTL_MODE"
