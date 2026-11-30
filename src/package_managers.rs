@@ -35,6 +35,7 @@ pub enum PackageAction {
     InstallKiri,
     ConfigureKiri,
     ConfigureZram,
+    InstallPnpm,
 }
 
 /// The default wizard selection requested by the user.
@@ -83,6 +84,9 @@ pub fn install_plan(requested: &[ManagerId]) -> Result<Vec<PackageAction>> {
     let mut actions = vec![
         PackageAction::InstallAptPackage("systemd-zram-generator".into()),
         PackageAction::ConfigureZram,
+        PackageAction::InstallAptPackage("nodejs".into()),
+        PackageAction::InstallAptPackage("npm".into()),
+        PackageAction::InstallPnpm,
     ];
 
     if selected.contains(&ManagerId::Flatpak) {
@@ -349,6 +353,20 @@ pub fn install(requested: &[ManagerId], dry_run: bool, runner: &dyn Runner) -> R
                 run(runner, "nix", &["--version"], "verifying the Nix CLI")?;
             }
             PackageAction::InstallKiri => install_kiri(runner)?,
+            PackageAction::InstallPnpm => {
+                let pnpm = runner.run("pnpm", &["--version"])?;
+                if !pnpm.success {
+                    run(
+                        runner,
+                        "sudo",
+                        &["--", "npm", "install", "--global", "pnpm"],
+                        "installing pnpm through the Debian npm installation",
+                    )?;
+                }
+                run(runner, "node", &["--version"], "verifying Node.js")?;
+                run(runner, "npm", &["--version"], "verifying npm")?;
+                run(runner, "pnpm", &["--version"], "verifying pnpm")?;
+            },
             PackageAction::ConfigureZram => {
                 if !zram_present {
                     configure_zram(runner)?;
