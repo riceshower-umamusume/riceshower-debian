@@ -354,8 +354,8 @@ pub fn install(requested: &[ManagerId], dry_run: bool, runner: &dyn Runner) -> R
             }
             PackageAction::InstallKiri => install_kiri(runner)?,
             PackageAction::InstallPnpm => {
-                let pnpm = runner.run("pnpm", &["--version"])?;
-                if !pnpm.success {
+                let pnpm_available = matches!(runner.run("pnpm", &["--version"]), Ok(output) if output.success);
+                if !pnpm_available {
                     run(
                         runner,
                         "sudo",
