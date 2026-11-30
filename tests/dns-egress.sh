@@ -34,6 +34,7 @@ case "$1" in
     ;;
   -f)
     [ ! -f "$NFT_FAIL" ] || exit 1
+    cat "$2" >> "$NFT_LOG"
     : > "$NFT_PRESENT"
     exit 0
     ;;
