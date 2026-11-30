@@ -108,7 +108,8 @@ Các mục còn lại: app build-from-source, login/greeter thật, release có 
 ## Giai đoạn 11 — Package manager suite
 
 - [x] Chốt APT bắt buộc + Flatpak + AppImage + Nix + Kiri theo lựa chọn người dùng.
-- [x] Test contract cho default selection, APT dependency, Kiri standalone,
+- [x] Zram nền tảng: systemd-zram-generator tự cài nếu chưa có zram; giữ nguyên zram-tools/generator hiện hữu; kích hoạt và xác minh swap.
+- [x] Test contract cho default selection, APT dependency, zram plan/detection, Kiri standalone,
   Debian package plan, AppImage FUSE compatibility và dry-run không có side effect.
 - [x] Package manager planner/installer ban đầu và CLI `package-managers`.
 - [x] Wizard chọn 4 module tùy chọn; APT luôn được giữ. `--yes` chọn đủ cả 5.
