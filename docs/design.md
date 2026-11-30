@@ -77,7 +77,35 @@ dotfiles/display. Install Noctalia vẫn là lệnh `install` riêng vì cần q
 - `apps/*.toml` là catalog app; hiện có fcitx5-lotus và Brave Origin Nightly.
   `install-app <id>` cài bằng `sudo apt-get` từ repo mà catalog khai báo; dry-run
   in lệnh. Chưa hỗ trợ source build cho app.
+- Package manager suite: APT bắt buộc; Flatpak, AppImage, Nix và Distrobox + Podman
+  được chọn mặc định trong Wizard nhưng có thể bỏ chọn. Flatpak dùng package Debian
+  và Flathub system remote; AppImage dùng `libfuse2t64` + `~/Applications` (không
+  được xem như repository manager); Nix dùng `nix-bin` + `nix-setup-systemd`,
+  nhóm `nix-users` và `nix-daemon.socket`; Distrobox dùng Podman rootless.
+  Không cài Docker, không tạo container/image mẫu, không cài app mẫu.
+- `package-managers` CLI hỗ trợ xem trước và cài module. Package đã có thì bỏ qua;
+  không tự purge khi lỗi cấu hình về sau vì package có thể đang được ứng dụng khác
+  sử dụng. Podman rootless chỉ được kiểm tra, không tự cấp subuid/subgid có thể
+  xung đột. Nix cần logout/login nếu user vừa được thêm vào `nix-users`.
 - `hardware` in thêm package GPU đề xuất theo vendor (AMD/Intel/NVIDIA); chưa tự
   cài driver/package.
 - Không đưa DNS/private value hoặc token vào repo public; module DNS/private sẽ có
   local override riêng.
+
+
+## 9. Package manager suite
+
+- APT luôn là package nền tảng và không thể bỏ chọn.
+- Wizard default: Flatpak, AppImage, Nix và Distrobox; Distrobox tự kéo theo Podman.
+- Chỉ dùng package Debian cho Flatpak, FUSE 2 compatibility, Nix, Podman và Distrobox.
+- Flathub system remote thêm bằng `remote-add --if-not-exists`.
+- Nix ưu tiên Debian `nix-bin` + `nix-setup-systemd`; không chạy installer dạng
+  pipe-to-shell và không build Nix từ source. Cấu hình multi-user thêm user hiện tại
+  vào `nix-users` và enable `nix-daemon.socket`.
+- AppImage được xem là định dạng portable, không có daemon/repository. Tạo
+  `~/Applications`, không tự tải app mẫu.
+- Podman rootless; không cài Docker, không tự thay đổi subuid/subgid, không tạo
+  container/image mẫu.
+- Cài đặt idempotent: kiểm tra dpkg trước, chỉ cài package thiếu, không ghi đè
+  Flathub remote hiện hữu. Không purge package khi cấu hình hậu cài thất bại.
+- Không tác động DNS, nftables, display manager, GRUB hoặc dữ liệu app người dùng.
