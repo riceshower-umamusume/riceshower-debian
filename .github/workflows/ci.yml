@@ -58,6 +58,7 @@ jobs:
             printf '%s\n' "$output" | grep -q "would run: apt-get update"
           fi
       - run: apt-get update && apt-get install -y curl ca-certificates build-essential pkg-config git
+      - run: apt-cache show flatpak fuse3 libfuse2t64 nix-bin nix-setup-systemd podman distrobox uidmap slirp4netns fuse-overlayfs >/dev/null
       - run: mkdir -p "$CARGO_HOME" "$RUSTUP_HOME" && curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | env HOME=/root CARGO_HOME="$CARGO_HOME" RUSTUP_HOME="$RUSTUP_HOME" sh -s -- -y --profile minimal
       - run: echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
       - run: cargo fmt --all -- --check && cargo check --all-targets && cargo clippy --all-targets -- -D warnings && cargo test --all && cargo build --release
