@@ -455,7 +455,10 @@ mod tests {
         assert!(packages.contains(&"nvidia-driver"));
         assert!(packages.contains(&"nvidia-vulkan-icd"));
         assert_eq!(
-            packages.iter().filter(|package| **package == "mesa-vulkan-drivers").count(),
+            packages
+                .iter()
+                .filter(|package| **package == "mesa-vulkan-drivers")
+                .count(),
             1
         );
     }
