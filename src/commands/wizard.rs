@@ -818,7 +818,8 @@ mod tests {
                     success: true,
                     code: Some(0),
                     stdout: if program == "df" {
-                        "Filesystem Size Used Avail Use% Mounted on\\n/dev/root 20G 5G 15G 25% /\\n".into()
+                        "Filesystem Size Used Avail Use% Mounted on\\n/dev/root 20G 5G 15G 25% /\\n"
+                            .into()
                     } else {
                         "203.0.113.10".into()
                     },
