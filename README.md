@@ -400,7 +400,7 @@ tảng của Debian. Chạy `./install.sh --yes` sẽ áp dụng lựa chọn m�
 | --- | --- |
 | APT | Giữ nguyên APT của Debian làm nền tảng hệ thống |
 | Flatpak | Cài package Debian `flatpak`, thêm Flathub system remote bằng `--if-not-exists` |
-| AppImage | Cài `libfuse2t64` để hỗ trợ AppImage cũ và tạo `~/Applications`; không có daemon/repository riêng |
+| AppImage | Cài `fuse3` + `libfuse2t64` để hỗ trợ AppImage cũ và tạo `~/Applications`; không có daemon/repository riêng |
 | Nix | Cài `nix-bin` + `nix-setup-systemd` từ Debian, thêm user hiện tại vào `nix-users` và bật `nix-daemon.socket` |
 | Distrobox + Podman | Cài `distrobox`, `podman`, `uidmap`, `slirp4netns`, `fuse-overlayfs`; chỉ kiểm tra rootless, không bật rootful |
 
