@@ -505,7 +505,7 @@ pub(super) fn wizard(
         // by default. Users can opt out of any component by unticking it.
         let component_defaults = vec![true; component_choices.len()];
         let selected = multi_select(
-            "1/4 · Select Noctalia components",
+            "1/5 · Select Noctalia components",
             &component_choices,
             &component_defaults,
         )?
@@ -532,7 +532,7 @@ pub(super) fn wizard(
             .map(|choice| choice.value == "all")
             .collect::<Vec<_>>();
         let selected = multi_select(
-            "2/4 · Select software profiles",
+            "2/5 · Select software profiles",
             &profile_choices,
             &profile_defaults,
         )?
@@ -557,7 +557,7 @@ pub(super) fn wizard(
             })
             .collect::<Vec<_>>();
         let selected = multi_select(
-            "3/4 · Optional applications",
+            "3/5 · Optional applications",
             &app_choices,
             &vec![false; app_choices.len()],
         )?
