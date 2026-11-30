@@ -114,3 +114,30 @@ fn kiri_setup_is_explicit_and_does_not_create_sample_containers() {
         .iter()
         .any(|action| matches!(action, PackageAction::ConfigureKiri)));
 }
+
+#[test]
+fn base_install_includes_node_npm_and_pnpm_toolchain() {
+    let plan = install_plan(&[]).unwrap();
+    let packages = plan
+        .iter()
+        .filter_map(|action| match action {
+            PackageAction::InstallAptPackage(name) => Some(name.as_str()),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert!(packages.contains(&"nodejs"));
+    assert!(packages.contains(&"npm"));
+    assert!(plan
+        .iter()
+        .any(|action| matches!(action, PackageAction::InstallPnpm)));
+}
+
+#[test]
+fn twindesk_full_kvm_is_installed_by_a_dedicated_source_build_script() {
+    let script = include_str!("../scripts/install-twindesk-fullkvm.sh");
+    assert!(script.contains("TWINDESK_EDITION=full-kvm"));
+    assert!(script.contains("npm ci"));
+    assert!(script.contains("npm run dist"));
+    assert!(script.contains("TwinDesk-FullKVM-"));
+    assert!(script.contains("install --dry-run"));
+}
