@@ -496,6 +496,41 @@ mod tests {
     }
 
     #[test]
+    fn zram_detection_preserves_existing_active_or_package_managed_setup() {
+        struct MockRunner {
+            swaps: &'static str,
+            installed: &'static str,
+        }
+
+        impl Runner for MockRunner {
+            fn run(&self, program: &str, args: &[&str]) -> Result<CommandOutput> {
+                let (success, stdout) = match program {
+                    "swapon" => (true, self.swaps.to_string()),
+                    "dpkg-query" => {
+                        let package = args.last().copied().unwrap_or_default();
+                        (package == self.installed, if package == self.installed { "ii ".into() } else { String::new() })
+                    }
+                    _ => (false, String::new()),
+                };
+                Ok(CommandOutput { success, code: Some(if success { 0 } else { 1 }), stdout, stderr: String::new() })
+            }
+
+            fn run_with_stdin(&self, program: &str, args: &[&str], _: &str) -> Result<CommandOutput> {
+                self.run(program, args)
+            }
+        }
+
+        let active = MockRunner { swaps: "/dev/zram0\\n", installed: "" };
+        assert!(zram_already_present(&active).unwrap());
+
+        let managed = MockRunner { swaps: "", installed: "zram-tools" };
+        assert!(zram_already_present(&managed).unwrap());
+
+        let absent = MockRunner { swaps: "", installed: "" };
+        assert!(!zram_already_present(&absent).unwrap());
+    }
+
+    #[test]
     fn dry_run_does_not_call_the_runner() {
         struct NoopRunner;
         impl Runner for NoopRunner {
