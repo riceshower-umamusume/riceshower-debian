@@ -139,13 +139,25 @@ fn appimage_directory() -> Result<PathBuf> {
 /// package against Kiri's SHA256SUMS-linux manifest. Kiri Lite avoids bundling
 /// the optional desktop window and Docker CLI on minimal Debian installations.
 fn install_kiri(runner: &dyn Runner) -> Result<()> {
-    let script = std::env::temp_dir().join(format!("riceshower-kiri-install-{}.sh", std::process::id()));
+    let script =
+        std::env::temp_dir().join(format!("riceshower-kiri-install-{}.sh", std::process::id()));
     let script_path = script.to_string_lossy().into_owned();
     let result = (|| {
         run(
             runner,
             "curl",
-            &["--fail", "--location", "--silent", "--show-error", "--proto", "=https", "--tlsv1.2", "--output", &script_path, "https://runkiri.com/install.sh"],
+            &[
+                "--fail",
+                "--location",
+                "--silent",
+                "--show-error",
+                "--proto",
+                "=https",
+                "--tlsv1.2",
+                "--output",
+                &script_path,
+                "https://runkiri.com/install.sh",
+            ],
             "downloading the official Kiri installer",
         )?;
         run(
@@ -287,8 +299,7 @@ pub fn install(requested: &[ManagerId], dry_run: bool, runner: &dyn Runner) -> R
                 run(runner, "kiri", &["--version"], "verifying the Kiri CLI")?;
                 println!("Kiri is running. Membership in the 'kiri' group is optional and root-equivalent; RiceShower does not grant it automatically.");
             }
-            PackageAction::InstallAptPackage(_)
-            | PackageAction::CreateUserDirectory(_) => {}
+            PackageAction::InstallAptPackage(_) | PackageAction::CreateUserDirectory(_) => {}
         }
     }
 
@@ -326,16 +337,20 @@ mod tests {
     fn kiri_is_standalone_and_never_plans_podman_or_distrobox() {
         let selected = resolve_selection(&[ManagerId::Kiri]).unwrap();
         assert!(selected.contains(&ManagerId::Kiri));
-        assert!(!candidates_contain_podman_or_distrobox(&install_plan(&[ManagerId::Kiri]).unwrap()));
+        assert!(!candidates_contain_podman_or_distrobox(
+            &install_plan(&[ManagerId::Kiri]).unwrap()
+        ));
     }
 
     fn candidates_contain_podman_or_distrobox(plan: &[PackageAction]) -> bool {
-        plan.iter().any(|action| matches!(
-            action,
-            PackageAction::InstallAptPackage(name)
-                if ["podman", "distrobox", "uidmap", "slirp4netns", "fuse-overlayfs"]
-                    .contains(&name.as_str())
-        ))
+        plan.iter().any(|action| {
+            matches!(
+                action,
+                PackageAction::InstallAptPackage(name)
+                    if ["podman", "distrobox", "uidmap", "slirp4netns", "fuse-overlayfs"]
+                        .contains(&name.as_str())
+            )
+        })
     }
 
     #[test]
@@ -348,7 +363,9 @@ mod tests {
         let selected = parse_selection(&["kiri".into()]).unwrap();
         assert!(selected.contains(&ManagerId::Apt));
         assert!(selected.contains(&ManagerId::Kiri));
-        assert!(!candidates_contain_podman_or_distrobox(&install_plan(&selected).unwrap()));
+        assert!(!candidates_contain_podman_or_distrobox(
+            &install_plan(&selected).unwrap()
+        ));
     }
 
     #[test]
