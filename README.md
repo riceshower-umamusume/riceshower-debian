@@ -130,7 +130,6 @@ Nếu không chỉ định `--profile`, installer dùng profile `all`, bao gồm
 | `firmware-linux`, `firmware-misc-nonfree` | Firmware phần cứng |
 | CPU microcode | Microcode theo hãng CPU được phát hiện |
 | `earlyoom` | Xử lý tình trạng thiếu bộ nhớ |
-| `zram-tools` | RAM nén |
 | `timeshift` | Snapshot hệ thống |
 | `build-essential` | Toolchain build cơ bản |
 | `curl`, `wget`, `git`, `ca-certificates`, `gnupg` | Công cụ tải và xác minh nguồn |
