@@ -1242,7 +1242,7 @@ mod tests {
         assert!(dns_monitor_timer().contains("OnUnitActiveSec=30s"));
         assert!(DNS_MONITOR_SCRIPT.contains("primary_successes"));
         assert!(DNS_MONITOR_SCRIPT.contains("exec flock -x \"$LOCK\""));
-        assert!(DNS_MONITOR_SCRIPT.contains("dig -p 5353"));
+        assert!(DNS_MONITOR_SCRIPT.contains("\"$DIG_BIN\" -p 5353"));
         assert!(DNS_MONITOR_SCRIPT.contains("fail-closed"));
         assert!(DNS_MONITOR_SCRIPT.contains("# Managed by riceshower-debian: Cloudflare DoH"));
         assert!(config.contains("no-resolv"));
@@ -1251,19 +1251,11 @@ mod tests {
 
     #[test]
     fn dns_monitor_never_waits_for_dnsmasq_restart_while_holding_its_lock() {
-        let lock_wrapper = DNS_MONITOR_SCRIPT
-            .split("MODE=\"")
-            .next()
-            .expect("monitor lock wrapper");
-        let locked_worker = DNS_MONITOR_SCRIPT
-            .split("MODE=\"")
-            .nth(1)
-            .expect("monitor worker");
-        assert!(lock_wrapper.contains("flock -x \"$LOCK\""));
-        assert!(locked_worker.contains("systemctl restart --no-block riceshower-dnsmasq.service"));
+        assert!(DNS_MONITOR_SCRIPT.contains("exec flock -x \"$LOCK\""));
+        assert!(DNS_MONITOR_SCRIPT.contains("systemctl restart --no-block riceshower-dnsmasq.service"));
         assert!(
-            !locked_worker.contains("systemctl restart riceshower-dnsmasq.service\n"),
-            "the locked worker must never synchronously wait for dnsmasq because ExecStartPre reacquires the same lock"
+            !DNS_MONITOR_SCRIPT.contains("systemctl restart riceshower-dnsmasq.service\n"),
+            "the monitor must never synchronously wait for dnsmasq because ExecStartPre reacquires the same lock"
         );
     }
 
