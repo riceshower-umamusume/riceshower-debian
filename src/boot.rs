@@ -408,4 +408,48 @@ mod tests {
             Some(("/dev/sda".into(), "1".into()))
         );
     }
+
+
+    use crate::process::{CommandOutput, Runner};
+    use std::path::Path;
+
+    struct FindmntRunner {
+        success: bool,
+        output: &'static str,
+    }
+
+    impl Runner for FindmntRunner {
+        fn run(&self, program: &str, args: &[&str]) -> anyhow::Result<CommandOutput> {
+            assert_eq!(program, "findmnt");
+            assert!(args.contains(&"--mountpoint"));
+            Ok(CommandOutput {
+                success: self.success,
+                code: Some(if self.success { 0 } else { 1 }),
+                stdout: self.output.to_string(),
+                stderr: String::new(),
+            })
+        }
+
+        fn run_with_stdin(&self, _: &str, _: &[&str], _: &str) -> anyhow::Result<CommandOutput> {
+            anyhow::bail!("unexpected stdin")
+        }
+    }
+
+    #[test]
+    fn efi_validation_rejects_an_unmounted_directory() {
+        let runner = FindmntRunner { success: false, output: "" };
+        assert!(validate_efi_mount(&runner, Path::new("/boot/efi")).is_err());
+    }
+
+    #[test]
+    fn efi_validation_rejects_non_fat_filesystems() {
+        let runner = FindmntRunner { success: true, output: "/dev/sda1 ext4" };
+        assert!(validate_efi_mount(&runner, Path::new("/boot/efi")).is_err());
+    }
+
+    #[test]
+    fn efi_validation_accepts_a_mounted_fat_esp() {
+        let runner = FindmntRunner { success: true, output: "/dev/nvme0n1p1 vfat" };
+        assert!(validate_efi_mount(&runner, Path::new("/boot/efi")).is_ok());
+    }
 }
