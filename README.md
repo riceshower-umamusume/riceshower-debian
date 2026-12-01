@@ -143,6 +143,25 @@ Profile này bật APT components `contrib`, `non-free` và `non-free-firmware` 
 - Starship prompt (có APT package fallback; installer có recipe build Starship từ source bằng Cargo).
 - fzf, eza, bat, fd-find, ripgrep và zoxide.
 - Cargo, rustc và CMake phục vụ build.
+- Neovim và bộ công cụ lập trình: Tree-sitter CLI, clipboard Wayland/X11, Node.js/npm và Python.
+
+**RiceShower Neovim** là cấu hình Lua tự quản lý, không phải LazyVim. `lazy.nvim` chỉ được dùng làm plugin manager. Bộ plugin gồm nvim-lspconfig + Mason cho LSP, Blink.cmp cho completion, nvim-treesitter cho syntax, Conform cho format, fzf-lua cho tìm kiếm, Oil cho file explorer, mini.nvim cho text objects/pairs/icons, Gitsigns, Which-key và Lualine với TokyoNight.
+
+Lần mở Neovim đầu tiên cần Internet để tải plugin, language server, formatter và parser. Mason tự cài các LSP server/formatter đã khai báo; Treesitter tự cài parser cho Bash, C/C++, HTML, JSON, Lua, Markdown, Python, Rust, TOML, Vim và YAML. Trên Neovim 0.12 trở lên dùng Treesitter API mới; phiên bản cũ dùng nhánh tương thích. LSP dùng API native từ Neovim 0.11 và tương thích ngược với 0.10.
+
+Phím tắt chính (leader là Space):
+
+| Phím | Tác vụ |
+| --- | --- |
+| `Space ff` | Tìm file bằng fzf-lua |
+| `Space fg` | Tìm nội dung trong project |
+| `Space fb` | Chọn buffer |
+| `Space e` | Mở Oil file explorer |
+| `gd` / `gr` / `K` | Go to definition / references / hover |
+| `Space ca` / `Space rn` | Code action / rename symbol |
+| `Space f` | Format buffer |
+
+Có thể dùng `:Lazy`, `:Mason`, `:checkhealth` để quản lý plugin, language server và kiểm tra môi trường.
 
 Sau khi áp dụng cấu hình, installer đặt Zsh làm login shell nếu `/usr/bin/zsh` tồn tại. Cần đăng xuất/đăng nhập lại hoặc chạy `exec zsh`.
 
