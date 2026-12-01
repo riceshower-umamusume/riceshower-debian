@@ -375,6 +375,7 @@ pub(super) fn install_plan(
         &writer,
         false,
     )?;
+    deploy::save_install_profiles(&state::state_path(), &profiles.names, &writer)?;
     if options.latest {
         let changed = commits
             .iter()
