@@ -1,7 +1,6 @@
 id = "opencode-desktop"
 name = "OpenCode Desktop"
-kind = "github-deb"
-repo = "https://github.com/anomalyco/opencode"
-github_release_api = "https://api.github.com/repos/anomalyco/opencode/releases?per_page=100"
-github_deb_assets = { amd64 = "opencode-desktop-linux-amd64.deb", arm64 = "opencode-desktop-linux-arm64.deb" }
-notes = "Official OpenCode Desktop GUI for Linux; downloads the matching .deb from GitHub Releases and verifies the release SHA256 digest. This is not the terminal CLI."
+kind = "desktop_deb"
+repo = "https://opencode.ai/desktop"
+deb_url_by_arch = { amd64 = "https://opencode.ai/update/api/latest/desktop/opencode/opencode-desktop-linux-amd64.deb", arm64 = "https://opencode.ai/update/api/latest/desktop/opencode/opencode-desktop-linux-arm64.deb" }
+notes = "Official OpenCode Desktop graphical application for Debian amd64 and arm64. Downloads the current desktop .deb from the official OpenCode update channel, validates package identity and architecture, then installs with APT. Does not install the terminal CLI."
