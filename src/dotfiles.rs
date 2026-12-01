@@ -335,11 +335,11 @@ mod display_preservation_tests {
         fs::write(&target, custom).unwrap();
 
         write_display(
-        &home,
-        "[output.DP-1]\nmode = \"1920x1080@60\"\nposition = [0, 0]\n",
-        false,
-    )
-    .unwrap();
+            &home,
+            "[output.DP-1]\nmode = \"1920x1080@60\"\nposition = [0, 0]\n",
+            false,
+        )
+        .unwrap();
 
         assert_eq!(fs::read_to_string(&target).unwrap(), custom);
     }
