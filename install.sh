@@ -25,7 +25,7 @@ if [[ -z $CARGO ]]; then
   fi
 fi
 
-if [[ -n $CARGO ]]; then
+if [[ -n $CARGO && -f "$ROOT/Cargo.toml" ]]; then
   exec "$CARGO" run --locked --quiet --release --manifest-path "$ROOT/Cargo.toml" -- \
     --manifest-dir "$ROOT/manifest" --dotfiles-dir "$ROOT/dotfiles" --profiles-dir "$ROOT/profiles" --apps-dir "$ROOT/apps" "$@"
 fi
