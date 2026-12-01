@@ -675,7 +675,7 @@ pub(super) fn wizard(
     for id in &selected_apps {
         apps::install(apps_dir, id, true, &SystemRunner)?;
     }
-    crate::package_managers::install(&package_managers, true, &SystemRunner)?;
+    super::install_package_managers(&package_managers, true, distro)?;
     if dry_run {
         println!("dry-run: selection and plans validated; no changes made");
         return Ok(());
@@ -696,7 +696,7 @@ pub(super) fn wizard(
         options,
     )?;
 
-    crate::package_managers::install(&package_managers, false, &SystemRunner)?;
+    super::install_package_managers(&package_managers, false, distro)?;
 
     let mut app_failures = Vec::new();
     for id in &selected_apps {
