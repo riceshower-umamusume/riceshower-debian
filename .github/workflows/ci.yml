@@ -28,6 +28,7 @@ jobs:
       - uses: actions/checkout@v5
       - run: sudo apt-get update && sudo apt-get install -y shellcheck
       - run: sh tests/no-code-comments.sh
+      - run: sh tests/neovim-config.sh
       - run: shellcheck --exclude=SC1091 install.sh scripts/upgrade-to-sid.sh scripts/riceshower-dns-monitor scripts/riceshower-dns-egress scripts/install-twindesk-fullkvm.sh tests/dns-monitor.sh tests/dns-egress.sh
       - run: sh tests/dns-monitor.sh
       - run: sh tests/dns-egress.sh
