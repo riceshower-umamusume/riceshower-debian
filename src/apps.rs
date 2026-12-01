@@ -542,7 +542,6 @@ pub fn install(directory: &Path, id: &str, dry_run: bool, runner: &dyn Runner) -
         "cargo" => install_cargo(&app, dry_run, runner)?,
         "flatpak" => install_flatpak(&app, dry_run, runner)?,
         "appimage" => install_appimage(&app, &arch, dry_run, runner)?,
-        "github-deb" => install_github_deb(&app, &arch, dry_run, runner)?,
         "source" => install_source(&app, dry_run, runner)?,
         "desktop_deb" => install_desktop_deb(&app, &arch, dry_run, runner)?,
         other => bail!("app '{}' uses unsupported kind '{other}'", app.id),
@@ -601,6 +600,37 @@ mod tests {
         fs::write(dir.path().join("bad.toml"),"id='bad'\nname='Bad'\nkind='appimage'\nappimage_url='https://example.invalid/app.AppImage'\n").unwrap();
         assert!(load(dir.path()).is_err());
     }
+    struct DesktopDryRunRunner;
+
+    impl Runner for DesktopDryRunRunner {
+        fn run(&self, program: &str, args: &[&str]) -> Result<crate::process::CommandOutput> {
+            if program == "dpkg" && args == ["--print-architecture"] {
+                return Ok(crate::process::CommandOutput {
+                    success: true,
+                    code: Some(0),
+                    stdout: "amd64\\n".into(),
+                    stderr: String::new(),
+                });
+            }
+            anyhow::bail!("unexpected command: {program} {args:?}");
+        }
+
+        fn run_with_stdin(
+            &self,
+            program: &str,
+            args: &[&str],
+            _input: &str,
+        ) -> Result<crate::process::CommandOutput> {
+            anyhow::bail!("unexpected command: {program} {args:?}");
+        }
+    }
+
+    #[test]
+    fn opencode_desktop_dry_run_uses_the_official_deb_backend() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps");
+        install(&root, "opencode-desktop", true, &DesktopDryRunRunner).unwrap();
+    }
+
     #[test]
     fn app_manifest_loads_legacy_apt_entries() {
         let dir = tempfile::tempdir().unwrap();
