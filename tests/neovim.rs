@@ -45,8 +45,7 @@ fn neovim_configuration_is_managed_as_dotfiles() {
     for (target, source) in expected {
         assert!(
             files.iter().any(|entry| {
-                entry["target"].as_str() == Some(target)
-                    && entry["source"].as_str() == Some(source)
+                entry["target"].as_str() == Some(target) && entry["source"].as_str() == Some(source)
             }),
             "dotfiles manifest does not register {target}"
         );
