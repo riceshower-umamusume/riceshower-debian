@@ -84,6 +84,8 @@ pub enum Command {
         #[arg(long, default_value = "/boot/efi")]
         efi_dir: PathBuf,
     },
+}
+
 #[cfg(test)]
 mod tests {
     use super::Cli;
@@ -97,6 +99,4 @@ mod tests {
         assert!(help.contains("Install or repair GRUB on the root disk (BIOS or UEFI)"));
         assert!(help.contains("EFI System Partition mount point used on UEFI"));
     }
-}
-
 }
