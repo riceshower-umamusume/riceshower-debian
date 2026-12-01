@@ -132,9 +132,23 @@ pub fn run(cli: Cli) -> Result<()> {
             let os = distro::read_os_release()?;
             let distro_id = distro::detect_distro(&os);
             let distro = require_distro(&manifest, &distro_id)?;
-            let no_greeter = !state::load(&state::state_path())?
-                .is_some_and(|saved| saved.components.contains_key("noctalia-greeter"));
-            update_plan(&manifest, distro, &os, dry_run, latest, no_greeter)?;
+            let saved = state::load(&state::state_path())?
+                .context("no installed RiceShower state was found; run install first")?;
+            let requested = update::installed_ecosystem_components(&saved, &manifest);
+            if requested.is_empty() {
+                anyhow::bail!("no installed ecosystem components were found to update");
+            }
+            let update_profiles = update::selected_profiles(&saved.profiles, &profiles);
+            let no_greeter = !requested.iter().any(|id| id == "noctalia-greeter");
+            update_plan(
+                &manifest,
+                distro,
+                &os,
+                &requested,
+                dry_run,
+                latest,
+                no_greeter,
+            )?;
             install_plan(
                 &manifest,
                 distro,
@@ -143,8 +157,8 @@ pub fn run(cli: Cli) -> Result<()> {
                 &dotfiles_dir,
                 &profiles_dir,
                 InstallOptions {
-                    requested: &[],
-                    profiles: &profiles,
+                    requested: &requested,
+                    profiles: &update_profiles,
                     no_greeter,
                     latest,
                     yes,
