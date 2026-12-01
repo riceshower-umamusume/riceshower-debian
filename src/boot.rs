@@ -562,6 +562,46 @@ mod tests {
         assert!(validate_efi_mount(&runner, Path::new("/boot/efi")).is_err());
     }
 
+    struct EspPartitionRunner {
+        partition_type: &'static str,
+    }
+
+    impl Runner for EspPartitionRunner {
+        fn run(&self, program: &str, _: &[&str]) -> anyhow::Result<CommandOutput> {
+            let stdout = match program {
+                "findmnt" => "/dev/nvme0n1p1 vfat",
+                "lsblk" => self.partition_type,
+                _ => anyhow::bail!("unexpected command"),
+            };
+            Ok(CommandOutput {
+                success: true,
+                code: Some(0),
+                stdout: stdout.to_string(),
+                stderr: String::new(),
+            })
+        }
+
+        fn run_with_stdin(&self, _: &str, _: &[&str], _: &str) -> anyhow::Result<CommandOutput> {
+            anyhow::bail!("unexpected stdin")
+        }
+    }
+
+    #[test]
+    fn efi_validation_rejects_a_fat_partition_without_esp_type() {
+        let runner = EspPartitionRunner {
+            partition_type: "8300",
+        };
+        assert!(validate_efi_mount(&runner, Path::new("/boot/efi")).is_err());
+    }
+
+    #[test]
+    fn efi_validation_accepts_a_gpt_esp_partition_type() {
+        let runner = EspPartitionRunner {
+            partition_type: "c12a7328-f81f-11d2-ba4b-00a0c93ec93b",
+        };
+        assert!(validate_efi_mount(&runner, Path::new("/boot/efi")).is_ok());
+    }
+
     #[test]
     fn efi_validation_accepts_a_mounted_fat_esp() {
         let runner = FindmntRunner {
