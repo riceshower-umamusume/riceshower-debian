@@ -494,29 +494,58 @@ fn desktop_exec_path(path: &Path) -> Result<String> {
     Ok(value.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
+fn verification_program(
+    app: &AppManifest,
+    home: &Path,
+    bun_install: Option<&std::ffi::OsStr>,
+) -> Result<String> {
+    let mut program = app
+        .verify_command
+        .first()
+        .context("application has no verification command")?
+        .clone();
+    if app.kind == "upstream_installer" {
+        let bun_root = bun_install
+            .map(PathBuf::from)
+            .unwrap_or_else(|| home.join(".bun"));
+        let candidates = [home.join(".local/bin/omp"), bun_root.join("bin/omp")];
+        if let Some(path) = candidates.iter().find(|path| path.is_file()) {
+            program = path
+                .to_str()
+                .context("non-UTF8 omp executable path")?
+                .to_string();
+        }
+    }
+    Ok(program)
+}
+
 fn verify_app_command(app: &AppManifest, runner: &dyn Runner) -> Result<()> {
     if app.verify_command.is_empty() {
         return Ok(());
     }
-    let mut program = app.verify_command[0].clone();
-    if app.kind == "upstream_installer" {
-        let home = PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?);
-        let bun_root = std::env::var_os("BUN_INSTALL")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| home.join(".bun"));
-        let candidates = [
-            home.join(".local/bin/omp"),
-            bun_root.join("bin/omp"),
-        ];
-        if let Some(path) = candidates.iter().find(|path| path.is_file()) {
-            program = path.to_str().context("non-UTF8 omp executable path")?.to_string();
-        }
-    }
+    let home = PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?);
+    let bun_install = std::env::var_os("BUN_INSTALL");
+    let program = verification_program(app, &home, bun_install.as_deref())?;
     let args = app.verify_command[1..]
         .iter()
         .map(String::as_str)
         .collect::<Vec<_>>();
     run(runner, &program, &args, "verifying installed application")?;
+    Ok(())
+}
+
+fn validate_elf_appimage(path: &Path) -> Result<()> {
+    let mut file = fs::File::open(path)?;
+    let mut magic = [0_u8; 4];
+    use std::io::Read;
+    file.read_exact(&mut magic)
+        .context("downloaded Orca file is empty or truncated")?;
+    if &magic != b"\x7fELF" {
+        bail!("downloaded Orca AppImage is not an ELF executable");
+    }
+    if fs::metadata(path)?.len() < 100 * 1024 * 1024 {
+        bail!("downloaded Orca AppImage is unexpectedly small; refusing to replace an existing install");
+    }
     Ok(())
 }
 
@@ -582,17 +611,7 @@ fn install_latest_appimage(
             ],
             "downloading official Orca AppImage",
         )?;
-        let mut file = fs::File::open(&temporary)?;
-        let mut magic = [0_u8; 4];
-        use std::io::Read;
-        file.read_exact(&mut magic)
-            .context("downloaded Orca file is empty or truncated")?;
-        if &magic != b"\x7fELF" {
-            bail!("downloaded Orca AppImage is not an ELF executable");
-        }
-        if fs::metadata(&temporary)?.len() < 100 * 1024 * 1024 {
-            bail!("downloaded Orca AppImage is unexpectedly small; refusing to replace an existing install");
-        }
+        validate_elf_appimage(&temporary)?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -974,7 +993,42 @@ mod tests {
 
     #[test]
     fn orca_appimage_rejects_non_elf_payloads() {
-        assert_ne!(&b"HTML"[..], &b"\x7fELF"[..]);
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("orca.AppImage");
+        fs::write(&path, b"HTML").unwrap();
+        assert!(validate_elf_appimage(&path).is_err());
+    }
+
+    #[test]
+    fn orca_appimage_requires_a_realistic_payload_size() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("orca.AppImage");
+        fs::write(&path, b"\x7fELF").unwrap();
+        fs::OpenOptions::new()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_len(100 * 1024 * 1024)
+            .unwrap();
+        assert!(validate_elf_appimage(&path).is_ok());
+    }
+
+    #[test]
+    fn oh_my_pi_verification_finds_the_bun_global_executable() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps");
+        let app = load(&root)
+            .unwrap()
+            .into_iter()
+            .find(|app| app.id == "oh-my-pi")
+            .unwrap();
+        let home = tempfile::tempdir().unwrap();
+        let bun_root = home.path().join(".bun");
+        fs::create_dir_all(bun_root.join("bin")).unwrap();
+        fs::write(bun_root.join("bin/omp"), b"test").unwrap();
+        assert_eq!(
+            verification_program(&app, home.path(), None).unwrap(),
+            bun_root.join("bin/omp").to_str().unwrap()
+        );
     }
 
     struct CloudflareRunner {
