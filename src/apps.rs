@@ -479,6 +479,19 @@ fn install_upstream_installer(
         let mut args = vec![script_path];
         args.extend(app.installer_args.iter().map(String::as_str));
         run(runner, "sh", &args, "installing Oh My Pi from upstream source")?;
+        let home = PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?);
+        let bun_root = std::env::var_os("BUN_INSTALL")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| home.join(".bun"));
+        let bun_omp = bun_root.join("bin/omp");
+        let local_bin = home.join(".local/bin");
+        let local_omp = local_bin.join("omp");
+        if bun_omp.is_file() && !local_omp.exists() {
+            fs::create_dir_all(&local_bin)?;
+            #[cfg(unix)]
+            std::os::unix::fs::symlink(&bun_omp, &local_omp)
+                .context("exposing omp on the standard user-local PATH for Orca")?;
+        }
         Ok("upstream-main-source".into())
     })();
     let cleanup = fs::remove_dir_all(&temp_dir);
