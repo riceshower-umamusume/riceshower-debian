@@ -419,7 +419,19 @@ Wizard mặc định chọn Noctalia Greeter; bỏ tick để không cài hoặc
 # Xem trước/cài Fcitx5 Lotus
 ./install.sh install-app fcitx5-lotus --dry-run
 ./install.sh install-app fcitx5-lotus
+
+# Xem trước OpenCode Desktop (GUI, không phải CLI)
+./install.sh install-app opencode-desktop --dry-run
+
+# Cài OpenCode Desktop GUI từ kênh Debian chính thức
+./install.sh install-app opencode-desktop
+
+# Script tiện ích tương đương
+bash scripts/install-opencode-desktop.sh --dry-run
+bash scripts/install-opencode-desktop.sh
 ```
+
+OpenCode Desktop là ứng dụng GUI riêng, không phải OpenCode CLI. Gói được tải từ kênh desktop chính thức của OpenCode theo kiến trúc amd64/arm64; installer kiểm tra tên package, version và architecture trước khi giao cho APT cài dependency. Ứng dụng là tùy chọn trong Wizard, không tự cài trên mọi máy. Cần đăng nhập vào phiên đồ họa Noctalia/Wayland để mở giao diện.
 
 Kiến trúc được lấy bằng `dpkg --print-architecture`. App install thành công được ghi vào:
 
