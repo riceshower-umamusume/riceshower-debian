@@ -145,7 +145,7 @@ Profile này bật APT components `contrib`, `non-free` và `non-free-firmware` 
 - Cargo, rustc và CMake phục vụ build.
 - Neovim và bộ công cụ lập trình: Tree-sitter CLI, clipboard Wayland/X11, Node.js/npm và Python.
 
-**RiceShower Neovim** là cấu hình Lua tự quản lý, không phải LazyVim. `lazy.nvim` chỉ được dùng làm plugin manager. Bộ plugin gồm nvim-lspconfig + Mason cho LSP, Blink.cmp cho completion, nvim-treesitter cho syntax, Conform cho format, fzf-lua cho tìm kiếm, Oil cho file explorer, mini.nvim cho text objects/pairs/icons, Gitsigns, Which-key và Lualine với TokyoNight.
+**RiceShower Neovim** là cấu hình Lua tự quản lý, không phải LazyVim. `lazy.nvim` chỉ được dùng làm plugin manager. Bộ plugin gồm nvim-lspconfig + Mason cho LSP, Blink.cmp cho completion, nvim-treesitter cho syntax, Conform cho format, Snacks.picker cho tìm kiếm và tiện ích giao diện, Oil cho file explorer, mini.nvim cho text objects/pairs/icons/statusline/indent guides, Gitsigns, Which-key và TokyoNight.
 
 Lần mở Neovim đầu tiên cần Internet để tải plugin, language server, formatter và parser. Mason tự cài các LSP server/formatter đã khai báo; Treesitter tự cài parser cho Bash, C/C++, HTML, JSON, Lua, Markdown, Python, Rust, TOML, Vim và YAML. Trên Neovim 0.12 trở lên dùng Treesitter API mới; phiên bản cũ dùng nhánh tương thích. LSP dùng API native từ Neovim 0.11 và tương thích ngược với 0.10.
 
@@ -153,8 +153,8 @@ Phím tắt chính (leader là Space):
 
 | Phím | Tác vụ |
 | --- | --- |
-| `Space ff` | Tìm file bằng fzf-lua |
-| `Space fg` | Tìm nội dung trong project |
+| `Space ff` | Tìm file bằng Snacks.picker |
+| `Space fg` | Tìm nội dung trong project bằng Snacks.picker |
 | `Space fb` | Chọn buffer |
 | `Space e` | Mở Oil file explorer |
 | `gd` / `gr` / `K` | Go to definition / references / hover |
