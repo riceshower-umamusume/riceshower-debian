@@ -308,7 +308,7 @@ pub(super) fn install_plan(
                     &source_dir,
                     &cache,
                     build::SYSTEM_PREFIX,
-                    &[],
+                    &private_env,
                     &SystemRunner,
                 )?;
                 let files = vec![deploy::DeployComponent {
