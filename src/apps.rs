@@ -600,6 +600,7 @@ pub fn install(directory: &Path, id: &str, dry_run: bool, runner: &dyn Runner) -
         "cargo" => install_cargo(&app, dry_run, runner)?,
         "flatpak" => install_flatpak(&app, dry_run, runner)?,
         "appimage" => install_appimage(&app, &arch, dry_run, runner)?,
+        "github-deb" => install_github_deb(&app, &arch, dry_run, runner)?,
         "source" => install_source(&app, dry_run, runner)?,
         other => bail!("app '{}' uses unsupported kind '{other}'", app.id),
     };
