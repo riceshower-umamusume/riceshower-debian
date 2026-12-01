@@ -220,6 +220,7 @@ Các dependency riêng không được cài đè vào `/usr`. Debian testing và
 | --- | --- | --- |
 | `brave-origin-nightly` | Brave Origin Nightly | APT repository Nightly của Brave |
 | `fcitx5-lotus` | Fcitx5 Lotus | APT repository của Fcitx5 Lotus |
+| `opencode-desktop` | OpenCode Desktop (GUI, không phải CLI) | GitHub Releases chính thức, tải `.deb` đúng kiến trúc và xác minh SHA256 từ release metadata |
 
 Hai ứng dụng này chỉ được cài khi gọi `install-app`. Cài chúng sẽ thêm APT source và keyring tương ứng; đây là repository bên thứ ba, khác với APT source Debian được dùng cho cài đặt mặc định.
 
