@@ -782,7 +782,7 @@ mod tests {
             Ok(crate::process::CommandOutput {
                 success: true,
                 code: Some(0),
-                stdout: format!("{stdout}\\n"),
+                stdout: format!("{stdout}\n"),
                 stderr: String::new(),
             })
         }
