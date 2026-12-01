@@ -633,6 +633,7 @@ mod tests {
             if let Some(parent) = path.parent() {
                 fs::create_dir_all(parent)?;
             }
+            fs::write(path, "partial")?;
             bail!("injected state write failure")
         }
     }
@@ -659,6 +660,7 @@ mod tests {
 
         assert!(result.is_err());
         assert!(!root.exists());
+        assert!(!state.exists());
         assert!(!state_parent.exists());
     }
 
