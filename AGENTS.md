@@ -44,4 +44,4 @@ before broad file reading; run `codegraph sync` after structural changes. Never 
   `cargo clippy --all-targets -- -D warnings`, `cargo test --all`,
   `cargo build --release`, `shellcheck install.sh`.
 
-Docs are Vietnamese; code identifiers and comments are English.
+Docs are Vietnamese; code identifiers are English. Comments are forbidden in code, including inline, block and documentation comments. Preserve required interpreter shebangs.

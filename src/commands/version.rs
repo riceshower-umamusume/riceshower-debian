@@ -34,7 +34,6 @@ pub(super) fn matching_version<'a>(
     let pretty_name = os
         .get("PRETTY_NAME")
         .map(|value| value.to_ascii_lowercase());
-    // Prefer explicit release and codename matches; use pretty-name parsing only as fallback.
     if let Some(matched) = distro.versions.iter().find(|candidate| {
         let id = candidate.id.to_ascii_lowercase();
         version.as_deref().is_some_and(|value| {

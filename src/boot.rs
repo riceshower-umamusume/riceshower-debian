@@ -27,14 +27,9 @@ pub fn boot(
         Some(path) => path.to_path_buf(),
         None => detect_root_disk(&runner)?,
     };
-    if !disk.is_absolute() {
-        bail!("--disk must be an absolute block device, e.g. /dev/nvme0n1");
-    }
-    if uefi && !efi_dir.is_dir() {
-        bail!(
-            "UEFI detected but {} is not mounted; mount the ESP there (or pass --efi-dir)",
-            efi_dir.display()
-        );
+    validate_install_disk(&runner, &disk)?;
+    if uefi {
+        validate_efi_mount(&runner, efi_dir)?;
     }
     let mut packages = vec!["os-prober".to_string(), "curl".to_string()];
     if uefi {
@@ -319,6 +314,96 @@ fn configure_grub_wallpaper(
     }))
 }
 
+fn validate_efi_mount(runner: &dyn Runner, efi_dir: &Path) -> Result<()> {
+    let path = efi_dir
+        .to_str()
+        .context("EFI mount path is not valid UTF-8")?;
+    if !efi_dir.is_absolute() {
+        bail!("EFI mount path must be absolute: {}", efi_dir.display());
+    }
+
+    let output = runner.run(
+        "findmnt",
+        &[
+            "--noheadings",
+            "--output",
+            "SOURCE,FSTYPE",
+            "--mountpoint",
+            path,
+        ],
+    )?;
+    if !output.success {
+        bail!(
+            "UEFI detected but {} is not an exact mountpoint; mount the EFI System Partition there",
+            efi_dir.display()
+        );
+    }
+
+    let fields = output.stdout.split_whitespace().collect::<Vec<_>>();
+    if fields.len() != 2 || !fields[0].starts_with("/dev/") {
+        bail!(
+            "could not identify a block-device EFI System Partition mounted at {}",
+            efi_dir.display()
+        );
+    }
+    if !matches!(
+        fields[1].to_ascii_lowercase().as_str(),
+        "vfat" | "fat" | "fat12" | "fat16" | "fat32" | "msdos"
+    ) {
+        bail!(
+            "EFI partition at {} uses unsupported filesystem '{}'; an ESP must use FAT",
+            efi_dir.display(),
+            fields[1]
+        );
+    }
+    let partition = runner.run(
+        "lsblk",
+        &[
+            "--nodeps",
+            "--noheadings",
+            "--output",
+            "PARTTYPE",
+            "--",
+            fields[0],
+        ],
+    )?;
+    if !partition.success {
+        bail!(
+            "could not inspect EFI partition type for {}; refusing to install GRUB",
+            fields[0]
+        );
+    }
+    let partition_type = partition.stdout.trim().to_ascii_lowercase();
+    if partition_type != "c12a7328-f81f-11d2-ba4b-00a0c93ec93b" && partition_type != "0xef" {
+        bail!(
+            "{} is FAT but is not marked as an EFI System Partition",
+            fields[0]
+        );
+    }
+    Ok(())
+}
+
+fn validate_install_disk(runner: &dyn Runner, disk: &Path) -> Result<()> {
+    let path = disk
+        .to_str()
+        .context("GRUB target disk path is not valid UTF-8")?;
+    if !disk.is_absolute() || !path.starts_with("/dev/") {
+        bail!("--disk must be an absolute block-device path, e.g. /dev/nvme0n1");
+    }
+    let output = runner.run(
+        "lsblk",
+        &["--nodeps", "--noheadings", "--output", "TYPE", "--", path],
+    )?;
+    if !output.success {
+        bail!("lsblk could not inspect GRUB target {path}; pass a whole block device");
+    }
+    let device_type = output.stdout.trim();
+    if device_type != "disk" {
+        bail!("GRUB target {path} must be a whole disk, found device type '{device_type}'");
+    }
+    Ok(())
+}
+
 fn detect_root_disk(runner: &dyn Runner) -> Result<PathBuf> {
     let output = runner.run("findmnt", &["-n", "-o", "SOURCE", "/"])?;
     if !output.success {
@@ -391,7 +476,7 @@ fn partition_of(source: &str) -> Option<(String, String)> {
 
 #[cfg(test)]
 mod tests {
-    use super::partition_of;
+    use super::{partition_of, validate_efi_mount};
 
     #[test]
     fn nvme_partition() {
@@ -407,5 +492,156 @@ mod tests {
             partition_of("/dev/sda1"),
             Some(("/dev/sda".into(), "1".into()))
         );
+    }
+
+    struct LsblkRunner {
+        success: bool,
+        output: &'static str,
+    }
+
+    impl Runner for LsblkRunner {
+        fn run(&self, program: &str, args: &[&str]) -> anyhow::Result<CommandOutput> {
+            assert_eq!(program, "lsblk");
+            assert!(args.contains(&"--output"));
+            Ok(CommandOutput {
+                success: self.success,
+                code: Some(if self.success { 0 } else { 1 }),
+                stdout: self.output.to_string(),
+                stderr: String::new(),
+            })
+        }
+
+        fn run_with_stdin(&self, _: &str, _: &[&str], _: &str) -> anyhow::Result<CommandOutput> {
+            anyhow::bail!("unexpected stdin")
+        }
+    }
+
+    #[test]
+    fn install_disk_validation_rejects_a_partition() {
+        let runner = LsblkRunner {
+            success: true,
+            output: "part",
+        };
+        assert!(super::validate_install_disk(&runner, Path::new("/dev/sda1")).is_err());
+    }
+
+    #[test]
+    fn install_disk_validation_rejects_a_non_device_path() {
+        let runner = LsblkRunner {
+            success: true,
+            output: "disk",
+        };
+        assert!(super::validate_install_disk(&runner, Path::new("/tmp/disk.img")).is_err());
+    }
+
+    #[test]
+    fn install_disk_validation_accepts_a_whole_disk() {
+        let runner = LsblkRunner {
+            success: true,
+            output: "disk",
+        };
+        assert!(super::validate_install_disk(&runner, Path::new("/dev/nvme0n1")).is_ok());
+    }
+
+    use crate::process::{CommandOutput, Runner};
+    use std::path::Path;
+
+    struct FindmntRunner {
+        success: bool,
+        output: &'static str,
+        partition_type: &'static str,
+    }
+
+    impl Runner for FindmntRunner {
+        fn run(&self, program: &str, args: &[&str]) -> anyhow::Result<CommandOutput> {
+            let (success, stdout) = match program {
+                "findmnt" => {
+                    assert!(args.contains(&"--mountpoint"));
+                    (self.success, self.output)
+                }
+                "lsblk" => (true, self.partition_type),
+                _ => anyhow::bail!("unexpected command"),
+            };
+            Ok(CommandOutput {
+                success,
+                code: Some(if success { 0 } else { 1 }),
+                stdout: stdout.to_string(),
+                stderr: String::new(),
+            })
+        }
+
+        fn run_with_stdin(&self, _: &str, _: &[&str], _: &str) -> anyhow::Result<CommandOutput> {
+            anyhow::bail!("unexpected stdin")
+        }
+    }
+
+    #[test]
+    fn efi_validation_rejects_an_unmounted_directory() {
+        let runner = FindmntRunner {
+            success: false,
+            output: "",
+            partition_type: "",
+        };
+        assert!(validate_efi_mount(&runner, Path::new("/boot/efi")).is_err());
+    }
+
+    #[test]
+    fn efi_validation_rejects_non_fat_filesystems() {
+        let runner = FindmntRunner {
+            success: true,
+            output: "/dev/sda1 ext4",
+            partition_type: "8300",
+        };
+        assert!(validate_efi_mount(&runner, Path::new("/boot/efi")).is_err());
+    }
+
+    struct EspPartitionRunner {
+        partition_type: &'static str,
+    }
+
+    impl Runner for EspPartitionRunner {
+        fn run(&self, program: &str, _: &[&str]) -> anyhow::Result<CommandOutput> {
+            let stdout = match program {
+                "findmnt" => "/dev/nvme0n1p1 vfat",
+                "lsblk" => self.partition_type,
+                _ => anyhow::bail!("unexpected command"),
+            };
+            Ok(CommandOutput {
+                success: true,
+                code: Some(0),
+                stdout: stdout.to_string(),
+                stderr: String::new(),
+            })
+        }
+
+        fn run_with_stdin(&self, _: &str, _: &[&str], _: &str) -> anyhow::Result<CommandOutput> {
+            anyhow::bail!("unexpected stdin")
+        }
+    }
+
+    #[test]
+    fn efi_validation_rejects_a_fat_partition_without_esp_type() {
+        let runner = EspPartitionRunner {
+            partition_type: "8300",
+        };
+        assert!(validate_efi_mount(&runner, Path::new("/boot/efi")).is_err());
+    }
+
+    #[test]
+    fn efi_validation_accepts_a_gpt_esp_partition_type() {
+        let runner = EspPartitionRunner {
+            partition_type: "c12a7328-f81f-11d2-ba4b-00a0c93ec93b",
+        };
+        assert!(validate_efi_mount(&runner, Path::new("/boot/efi")).is_ok());
+    }
+
+    #[test]
+    fn efi_validation_accepts_a_mounted_fat_esp() {
+        let runner = FindmntRunner {
+            success: true,
+            output: "/dev/nvme0n1p1 vfat",
+            partition_type: "c12a7328-f81f-11d2-ba4b-00a0c93ec93b",
+        };
+        assert!(validate_efi_mount(&runner, Path::new("/boot/efi")).is_ok());
     }
 }

@@ -8,28 +8,55 @@ use std::path::PathBuf;
     about = "Unified installer and lifecycle manager for the Noctalia ecosystem"
 )]
 pub struct Cli {
-    /// Directory containing ecosystem.toml, components/ and distros/
-    #[arg(long, global = true, default_value = "manifest", value_name = "DIR")]
+    #[arg(
+        long,
+        global = true,
+        default_value = "manifest",
+        value_name = "DIR",
+        help = "Directory containing ecosystem.toml, components/ and distros/"
+    )]
     pub manifest_dir: PathBuf,
 
-    /// Print the plan without changing the system
-    #[arg(long, global = true)]
+    #[arg(
+        long,
+        global = true,
+        help = "Print the plan without changing the system"
+    )]
     pub dry_run: bool,
 
-    /// Assume yes for interactive prompts
-    #[arg(long, short = 'y', global = true)]
+    #[arg(
+        long,
+        short = 'y',
+        global = true,
+        help = "Assume yes for interactive prompts"
+    )]
     pub yes: bool,
 
-    /// Directory containing the dotfiles manifest and files
-    #[arg(long, global = true, default_value = "dotfiles", value_name = "DIR")]
+    #[arg(
+        long,
+        global = true,
+        default_value = "dotfiles",
+        value_name = "DIR",
+        help = "Directory containing the dotfiles manifest and files"
+    )]
     pub dotfiles_dir: PathBuf,
 
-    /// Directory containing app catalog manifests
-    #[arg(long, global = true, default_value = "apps", value_name = "DIR")]
+    #[arg(
+        long,
+        global = true,
+        default_value = "apps",
+        value_name = "DIR",
+        help = "Directory containing app catalog manifests"
+    )]
     pub apps_dir: PathBuf,
 
-    /// Directory containing install profiles
-    #[arg(long, global = true, default_value = "profiles", value_name = "DIR")]
+    #[arg(
+        long,
+        global = true,
+        default_value = "profiles",
+        value_name = "DIR",
+        help = "Directory containing install profiles"
+    )]
     pub profiles_dir: PathBuf,
 
     #[command(subcommand)]
@@ -38,9 +65,9 @@ pub struct Cli {
 
 #[derive(Debug, Subcommand)]
 pub enum Command {
-    /// Launch the interactive component/profile/app installation wizard
+    #[command(about = "Launch the interactive component/profile/app installation wizard")]
     Wizard,
-    /// Install selected components for the detected distribution
+    #[command(about = "Install selected components for the detected distribution")]
     Install {
         #[arg(long, value_delimiter = ',')]
         components: Vec<String>,
@@ -48,66 +75,102 @@ pub enum Command {
         greeter: bool,
         #[arg(long)]
         latest: bool,
-        /// Install and enable the optional Zapret2 DPI bypass
-        #[arg(long)]
+        #[arg(long, help = "Install and enable the optional Zapret2 DPI bypass")]
         zapret2: bool,
-        /// Install profiles (default: all)
-        #[arg(long = "profile", value_delimiter = ',')]
+        #[arg(
+            long = "profile",
+            value_delimiter = ',',
+            help = "Install profiles (default: all)"
+        )]
         profiles: Vec<String>,
     },
-    /// Refresh pinned source commits; installed component deployment is not implemented
+    #[command(
+        about = "Refresh pinned source commits; installed component deployment is not implemented"
+    )]
     Update {
         #[arg(long)]
         latest: bool,
-        /// Install profiles (default: all)
-        #[arg(long = "profile", value_delimiter = ',')]
+        #[arg(
+            long = "profile",
+            value_delimiter = ',',
+            help = "Install profiles (default: all)"
+        )]
         profiles: Vec<String>,
     },
-    /// Configure greetd to use an already installed Noctalia Greeter
+    #[command(about = "Configure greetd to use an already installed Noctalia Greeter")]
     ConfigureGreeter,
-    /// Inspect the detected distro, manifest, lockfile and state
+    #[command(about = "Inspect the detected distro, manifest, lockfile and state")]
     Doctor,
-    /// Reconcile the installation with the lockfile and state
+    #[command(about = "Reconcile the installation with the lockfile and state")]
     Repair,
-    /// Remove files and services created by this installer
+    #[command(about = "Remove files and services created by this installer")]
     Uninstall {
         #[arg(long)]
         purge: bool,
     },
-    /// Build and stage one component or source tool
+    #[command(about = "Build and stage one component or source tool")]
     Build {
         component: Option<String>,
         #[arg(long)]
         tool: Option<String>,
         #[arg(long)]
         commit: Option<String>,
-        /// Deploy the staged tool to /usr/local after building
-        #[arg(long)]
+        #[arg(long, help = "Deploy the staged tool to /usr/local after building")]
         deploy: bool,
     },
-    /// Apply user dotfiles and detected display configuration
+    #[command(about = "Apply user dotfiles and detected display configuration")]
     Config,
-    /// Print detected GPU/output/mode information
+    #[command(about = "Print detected GPU/output/mode information")]
     Hardware,
-    /// Install or verify the selected package manager integrations
+    #[command(about = "Install or verify the selected package manager integrations")]
     PackageManagers {
-        /// Comma-separated IDs: apt,flatpak,appimage,nix,kiri
-        #[arg(long, value_delimiter = ',')]
+        #[arg(
+            long,
+            value_delimiter = ',',
+            help = "Comma-separated IDs: apt,flatpak,appimage,nix,kiri"
+        )]
         managers: Vec<String>,
     },
-    /// List the app catalog
+    #[command(about = "List the app catalog")]
     ListApps,
-    /// Install one app from the catalog
+    #[command(about = "Install one app from the catalog")]
     InstallApp { id: String },
-    /// List components from the manifest
+    #[command(about = "List components from the manifest")]
     ListComponents,
-    /// Install or repair GRUB on the root disk (BIOS or UEFI)
+    #[command(about = "Install or repair GRUB on the root disk (BIOS or UEFI)")]
     Boot {
-        /// Block device, e.g. /dev/nvme0n1 (default: detected root disk)
-        #[arg(long)]
+        #[arg(
+            long,
+            help = "Block device, e.g. /dev/nvme0n1 (default: detected root disk)"
+        )]
         disk: Option<PathBuf>,
-        /// EFI System Partition mount point used on UEFI
-        #[arg(long, default_value = "/boot/efi")]
+        #[arg(
+            long,
+            default_value = "/boot/efi",
+            help = "EFI System Partition mount point used on UEFI"
+        )]
         efi_dir: PathBuf,
     },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Cli;
+    use clap::CommandFactory;
+
+    #[test]
+    fn cli_help_preserves_descriptions_without_doc_comments() {
+        let help = Cli::command().render_long_help().to_string();
+        assert!(help.contains("Directory containing ecosystem.toml, components/ and distros/"));
+        assert!(help.contains("Launch the interactive component/profile/app installation wizard"));
+        assert!(help.contains("Install or repair GRUB on the root disk (BIOS or UEFI)"));
+        let mut command = Cli::command();
+        let boot_help = command
+            .find_subcommand_mut("boot")
+            .unwrap()
+            .clone()
+            .render_long_help()
+            .to_string();
+        assert!(boot_help.contains("EFI System Partition mount point used on UEFI"));
+    }
 }

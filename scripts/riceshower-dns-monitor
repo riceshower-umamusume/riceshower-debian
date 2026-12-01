@@ -1,6 +1,4 @@
 #!/bin/sh
-# Managed by riceshower-debian: Cloudflare DoH
-# Active DNS health monitor. No plaintext resolver is ever added.
 set -eu
 
 PRIMARY="127.0.2.2"
@@ -10,7 +8,6 @@ DIG_BIN="${RICESHOWER_DNS_DIG_BIN:-/usr/bin/dig}"
 UPSTREAMS="$RUN_DIR/riceshower-dnsmasq-upstreams.conf"
 STATE="$RUN_DIR/riceshower-dns-monitor.state"
 LOCK="$RUN_DIR/riceshower-dns-monitor.lock"
-# Serialize timer checks with dnsmasq's ExecStartPre initialization.
 if [ "${1:-}" != "--locked" ]; then
     exec flock -x "$LOCK" "$0" --locked "$@"
 fi
@@ -75,7 +72,6 @@ old="$(read_state || true)"
 successes="$(read_successes || printf '0')"
 case "$successes" in ''|*[!0-9]*) successes=0 ;; esac
 
-# Probe both endpoints on every run, including during primary recovery.
 primary_ok=0
 secondary_ok=0
 if probe "$PRIMARY"; then
@@ -88,7 +84,6 @@ fi
 if [ "$primary_ok" -eq 1 ]; then
     if [ "$old" = "quad9" ] && [ "$secondary_ok" -eq 1 ]; then
         if [ "$MODE" = "initialize" ]; then
-            # A dnsmasq restart must not bypass the three-check recovery hysteresis.
             selected="quad9"
         else
             successes=$((successes + 1))
@@ -100,7 +95,6 @@ if [ "$primary_ok" -eq 1 ]; then
             fi
         fi
     else
-        # Prefer any healthy primary immediately if the secondary has failed.
         selected="cloudflare"
         successes=0
     fi
@@ -123,8 +117,6 @@ esac
 
 if [ "$MODE" = "initialize" ] || [ "$selected" != "$old" ] || [ ! -f "$UPSTREAMS" ] || [ "$dnsmasq_active" -eq 0 ]; then
     write_upstreams "$selected"
-    # Queue the restart instead of waiting: ExecStartPre reacquires this lock.
-    # If startup fails, the next timer tick sees an inactive dnsmasq and retries.
     if [ "$MODE" != "initialize" ] && { [ "$old" != "$selected" ] || [ "$dnsmasq_active" -eq 0 ]; }; then
         systemctl restart --no-block riceshower-dnsmasq.service
         resolvectl flush-caches || true

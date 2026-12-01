@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Build and install the upstream TwinDesk Full KVM Linux edition on Debian.
 set -Eeuo pipefail
 
 REF="${TWINDESK_REF:-main}"
@@ -42,7 +41,6 @@ if [ "$DRY_RUN" -eq 1 ]; then
 fi
 
 [ -r /etc/os-release ] || { say "Debian host not detected"; exit 1; }
-# shellcheck disable=SC1091
 . /etc/os-release
 case "${ID:-}" in debian) ;; *) say "only Debian is supported (detected: ${ID:-unknown})"; exit 1 ;; esac
 case "$(dpkg --print-architecture)" in

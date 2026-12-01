@@ -6,6 +6,7 @@ use crate::process::Runner;
 use crate::state::{self, InstalledComponent};
 use anyhow::{bail, Context, Result};
 use sha2::{Digest, Sha256};
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -16,6 +17,7 @@ pub trait DeployWriter {
     fn symlink(&self, target: &Path, link: &Path) -> Result<()>;
     fn copy(&self, source: &Path, target: &Path) -> Result<()>;
     fn remove_file(&self, path: &Path) -> Result<()>;
+    fn remove_dir(&self, path: &Path) -> Result<()>;
     fn write_file(&self, path: &Path, content: &[u8], mode: u32) -> Result<()>;
 }
 
@@ -57,8 +59,16 @@ impl DeployWriter for DirectWriter {
     }
 
     fn remove_file(&self, path: &Path) -> Result<()> {
-        if path.exists() {
+        if fs::symlink_metadata(path).is_ok() {
             fs::remove_file(path).with_context(|| format!("removing {}", path.display()))?;
+        }
+        Ok(())
+    }
+
+    fn remove_dir(&self, path: &Path) -> Result<()> {
+        if path.is_dir() {
+            fs::remove_dir(path)
+                .with_context(|| format!("removing directory {}", path.display()))?;
         }
         Ok(())
     }
@@ -132,6 +142,11 @@ impl DeployWriter for SudoWriter<'_> {
         self.checked("rm", &["-f", "--", path])
     }
 
+    fn remove_dir(&self, path: &Path) -> Result<()> {
+        let path = path.to_str().context("non-UTF-8 deploy directory path")?;
+        self.checked("rmdir", &["--", path])
+    }
+
     fn write_file(&self, path: &Path, content: &[u8], _mode: u32) -> Result<()> {
         if let Some(parent) = path.parent() {
             self.create_dir(parent, 0o755)?;
@@ -176,6 +191,7 @@ pub fn deploy_components(
         .join("backups")
         .join(&timestamp);
     let mut applied: Vec<Applied> = Vec::new();
+    let mut tracked_directories = HashSet::new();
 
     let result = (|| -> Result<()> {
         for component in components {
@@ -194,19 +210,15 @@ pub fn deploy_components(
                 }
                 match file.kind {
                     StagedKind::Directory => {
-                        let existed = target.exists();
                         if dry_run {
                             println!("  dir  {}", target.display());
                         } else {
+                            track_missing_directories(
+                                &target,
+                                &mut applied,
+                                &mut tracked_directories,
+                            );
                             writer.create_dir(&target, file.mode)?;
-                        }
-                        if !existed {
-                            applied.push(Applied {
-                                target,
-                                backup: None,
-                                existed: false,
-                                directory: true,
-                            });
                         }
                     }
                     StagedKind::File | StagedKind::Symlink => {
@@ -239,6 +251,11 @@ pub fn deploy_components(
                             );
                         } else {
                             if let Some(parent) = target.parent() {
+                                track_missing_directories(
+                                    parent,
+                                    &mut applied,
+                                    &mut tracked_directories,
+                                );
                                 writer.create_dir(parent, 0o755)?;
                             }
                             match file.kind {
@@ -292,24 +309,83 @@ pub fn deploy_components(
         }
         if !dry_run {
             let content = toml::to_string_pretty(&state).context("serializing installer state")?;
+            let state_existed = state_path.symlink_metadata().is_ok();
+            let state_backup = if state_existed {
+                let backup = backup_root.join("installer-state.toml");
+                if let Some(parent) = backup.parent() {
+                    writer.create_dir(parent, 0o755)?;
+                }
+                writer.copy(state_path, &backup)?;
+                Some(backup)
+            } else {
+                None
+            };
+            if let Some(parent) = state_path.parent() {
+                track_missing_directories(parent, &mut applied, &mut tracked_directories);
+            }
+            applied.push(Applied {
+                target: state_path.to_path_buf(),
+                backup: state_backup,
+                existed: state_existed,
+                directory: false,
+            });
             writer.write_file(state_path, content.as_bytes(), 0o644)?;
         }
         Ok(())
     })();
 
-    if result.is_err() {
-        for item in applied.iter().rev() {
-            if item.directory {
-                continue;
+    match result {
+        Ok(()) => Ok(()),
+        Err(original) => {
+            let mut rollback_errors = Vec::new();
+            for item in applied.iter().rev() {
+                let rollback = if item.directory {
+                    writer.remove_dir(&item.target)
+                } else if let Some(backup) = &item.backup {
+                    writer
+                        .remove_file(&item.target)
+                        .and_then(|()| writer.copy(backup, &item.target))
+                } else if !item.existed {
+                    writer.remove_file(&item.target)
+                } else {
+                    Ok(())
+                };
+                if let Err(error) = rollback {
+                    rollback_errors.push(format!("{}: {error:#}", item.target.display()));
+                }
             }
-            if let Some(backup) = &item.backup {
-                let _ = writer.copy(backup, &item.target);
-            } else if !item.existed {
-                let _ = writer.remove_file(&item.target);
+            if rollback_errors.is_empty() {
+                Err(original)
+            } else {
+                Err(original.context(format!(
+                    "rollback was incomplete; manual recovery may be required: {}",
+                    rollback_errors.join("; ")
+                )))
             }
         }
     }
-    result
+}
+
+fn track_missing_directories(
+    path: &Path,
+    applied: &mut Vec<Applied>,
+    tracked: &mut HashSet<PathBuf>,
+) {
+    let mut missing = path
+        .ancestors()
+        .filter(|ancestor| !ancestor.exists() && !tracked.contains(*ancestor))
+        .map(Path::to_path_buf)
+        .collect::<Vec<_>>();
+    missing.reverse();
+    for directory in missing {
+        tracked.insert(directory.clone());
+        applied.push(Applied {
+            target: directory,
+            backup: None,
+            existed: false,
+            directory: true,
+        });
+    }
 }
 
 fn matches_staged_file(path: &Path, staged: &crate::build::StagedFile) -> Result<bool> {
@@ -481,6 +557,165 @@ mod tests {
         .unwrap();
         assert!(!root.exists());
         assert!(!state.exists());
+    }
+
+    #[test]
+    fn rollback_removes_directories_created_by_a_failed_deploy() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().join("root");
+        let staging = directory.path().join("staging");
+        fs::create_dir_all(staging.join("usr/local/bin")).unwrap();
+        fs::write(staging.join("usr/local/bin/tool"), "ok").unwrap();
+
+        let mut item = file("usr/local/bin");
+        item.kind = StagedKind::Directory;
+        item.mode = 0o755;
+        item.size = 0;
+        item.sha256.clear();
+        let mut component = component(&staging);
+        component.inventory.files.insert(0, item);
+
+        let blocker = directory.path().join("state-parent");
+        fs::write(&blocker, "not a directory").unwrap();
+        let state = blocker.join("state.toml");
+
+        let result = deploy_components(
+            &root,
+            &[component],
+            &[],
+            "debian-sid",
+            &state,
+            &DirectWriter,
+            false,
+        );
+
+        assert!(result.is_err());
+        assert!(!root.join("usr/local/bin").exists());
+    }
+
+    #[test]
+    fn rollback_removes_implicit_parent_directories_created_for_files() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().join("root");
+        let staging = directory.path().join("staging");
+        fs::create_dir_all(staging.join("usr/local/bin")).unwrap();
+        fs::write(staging.join("usr/local/bin/tool"), "ok").unwrap();
+
+        let blocker = directory.path().join("state-parent");
+        fs::write(&blocker, "not a directory").unwrap();
+        let state = blocker.join("state.toml");
+
+        let result = deploy_components(
+            &root,
+            &[component(&staging)],
+            &[],
+            "debian-sid",
+            &state,
+            &DirectWriter,
+            false,
+        );
+
+        assert!(result.is_err());
+        assert!(
+            !root.exists(),
+            "implicit parent directories must be rolled back"
+        );
+    }
+
+    struct FailingStateWriter;
+
+    impl DeployWriter for FailingStateWriter {
+        fn create_dir(&self, path: &Path, mode: u32) -> Result<()> {
+            DirectWriter.create_dir(path, mode)
+        }
+
+        fn install_file(&self, source: &Path, target: &Path, mode: u32) -> Result<()> {
+            DirectWriter.install_file(source, target, mode)
+        }
+
+        fn symlink(&self, target: &Path, link: &Path) -> Result<()> {
+            DirectWriter.symlink(target, link)
+        }
+
+        fn copy(&self, source: &Path, target: &Path) -> Result<()> {
+            DirectWriter.copy(source, target)
+        }
+
+        fn remove_file(&self, path: &Path) -> Result<()> {
+            DirectWriter.remove_file(path)
+        }
+
+        fn remove_dir(&self, path: &Path) -> Result<()> {
+            DirectWriter.remove_dir(path)
+        }
+
+        fn write_file(&self, path: &Path, _: &[u8], _: u32) -> Result<()> {
+            if let Some(parent) = path.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            fs::write(path, "partial")?;
+            bail!("injected state write failure")
+        }
+    }
+
+    #[test]
+    fn rollback_removes_state_directories_created_before_a_failed_state_write() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().join("root");
+        let staging = directory.path().join("staging");
+        let state_parent = directory.path().join("state");
+        let state = state_parent.join("state.toml");
+        fs::create_dir_all(staging.join("usr/local/bin")).unwrap();
+        fs::write(staging.join("usr/local/bin/tool"), "ok").unwrap();
+
+        let result = deploy_components(
+            &root,
+            &[component(&staging)],
+            &[],
+            "debian-sid",
+            &state,
+            &FailingStateWriter,
+            false,
+        );
+
+        assert!(result.is_err());
+        assert!(!root.exists());
+        assert!(!state.exists());
+        assert!(!state_parent.exists());
+    }
+
+    #[test]
+    fn rollback_restores_existing_state_after_a_partial_state_write() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().join("root");
+        let staging = directory.path().join("staging");
+        let state_parent = directory.path().join("state");
+        let state_path = state_parent.join("state.toml");
+        fs::create_dir_all(staging.join("usr/local/bin")).unwrap();
+        fs::write(staging.join("usr/local/bin/tool"), "ok").unwrap();
+
+        let original_state = state::State {
+            schema: 1,
+            distro: "previous-distro".to_string(),
+            packages: vec!["keep-me".to_string()],
+            ..state::State::default()
+        };
+        state::save(&state_path, &original_state).unwrap();
+        let original_content = fs::read_to_string(&state_path).unwrap();
+
+        let result = deploy_components(
+            &root,
+            &[component(&staging)],
+            &[],
+            "debian-sid",
+            &state_path,
+            &FailingStateWriter,
+            false,
+        );
+
+        assert!(result.is_err());
+        assert!(!root.exists());
+        assert_eq!(fs::read_to_string(&state_path).unwrap(), original_content);
     }
 
     struct FakePackages;

@@ -86,13 +86,11 @@ run_monitor() {
     "$MONITOR" "$@" >/dev/null
 }
 
-# Initialization must recognize the unit's --initialize argument.
 run_monitor --initialize
 assert_eq cloudflare "$(state_upstream)" "initialize selects healthy primary"
 grep -q 'example.com A' "$DIG_LOG"
 grep -q 'example.com AAAA' "$DIG_LOG"
 
-# Primary failure must fail over to Quad9 and queue a nonblocking restart.
 : > "$FAIL_PRIMARY_FILE"
 printf 'upstream=cloudflare\nprimary_successes=0\n' > "$RUN/riceshower-dns-monitor.state"
 run_monitor
@@ -100,13 +98,11 @@ assert_eq quad9 "$(state_upstream)" "primary failure selects Quad9"
 grep -q '^server=127.0.2.3#5353$' "$RUN/riceshower-dnsmasq-upstreams.conf"
 grep -q '^restart --no-block riceshower-dnsmasq.service$' "$SYSTEMCTL_LOG"
 
-# Both encrypted upstreams failing must leave the upstream file empty.
 : > "$FAIL_SECONDARY_FILE"
 run_monitor
 assert_eq none "$(state_upstream)" "both upstreams failing select fail-closed"
 [ ! -s "$RUN/riceshower-dnsmasq-upstreams.conf" ]
 
-# Primary recovery requires three consecutive successful checks.
 rm -f "$FAIL_PRIMARY_FILE" "$FAIL_SECONDARY_FILE"
 printf 'upstream=quad9\nprimary_successes=0\n' > "$RUN/riceshower-dns-monitor.state"
 run_monitor
@@ -118,20 +114,17 @@ assert_eq 2 "$(state_successes)" "second recovery probe increments counter"
 run_monitor
 assert_eq cloudflare "$(state_upstream)" "third recovery probe returns to primary"
 
-# An activating dnsmasq must not be restarted while ExecStartPre is running.
 : > "$DNSMASQ_ACTIVATING_FILE"
 : > "$SYSTEMCTL_LOG"
 run_monitor
 [ ! -s "$SYSTEMCTL_LOG" ]
 rm -f "$DNSMASQ_ACTIVATING_FILE"
 
-# An inactive dnsmasq must be retried even when the selected upstream is unchanged.
 : > "$DNSMASQ_INACTIVE_FILE"
 : > "$SYSTEMCTL_LOG"
 run_monitor
 grep -q '^restart --no-block riceshower-dnsmasq.service$' "$SYSTEMCTL_LOG"
 
-# A failed restart must not commit the selected state; a later run can retry.
 rm -f "$DNSMASQ_INACTIVE_FILE"
 printf 'upstream=quad9\nprimary_successes=2\n' > "$RUN/riceshower-dns-monitor.state"
 : > "$FAIL_RESTART_FILE"

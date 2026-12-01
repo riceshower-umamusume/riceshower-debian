@@ -1244,7 +1244,6 @@ mod tests {
         assert!(DNS_MONITOR_SCRIPT.contains("exec flock -x \"$LOCK\""));
         assert!(DNS_MONITOR_SCRIPT.contains("\"$DIG_BIN\" -p 5353"));
         assert!(DNS_MONITOR_SCRIPT.contains("fail-closed"));
-        assert!(DNS_MONITOR_SCRIPT.contains("# Managed by riceshower-debian: Cloudflare DoH"));
         assert!(config.contains("no-resolv"));
         assert!(!config.contains("1.1.1.1#53"));
     }

@@ -1,5 +1,4 @@
 #!/bin/sh
-# RiceShower opt-in DNS egress guard. Never enabled by the installer.
 set -eu
 
 TABLE="riceshower_dns_egress"
@@ -65,7 +64,6 @@ preflight() {
 write_guard_units() {
     mkdir -p "$UNIT_DIR"
     cat > "$SERVICE.tmp" <<UNIT
-# $MARKER
 [Unit]
 Description=RiceShower strict DNS egress compatibility guard
 After=network-online.target systemd-resolved.service riceshower-dnsmasq.service
@@ -76,7 +74,6 @@ Type=oneshot
 ExecStart=$INSTALLED_BIN guard
 UNIT
     cat > "$TIMER.tmp" <<UNIT
-# $MARKER
 [Unit]
 Description=Check VPN/DHCP/split-DNS compatibility for RiceShower strict DNS egress
 
@@ -187,7 +184,6 @@ guard() {
     [ -f "$ENABLED" ] || exit 0
     if ( preflight >/dev/null 2>&1 ); then
         if ! table_exists; then
-            # Reapply after reboot only if the strict-mode compatibility checks still pass.
             rules="$(mktemp)"
             cat > "$rules" <<NFT
 table inet $TABLE {

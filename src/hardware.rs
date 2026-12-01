@@ -115,11 +115,7 @@ pub fn detect(runner: &dyn Runner) -> Result<Hardware> {
     })
 }
 
-/// Compatibility helper returning the first recognized GPU vendor.
 pub fn detect_gpu(drm_root: &Path) -> GpuVendor {
-    // This compatibility helper intentionally tests the DRM-only path.
-    // Production detection uses detect_gpu_devices() with the real PCI sysfs
-    // root; using it here made synthetic DRM tests depend on the host machine.
     let no_pci_root = drm_root.join(".no-pci-sysfs");
     detect_gpu_devices(drm_root, &no_pci_root)
         .into_iter()
@@ -128,8 +124,19 @@ pub fn detect_gpu(drm_root: &Path) -> GpuVendor {
         .unwrap_or(GpuVendor::Unknown)
 }
 
-/// Detect display-class PCI devices first, even when no DRM card was created.
-/// DRM sysfs is used to enrich the PCI result and as a fallback on non-PCI systems.
+pub fn recommended_packages_for_devices(devices: &[GpuDevice]) -> Vec<&'static str> {
+    let mut packages = Vec::new();
+    for device in devices {
+        for package in device.vendor.recommended_packages() {
+            if !packages.contains(package) {
+                packages.push(*package);
+            }
+        }
+    }
+    packages.sort_unstable();
+    packages
+}
+
 pub fn detect_gpu_devices(drm_root: &Path, pci_root: &Path) -> Vec<GpuDevice> {
     let drm_devices = drm_device_paths(drm_root);
     let mut devices = Vec::new();
@@ -167,7 +174,6 @@ pub fn detect_gpu_devices(drm_root: &Path, pci_root: &Path) -> Vec<GpuDevice> {
         }
     }
 
-    // Some environments expose DRM devices without a readable PCI device tree.
     if devices.is_empty() {
         if let Ok(entries) = std::fs::read_dir(drm_root) {
             for entry in entries.flatten() {
@@ -427,6 +433,40 @@ mod tests {
         assert!(GpuVendor::Amd
             .recommended_packages()
             .contains(&"mesa-vulkan-drivers"));
+    }
+
+    #[test]
+    fn combines_driver_packages_for_every_detected_gpu_without_duplicates() {
+        let devices = vec![
+            GpuDevice {
+                pci_address: "0000:00:02.0".into(),
+                vendor: GpuVendor::Intel,
+                vendor_id: "0x8086".into(),
+                device_id: None,
+                driver: None,
+                drm_available: false,
+            },
+            GpuDevice {
+                pci_address: "0000:01:00.0".into(),
+                vendor: GpuVendor::Nvidia,
+                vendor_id: "0x10de".into(),
+                device_id: None,
+                driver: None,
+                drm_available: false,
+            },
+        ];
+        let packages = recommended_packages_for_devices(&devices);
+        assert!(packages.contains(&"firmware-intel-graphics"));
+        assert!(packages.contains(&"intel-media-va-driver"));
+        assert!(packages.contains(&"nvidia-driver"));
+        assert!(packages.contains(&"nvidia-vulkan-icd"));
+        assert_eq!(
+            packages
+                .iter()
+                .filter(|package| **package == "mesa-vulkan-drivers")
+                .count(),
+            1
+        );
     }
 
     #[test]

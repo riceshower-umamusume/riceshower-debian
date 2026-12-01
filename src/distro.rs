@@ -239,15 +239,10 @@ fn debian_suite(values: &BTreeMap<String, String>) -> &'static str {
     };
 
     if let Some(suite) = values.get("DEBIAN_SUITE").map(|value| value.as_str()) {
-        // Active Debian APT suites determine which package set this host
-        // actually installs from. The shared next-release codename can appear
-        // in both Testing and Sid base-files, so os-release is only a fallback.
         return match suite {
             "unstable" | "sid" => "debian-sid",
             "testing" | "forky" => "debian-testing",
             "stable" | "trixie" => "debian-stable",
-            // Mixed APT suites are ambiguous; keep the host unsupported so
-            // installation cannot silently select Sid from a mixed setup.
             _ => "debian",
         };
     }

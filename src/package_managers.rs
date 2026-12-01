@@ -1,8 +1,3 @@
-//! Package manager orchestration for supported Debian hosts.
-//!
-//! APT remains the system package foundation. The other managers are optional
-//! integrations and are never allowed to remove or rewrite user-managed data.
-
 use crate::process::{CommandOutput, Runner};
 use anyhow::{bail, Context, Result};
 use std::path::PathBuf;
@@ -38,7 +33,6 @@ pub enum PackageAction {
     InstallPnpm,
 }
 
-/// The default wizard selection requested by the user.
 pub fn default_selection() -> Vec<ManagerId> {
     vec![
         ManagerId::Apt,
@@ -49,7 +43,6 @@ pub fn default_selection() -> Vec<ManagerId> {
     ]
 }
 
-/// Parse stable CLI identifiers for the supported package-manager suite.
 pub fn parse_selection(ids: &[String]) -> Result<Vec<ManagerId>> {
     let mut selected = Vec::new();
     for id in ids {
@@ -65,7 +58,6 @@ pub fn parse_selection(ids: &[String]) -> Result<Vec<ManagerId>> {
     resolve_selection(&selected)
 }
 
-/// APT is mandatory; Kiri is an independent container engine.
 pub fn resolve_selection(requested: &[ManagerId]) -> Result<Vec<ManagerId>> {
     let mut selected = requested.to_vec();
     selected.push(ManagerId::Apt);
@@ -78,7 +70,6 @@ pub fn resolve_selection(requested: &[ManagerId]) -> Result<Vec<ManagerId>> {
     Ok(resolved)
 }
 
-/// Produce a side-effect-free Debian package and configuration plan.
 pub fn install_plan(requested: &[ManagerId]) -> Result<Vec<PackageAction>> {
     let selected = resolve_selection(requested)?;
     let mut actions = vec![
@@ -94,16 +85,11 @@ pub fn install_plan(requested: &[ManagerId]) -> Result<Vec<PackageAction>> {
         actions.push(PackageAction::ConfigureFlathub);
     }
     if selected.contains(&ManagerId::AppImage) {
-        // AppImage is a portable executable format, not a repository-backed
-        // package manager. Install the Debian FUSE 2 compatibility library for
-        // older AppImages; newer ones can carry their own FUSE runtime.
         actions.push(PackageAction::InstallAptPackage("fuse3".into()));
         actions.push(PackageAction::InstallAptPackage("libfuse2t64".into()));
         actions.push(PackageAction::CreateUserDirectory("Applications".into()));
     }
     if selected.contains(&ManagerId::Nix) {
-        // Debian ships a native systemd integration package. Prefer it over
-        // piping an unpinned upstream installer into a shell.
         actions.push(PackageAction::InstallAptPackage("nix-bin".into()));
         actions.push(PackageAction::InstallAptPackage("nix-setup-systemd".into()));
         actions.push(PackageAction::ConfigureNixMultiUser);
@@ -139,8 +125,6 @@ fn package_installed(runner: &dyn Runner, package: &str) -> Result<bool> {
     Ok(output.success && output.stdout.trim_start().starts_with("ii"))
 }
 
-/// Treat an active zram swap or either supported Debian zram implementation as
-/// existing user configuration. Never layer a second manager over it.
 fn zram_already_present(runner: &dyn Runner) -> Result<bool> {
     let swaps = runner.run("swapon", &["--show=NAME", "--noheadings"])?;
     if swaps.success
@@ -193,10 +177,6 @@ fn appimage_directory() -> Result<PathBuf> {
     Ok(PathBuf::from(home).join("Applications"))
 }
 
-/// Download the upstream installer before executing it (never pipe network data
-/// directly into a shell). The official installer verifies the selected Linux
-/// package against Kiri's SHA256SUMS-linux manifest. Kiri Lite avoids bundling
-/// the optional desktop window and Docker CLI on minimal Debian installations.
 fn install_kiri(runner: &dyn Runner) -> Result<()> {
     let script =
         std::env::temp_dir().join(format!("riceshower-kiri-install-{}.sh", std::process::id()));
@@ -231,8 +211,6 @@ fn install_kiri(runner: &dyn Runner) -> Result<()> {
     result
 }
 
-/// Install selected integrations idempotently. Kiri is installed as the
-/// lightweight engine-only package; no sample containers or images are created.
 pub fn install(requested: &[ManagerId], dry_run: bool, runner: &dyn Runner) -> Result<()> {
     let plan = install_plan(requested)?;
     let packages = plan

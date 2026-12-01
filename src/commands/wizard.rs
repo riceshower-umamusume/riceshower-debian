@@ -25,9 +25,6 @@ impl RawTerminal {
         }
         let mut raw = original;
         unsafe { libc::cfmakeraw(&mut raw) };
-        // Keep output post-processing enabled so `\n` is rendered as CRLF.
-        // cfmakeraw disables OPOST, which otherwise makes each TUI line start
-        // where the previous line ended on terminals that require carriage return.
         raw.c_oflag |= libc::OPOST;
         if unsafe { libc::tcsetattr(fd, libc::TCSAFLUSH, &raw) } != 0 {
             return Err(io::Error::last_os_error()).context("enabling raw terminal mode");
@@ -84,7 +81,6 @@ struct SystemOverview {
     cpu: String,
     gpu: String,
     storage: String,
-    wan_ip: String,
 }
 
 fn cpu_summary(cpuinfo: &str) -> String {
@@ -143,31 +139,11 @@ fn collect_system_overview(
         .filter(|output| output.success)
         .map(|output| root_storage_summary(&output.stdout))
         .unwrap_or_else(|| "Unavailable".into());
-    let wan_ip = runner
-        .run_with_timeout(
-            "curl",
-            &[
-                "-4",
-                "-fsS",
-                "--connect-timeout",
-                "2",
-                "--max-time",
-                "3",
-                "https://api.ipify.org",
-            ],
-            std::time::Duration::from_secs(4),
-        )
-        .ok()
-        .filter(|output| output.success)
-        .map(|output| output.stdout.trim().to_string())
-        .filter(|value| value.parse::<std::net::Ipv4Addr>().is_ok())
-        .unwrap_or_else(|| "Unavailable".into());
     SystemOverview {
         os: os_name.to_string(),
         cpu,
         gpu: gpu_name.to_string(),
         storage,
-        wan_ip,
     }
 }
 
@@ -234,7 +210,6 @@ fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Op
                 ("CPU", info.cpu.as_str()),
                 ("GPU", info.gpu.as_str()),
                 ("Disk /", info.storage.as_str()),
-                ("WAN", info.wan_ip.as_str()),
             ] {
                 let line = fit_text(&format!("  {label:<6} {value}"), inner.saturating_sub(2));
                 writeln!(
@@ -501,8 +476,6 @@ pub(super) fn wizard(
                 })
             })
             .collect::<Vec<_>>();
-        // The complete Noctalia ecosystem, including its Greeter, is selected
-        // by default. Users can opt out of any component by unticking it.
         let component_defaults = vec![true; component_choices.len()];
         let selected = multi_select(
             "1/5 · Select Noctalia components",
@@ -710,9 +683,6 @@ pub(super) fn wizard(
     }
     println!("Starting installation. Privileged operations will be shown and require sudo authorization.");
 
-    // Optional applications are independent of the desktop component build.
-    // Attempt every selected app before a later Greeter integration error can
-    // abort the wizard and silently skip the app stage.
     let mut app_failures = Vec::new();
     for id in &selected_apps {
         if let Err(error) = apps::install(apps_dir, id, false, &SystemRunner) {
@@ -776,5 +746,62 @@ mod tests {
         let defaults = manifest.ecosystem.components.clone();
         assert!(!defaults.is_empty());
         assert!(defaults.iter().any(|id| id == "noctalia-greeter"));
+    }
+    #[test]
+    fn system_overview_does_not_make_unsolicited_public_ip_requests() {
+        use crate::process::{CommandOutput, Runner};
+        use std::cell::RefCell;
+        use std::time::Duration;
+
+        struct RecordingRunner {
+            programs: RefCell<Vec<String>>,
+        }
+
+        impl Runner for RecordingRunner {
+            fn run(&self, program: &str, _: &[&str]) -> anyhow::Result<CommandOutput> {
+                self.programs.borrow_mut().push(program.to_string());
+                Ok(CommandOutput {
+                    success: false,
+                    code: Some(1),
+                    stdout: String::new(),
+                    stderr: String::new(),
+                })
+            }
+
+            fn run_with_stdin(
+                &self,
+                _: &str,
+                _: &[&str],
+                _: &str,
+            ) -> anyhow::Result<CommandOutput> {
+                anyhow::bail!("unexpected stdin")
+            }
+
+            fn run_with_timeout(
+                &self,
+                program: &str,
+                _: &[&str],
+                _: Duration,
+            ) -> anyhow::Result<CommandOutput> {
+                self.programs.borrow_mut().push(program.to_string());
+                Ok(CommandOutput {
+                    success: true,
+                    code: Some(0),
+                    stdout: if program == "df" {
+                        "Filesystem Size Used Avail Use% Mounted on\\n/dev/root 20G 5G 15G 25% /\\n"
+                            .into()
+                    } else {
+                        "203.0.113.10".into()
+                    },
+                    stderr: String::new(),
+                })
+            }
+        }
+
+        let runner = RecordingRunner {
+            programs: RefCell::new(Vec::new()),
+        };
+        let _ = collect_system_overview("Debian", "GPU", &runner);
+        assert_eq!(*runner.programs.borrow(), vec!["df".to_string()]);
     }
 }

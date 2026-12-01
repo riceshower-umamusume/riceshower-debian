@@ -17,6 +17,8 @@ and the three supported suites.
 5. Run the manifest tests and `./install.sh install --dry-run` on a Debian host or
    container.
 
+Code comments are forbidden. Never add line, inline, block or documentation comments. Required interpreter shebangs are permitted.
+
 ## Quality gates
 
 ```bash
@@ -24,7 +26,8 @@ cargo fmt --all -- --check
 cargo clippy --all-targets -- -D warnings
 cargo test --all
 cargo build --release
-shellcheck install.sh
+sh tests/no-code-comments.sh
+shellcheck --exclude=SC1091 install.sh
 ```
 
 Do not claim install/deploy works until it has been tested on clean Debian stable,
