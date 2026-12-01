@@ -23,6 +23,12 @@ pub fn boot(
     }
     let runner = SystemRunner;
     let uefi = Path::new("/sys/firmware/efi").is_dir();
+    let architecture = runner.run("dpkg", &["--print-architecture"])?;
+    if !architecture.success {
+        bail!("could not detect Debian architecture: {}", architecture.stderr.trim());
+    }
+    let (grub_target, grub_package, efi_loader) =
+        grub_target_for(architecture.stdout.trim(), uefi)?;
     let disk = match disk {
         Some(path) => path.to_path_buf(),
         None => detect_root_disk(&runner)?,
@@ -33,9 +39,9 @@ pub fn boot(
     }
     let mut packages = vec!["os-prober".to_string(), "curl".to_string()];
     if uefi {
-        packages.extend(["grub-efi-amd64".to_string(), "efibootmgr".to_string()]);
+        packages.extend([grub_package.to_string(), "efibootmgr".to_string()]);
     } else {
-        packages.push("grub-pc".to_string());
+        packages.push(grub_package.to_string());
     }
     println!("boot plan");
     println!("  firmware: {}", if uefi { "UEFI" } else { "BIOS" });
@@ -45,7 +51,7 @@ pub fn boot(
     if uefi {
         commands.push(vec![
             GRUB_INSTALL.into(),
-            "--target=x86_64-efi".into(),
+            format!("--target={grub_target}"),
             "--efi-directory".into(),
             efi_dir.display().to_string(),
             "--bootloader-id=debian".into(),
@@ -54,7 +60,7 @@ pub fn boot(
     } else {
         commands.push(vec![
             GRUB_INSTALL.into(),
-            "--target=i386-pc".into(),
+            format!("--target={grub_target}"),
             "--recheck".into(),
             disk.display().to_string(),
         ]);
@@ -115,7 +121,7 @@ pub fn boot(
         }
     }
     if uefi {
-        ensure_efi_entry(&runner, &sudo, efi_dir)?;
+        ensure_efi_entry(&runner, &sudo, efi_dir, efi_loader)?;
     }
     println!(
         "boot: GRUB installed on {}; reboot and select Debian",
@@ -314,6 +320,17 @@ fn configure_grub_wallpaper(
     }))
 }
 
+fn grub_target_for(architecture: &str, uefi: bool) -> Result<(&'static str, &'static str, &'static str)> {
+    match (architecture, uefi) {
+        ("amd64", true) => Ok(("x86_64-efi", "grub-efi-amd64", "\\EFI\\debian\\grubx64.efi")),
+        ("arm64", true) => Ok(("arm64-efi", "grub-efi-arm64", "\\EFI\\debian\\grubaa64.efi")),
+        ("amd64", false) => Ok(("i386-pc", "grub-pc", "")),
+        ("arm64", false) => bail!("GRUB BIOS installation is not supported on arm64"),
+        (other, true) => bail!("GRUB UEFI installation is not supported on Debian architecture '{other}'"),
+        (other, false) => bail!("GRUB BIOS installation is not supported on Debian architecture '{other}'"),
+    }
+}
+
 fn validate_efi_mount(runner: &dyn Runner, efi_dir: &Path) -> Result<()> {
     let path = efi_dir
         .to_str()
@@ -425,6 +442,7 @@ fn ensure_efi_entry(
     runner: &dyn Runner,
     sudo: &SudoRunner<SystemRunner>,
     efi_dir: &Path,
+    loader: &str,
 ) -> Result<()> {
     let entries = sudo.run("efibootmgr", &["-v"])?;
     if entries.success && entries.stdout.to_lowercase().contains("debian") {
@@ -449,13 +467,13 @@ fn ensure_efi_entry(
             "--label",
             "Debian",
             "--loader",
-            "\\EFI\\debian\\grubx64.efi",
+            loader,
         ],
     )?;
     if !output.success {
         bail!("efibootmgr --create failed: {}", output.stderr.trim());
     }
-    println!("boot: created EFI entry for \\EFI\\debian\\grubx64.efi");
+    println!("boot: created EFI entry for {loader}");
     Ok(())
 }
 
