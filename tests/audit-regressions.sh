@@ -14,6 +14,18 @@ grep -Fq 'cp -r profiles dist/' .github/workflows/release.yml ||
     fail "release archive must include profiles/"
 grep -Fq 'cp -r scripts dist/' .github/workflows/release.yml ||
     fail "release archive must include scripts/"
+tmp_bundle=$(mktemp -d)
+trap 'rm -rf "$tmp_bundle"' EXIT HUP INT TERM
+cp install.sh "$tmp_bundle/install.sh"
+mkdir -p "$tmp_bundle/manifest" "$tmp_bundle/dotfiles" "$tmp_bundle/profiles" "$tmp_bundle/apps"
+cat > "$tmp_bundle/noctalia-setup" <<'STUB'
+#!/bin/sh
+printf 'bundled release binary invoked\n'
+STUB
+chmod +x "$tmp_bundle/noctalia-setup"
+bundle_output=$(CARGO=/nonexistent "$tmp_bundle/install.sh" list-components)
+printf '%s\n' "$bundle_output" | grep -Fq 'bundled release binary invoked' ||
+    fail "release installer did not execute the archive-root binary"
 if grep -Fq '"libwlroots-0.20-dev",' profiles/gaming.toml; then
     fail "gaming profile requests wlroots 0.20 headers unavailable on Debian 13; this dependency is built privately"
 fi
