@@ -27,9 +27,9 @@ grep -Fq 'gpu_packages_for_devices(&hardware.gpu_devices)' src/commands/install.
 grep -Fq 'grub_target_for(architecture.stdout.trim(), uefi)' src/boot.rs ||
     fail "GRUB target must be selected for the detected Debian architecture"
 awk '
-    /pub\\(super\\) fn install_plan/ { in_plan = 1 }
+    index($0, "pub(super) fn install_plan") { in_plan = 1 }
     in_plan && /if !options.yes/ { confirmation = NR }
-    in_plan && /system::prepare\\(&profiles, &sudo, false\\)/ { prepare = NR; exit }
+    in_plan && index($0, "system::prepare(&profiles, &sudo, false)") { prepare = NR; exit }
     END { if (!confirmation || !prepare || confirmation > prepare) exit 1 }
 ' src/commands/install.rs ||
     fail "install must require confirmation before changing APT sources or architectures"
