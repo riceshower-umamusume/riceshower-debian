@@ -399,37 +399,64 @@ fn install_appimage(
         .as_deref()
         .context("appimage app requires appimage_sha256")?;
     if dry_run {
-        println!("dry-run: download {url}; verify SHA256 {sha}; install to ~/.local/opt/noctalia-apps/{}.AppImage",app.id);
+        println!("dry-run: download {url}; verify SHA256 {sha}; atomically install to ~/.local/opt/noctalia-apps/{}.AppImage",app.id);
         return Ok(sha.into());
     }
     let root = PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?)
         .join(".local/opt/noctalia-apps");
     fs::create_dir_all(&root)?;
     let dest = root.join(format!("{}.AppImage", app.id));
-    run(
-        runner,
-        "curl",
-        &[
-            "-fL",
-            "--retry",
-            "3",
-            url,
-            "-o",
-            dest.to_str().context("invalid AppImage path")?,
-        ],
-        "downloading AppImage",
-    )?;
-    let check = runner.run_with_stdin(
-        "sha256sum",
-        &["-c", "-"],
-        &format!("{sha}  {}\n", dest.display()),
-    )?;
-    output_ok(check, "verifying AppImage SHA256")?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(&dest, fs::Permissions::from_mode(0o755))?;
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)?
+        .as_nanos();
+    let temporary = root.join(format!(
+        ".{}.AppImage.{}-{nonce}.download",
+        app.id,
+        std::process::id()
+    ));
+    let temporary_path = temporary
+        .to_str()
+        .context("invalid temporary AppImage path")?;
+    let result = (|| -> Result<()> {
+        run(
+            runner,
+            "curl",
+            &[
+                "-fL",
+                "--retry",
+                "3",
+                url,
+                "-o",
+                temporary_path,
+            ],
+            "downloading AppImage",
+        )?;
+        let digest = run(
+            runner,
+            "sha256sum",
+            &[temporary_path],
+            "calculating AppImage SHA256",
+        )?;
+        let actual = digest
+            .split_whitespace()
+            .next()
+            .context("sha256sum returned no digest")?;
+        if !actual.eq_ignore_ascii_case(sha) {
+            bail!("AppImage SHA256 mismatch: expected {sha}, got {actual}");
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&temporary, fs::Permissions::from_mode(0o755))?;
+        }
+        fs::rename(&temporary, &dest)
+            .with_context(|| format!("atomically replacing {}", dest.display()))?;
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&temporary);
     }
+    result?;
     let _ = arch;
     Ok(sha.into())
 }
