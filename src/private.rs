@@ -64,7 +64,9 @@ fn environment_with_fingerprint(fingerprint: &str) -> Vec<(String, String)> {
     values
 }
 
-fn private_manifest_fingerprint(components: &std::collections::BTreeMap<String, manifest::ComponentManifest>) -> String {
+fn private_manifest_fingerprint(
+    components: &std::collections::BTreeMap<String, manifest::ComponentManifest>,
+) -> String {
     format!("{:x}", Sha256::digest(format!("{components:?}").as_bytes()))
 }
 
