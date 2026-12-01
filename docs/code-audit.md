@@ -48,3 +48,35 @@ The new regression tests were added before their implementations. CI reproduced 
 - The installer performs privileged system changes. Continue to keep destructive operations behind explicit confirmation and test rollback paths with injected failures.
 - DNS, bootloader, greetd, and display-server changes can only be fully validated with integration tests that exercise actual systemd, mounts, firmware mode, seats, and graphics devices.
 - Do not treat dry-run output, package-index availability, or a green Rust build as proof of a successful end-to-end desktop installation.
+
+## Follow-up audit — 2026-12-01
+
+Reviewed the current `main` at `485cea097125bed3013bb9268142cbc1ac4a66c8`. The follow-up includes the app catalog, Wizard execution order, TUI step indicator, Neovim configuration, shell installers, DNS tests and the active GitHub Actions matrix.
+
+### New integration findings
+
+1. **GitHub CLI — added.** `apps/gh-cli.toml` installs Debian's `gh` package using the configured Debian repositories. It does not add the upstream GitHub APT source. The app declares `gh --version` as its post-install verification command.
+2. **Cloudflare `cf` CLI — added.** `apps/cloudflare-cli.toml` uses the official npm package named `cf`, not Wrangler or cloudflared. The installer requires Node.js 22+, checks Node/npm versions, installs to the current user's `~/.local` prefix, and runs the installed `cf --version`. It neither authenticates nor writes credentials.
+3. **Wizard install order — fixed.** Base package-manager/toolchain installation now happens before optional applications, so selecting the npm-based Cloudflare CLI on a fresh install does not race the Node/npm setup.
+4. **Wizard progress — fixed.** The progress indicator now reflects all five actual selection steps. Regression tests cover each step.
+5. **Neovim combo — smoke-tested.** The configuration is RiceShower-managed Lua with lazy.nvim as the plugin manager, not LazyVim. The headless test validates the plugin spec, Treesitter branch selection, Mason/LSP dependencies, mappings/options and both legacy and native LSP setup paths. Debian 13 exercised Neovim 0.10; Debian Testing and Sid exercised Neovim 0.12. The Neovim 0.11 compatibility branch is covered by version-gated assertions in the test code, but was not independently exercised by this Debian matrix.
+6. **Kiri Lite — source path checked.** The installer invokes the official Kiri installer with `KIRI_LITE=1`; this is the engine-only path and does not restore the removed Distrobox/Podman package-manager choices.
+
+### CI evidence for this revision
+
+GitHub Actions run [#46672612975](https://github.com/riceshower-umamusume/riceshower-debian/actions/runs/46672612975), commit `485cea097125bed3013bb9268142cbc1ac4a66c8`, completed successfully:
+
+- Rust job: formatting check, all-target check, Clippy with warnings denied, 140 Rust tests, release build and component listing passed.
+- Debian 13, Testing and Sid jobs: dry-run upgrade check, package-index availability checks, Neovim headless smoke test, full Rust validation/build and non-root installer/app dry-runs passed.
+- Shell job: comment policy, Neovim contract, OpenCode Desktop contract, Lua syntax, ShellCheck, DNS monitor tests, strict DNS egress simulation and TwinDesk Full KVM dry-run passed.
+
+### Remaining acceptance tests before calling the installer hardware-proven
+
+- GitHub CLI was tested through manifest validation, dry-run and the generic version-verification contract; a live package installation was not performed in CI.
+- Cloudflare `cf` was tested with a mocked Runner for Node 22 success, Node 20 rejection, user-local installation and version verification; the real npm registry install was not performed in CI.
+- OpenCode Desktop `.deb` and the optional app backends were dry-run/contract-tested, not installed on a physical workstation.
+- Kiri Lite and TwinDesk Full KVM were not built/installed end-to-end on a Debian host. TwinDesk passed only its dry-run.
+- Zram activation across reboot, GRUB BIOS/UEFI boot, greetd/Noctalia Greeter login and reboot, GPU/Hybrid-GPU behavior, and DNS egress behavior on a real VPN/split-DNS network still require hardware or VM acceptance.
+- No TUI screenshot was captured from a real interactive console. CI validates the TUI-related Rust logic but does not render the interactive wizard for visual inspection.
+
+The latest green CI is a good gate for a first fresh Debian Sid installation test, not proof that every hardware-specific boot, graphics, VPN or service path has already been accepted on a physical machine.
