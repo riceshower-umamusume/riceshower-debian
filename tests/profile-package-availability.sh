@@ -1,21 +1,46 @@
 #!/bin/sh
 set -eu
 
-for profile in profiles/base.toml profiles/gaming.toml profiles/terminal.toml; do
+distro_manifest=${1:-debian-stable}
+manifest_file="manifest/distros/$distro_manifest.toml"
+[ -f "$manifest_file" ] || {
+    printf 'unknown distro manifest: %s\n' "$manifest_file" >&2
+    exit 1
+}
+
+{
+    for profile in profiles/base.toml profiles/gaming.toml profiles/terminal.toml; do
+        awk '
+            /^packages = \[/ { in_packages = 1; next }
+            in_packages && /^\]/ { in_packages = 0; next }
+            in_packages {
+                gsub(/[",]/, "")
+                gsub(/^[[:space:]]+|[[:space:]]+$/, "")
+                if (length($0) > 0) print $0
+            }
+        ' "$profile"
+    done
     awk '
-        /^packages = \[/ { in_packages = 1; next }
+        /^private_build_packages = \[/ { in_packages = 1; next }
         in_packages && /^\]/ { in_packages = 0; next }
         in_packages {
             gsub(/[",]/, "")
             gsub(/^[[:space:]]+|[[:space:]]+$/, "")
             if (length($0) > 0) print $0
         }
-    ' "$profile"
-done | sort -u | while IFS= read -r package; do
+        /^\[package_map\]/ { in_map = 1; next }
+        /^\[/ && $0 != "[package_map]" { in_map = 0 }
+        in_map && /=/ {
+            sub(/^[^=]*=/, "")
+            gsub(/["[:space:]]/, "")
+            if (length($0) > 0) print $0
+        }
+    ' "$manifest_file"
+} | sort -u | while IFS= read -r package; do
     if ! apt-cache show "$package" >/dev/null 2>&1; then
-        printf 'profile package unavailable in this Debian suite: %s\n' "$package" >&2
+        printf 'package unavailable for %s: %s\n' "$distro_manifest" "$package" >&2
         exit 1
     fi
 done
 
-printf 'Debian profile package availability passed\n'
+printf 'Debian package availability passed for %s\n' "$distro_manifest"
