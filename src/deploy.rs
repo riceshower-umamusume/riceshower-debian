@@ -817,6 +817,58 @@ mod tests {
         assert!(newly_installed.is_empty());
     }
 
+    struct FakeFailedInstall {
+        calls: std::sync::Mutex<Vec<Vec<String>>>,
+    }
+
+    impl Runner for FakeFailedInstall {
+        fn run(&self, program: &str, args: &[&str]) -> Result<CommandOutput> {
+            self.calls.lock().unwrap().push(
+                std::iter::once(program.to_string())
+                    .chain(args.iter().map(|arg| (*arg).to_string()))
+                    .collect(),
+            );
+            let success = program == "apt-get" && args.first() == Some(&"purge");
+            Ok(CommandOutput {
+                success,
+                code: Some(if success { 0 } else { 100 }),
+                stdout: String::new(),
+                stderr: if success { String::new() } else { "simulated apt failure".to_string() },
+            })
+        }
+
+        fn run_with_stdin(
+            &self,
+            _program: &str,
+            _args: &[&str],
+            _input: &str,
+        ) -> Result<CommandOutput> {
+            bail!("stdin is not used")
+        }
+    }
+
+    #[test]
+    fn failed_apt_install_rolls_back_only_packages_that_were_not_preinstalled() {
+        let distro = DistroManifest {
+            id: "debian-sid".to_string(),
+            name: "Debian sid".to_string(),
+            package_manager: "apt".to_string(),
+            versions: Vec::new(),
+            package_map: Default::default(),
+            private_dependencies: Vec::new(),
+            private_build_packages: Vec::new(),
+        };
+        let runner = FakeFailedInstall {
+            calls: std::sync::Mutex::new(Vec::new()),
+        };
+
+        assert!(install_packages(&distro, &["pkg".to_string()], &runner).is_err());
+        let calls = runner.calls.lock().unwrap();
+        assert!(calls.iter().any(|call| call.first().map(String::as_str) == Some("apt-get")
+            && call.get(1).map(String::as_str) == Some("purge")
+            && call.iter().any(|arg| arg == "pkg")));
+    }
+
     #[test]
     fn install_packages_uses_apt() {
         let distro = DistroManifest {
