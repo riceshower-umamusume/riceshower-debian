@@ -90,7 +90,7 @@ pub(super) fn hardware_command() -> Result<()> {
 
     println!(
         "recommended packages: {}",
-        detected.gpu.recommended_packages().join(", ")
+        crate::hardware::recommended_packages_for_devices(&detected.gpu_devices).join(", ")
     );
     if detected.outputs.is_empty() {
         println!("outputs: unavailable (is Umbriel running?)");
