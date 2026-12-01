@@ -100,6 +100,16 @@ mod environment_tests {
     use super::{environment, PREFIX};
 
     #[test]
+    fn private_dependency_manifest_changes_invalidate_component_build_environment() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("manifest");
+        let manifest = crate::manifest::load(&root).unwrap();
+        let values = super::environment_for_manifest(&manifest).unwrap();
+        assert!(values.iter().any(|(name, value)| {
+            name == "RICESHOWER_PRIVATE_DEPS_FINGERPRINT" && value.len() == 64
+        }));
+    }
+
+    #[test]
     fn private_multiarch_libraries_are_available_to_pkg_config_and_runtime_linkers() {
         let multiarch = match std::env::consts::ARCH {
             "x86_64" => "x86_64-linux-gnu",
