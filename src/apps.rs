@@ -1513,7 +1513,7 @@ mod tests {
                 crate::process::CommandOutput {
                     success: true,
                     code: Some(0),
-                    stdout: "/var/tmp/noctalia-app-demo.test\n".into(),
+                    stdout: "/var/tmp/noctalia-app-demo-test\n".into(),
                     stderr: String::new(),
                 }
             } else if program == "sudo" && args.first() == Some(&"--") && args.get(1) == Some(&"sh")
@@ -1623,7 +1623,7 @@ mod tests {
             .any(|call| { call == "sudo -- rm -f -- /etc/apt/keyrings/demo.gpg" }));
         assert!(calls
             .iter()
-            .any(|call| { call == "sudo -- rm -rf -- /var/tmp/noctalia-app-demo.test" }));
+            .any(|call| { call == "sudo -- rm -rf -- /var/tmp/noctalia-app-demo-test" }));
     }
 
     #[test]
