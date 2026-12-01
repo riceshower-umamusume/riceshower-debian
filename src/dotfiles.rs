@@ -315,7 +315,7 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let home = directory.path().join("home");
         fs::create_dir_all(&home).unwrap();
-        write_display(&home, "[output.DP-1]\n", true).unwrap();
+        write_display(&home, "[output.DP-1]\n", "", true).unwrap();
         assert!(!home.join(".config/umbriel/display.toml").exists());
     }
 }
@@ -338,10 +338,26 @@ mod display_preservation_tests {
         write_display(
             &home,
             "[output.DP-1]\nmode = \"1920x1080@60\"\nposition = [0, 0]\n",
+            "default layout",
             false,
         )
         .unwrap();
 
         assert_eq!(fs::read_to_string(&target).unwrap(), custom);
+    }
+
+    #[test]
+    fn replaces_managed_default_display_with_detected_layout() {
+        let directory = tempfile::tempdir().unwrap();
+        let home = directory.path().join("home");
+        let target = home.join(".config/umbriel/display.toml");
+        fs::create_dir_all(target.parent().unwrap()).unwrap();
+        let default = include_str!("../dotfiles/files/umbriel/display.toml");
+        let detected = "[output.DP-1]\nmode = \"1920x1080@60\"\nposition = [0, 0]\n";
+        fs::write(&target, default).unwrap();
+
+        write_display(&home, detected, default, false).unwrap();
+
+        assert_eq!(fs::read_to_string(&target).unwrap(), detected);
     }
 }
