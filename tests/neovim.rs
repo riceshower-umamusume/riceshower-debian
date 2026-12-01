@@ -77,9 +77,9 @@ fn neovim_uses_a_maintained_modular_plugin_stack_not_a_distribution() {
         "folke/lazy.nvim",
         "nvim-treesitter/nvim-treesitter",
         "neovim/nvim-lspconfig",
-        "williamboman/mason.nvim",
+        "mason-org/mason.nvim",
         "saghen/blink.cmp",
-        "ibhagwan/fzf-lua",
+        "folke/snacks.nvim",
         "lewis6991/gitsigns.nvim",
         "stevearc/conform.nvim",
         "stevearc/oil.nvim",
@@ -90,5 +90,9 @@ fn neovim_uses_a_maintained_modular_plugin_stack_not_a_distribution() {
     for plugin in expected {
         assert!(stack.contains(plugin), "Neovim stack is missing {plugin}");
     }
+    assert!(stack.contains("mini.statusline"));
+    assert!(stack.contains("mini.indentscope"));
+    assert!(!stack.contains("ibhagwan/fzf-lua"));
+    assert!(!stack.contains("nvim-lualine/lualine.nvim"));
     assert!(!stack.contains("LazyVim"));
 }
