@@ -25,6 +25,7 @@ fn debian_multiarch_triplet() -> String {
     triplet.to_string()
 }
 
+#[cfg(test)]
 pub fn environment() -> Vec<(String, String)> {
     environment_with_fingerprint("")
 }
