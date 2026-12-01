@@ -18,6 +18,7 @@ packages = [
   "btop",
   "fastfetch",
   "neovim",
+  "tree-sitter-cli",
   "rustfmt",
   "wl-clipboard",
   "xclip",
