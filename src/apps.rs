@@ -762,9 +762,12 @@ mod tests {
 
     impl Runner for CloudflareRunner {
         fn run(&self, program: &str, args: &[&str]) -> Result<crate::process::CommandOutput> {
-            self.commands
-                .borrow_mut()
-                .push(std::iter::once(program).chain(args.iter().copied()).collect::<Vec<_>>().join(" "));
+            self.commands.borrow_mut().push(
+                std::iter::once(program)
+                    .chain(args.iter().copied())
+                    .collect::<Vec<_>>()
+                    .join(" "),
+            );
             let stdout = if program == "node" && args == ["--version"] {
                 self.node_version
             } else if program == "npm" && args == ["--version"] {
@@ -806,7 +809,12 @@ mod tests {
     #[test]
     fn cloudflare_cli_installs_in_user_prefix_and_verifies_the_binary() {
         let home = tempfile::tempdir().unwrap();
-        let executable = home.path().join(".local/bin/cf").to_str().unwrap().to_string();
+        let executable = home
+            .path()
+            .join(".local/bin/cf")
+            .to_str()
+            .unwrap()
+            .to_string();
         let runner = CloudflareRunner {
             node_version: "v22.12.0",
             executable: executable.clone(),
@@ -816,12 +824,15 @@ mod tests {
         assert_eq!(version, "cf 1.0.0");
         let commands = runner.commands.borrow();
         assert!(commands.iter().any(|command| {
-            command == &format!(
-                "npm install --global --prefix {} --no-audit --no-fund cf",
-                home.path().join(".local").display()
-            )
+            command
+                == &format!(
+                    "npm install --global --prefix {} --no-audit --no-fund cf",
+                    home.path().join(".local").display()
+                )
         }));
-        assert!(commands.iter().any(|command| command == &format!("{executable} --version")));
+        assert!(commands
+            .iter()
+            .any(|command| command == &format!("{executable} --version")));
         assert!(!commands.iter().any(|command| command.starts_with("sudo ")));
     }
 
