@@ -1169,9 +1169,9 @@ mod sudo_writer_tests {
             .unwrap();
 
         let calls = runner.calls.borrow();
-        assert!(calls.iter().any(|call| {
-            call == "mktemp -p /var/lib/noctalia-setup .noctalia-state.XXXXXX"
-        }));
+        assert!(calls
+            .iter()
+            .any(|call| { call == "mktemp -p /var/lib/noctalia-setup .noctalia-state.XXXXXX" }));
         assert!(calls
             .iter()
             .any(|call| { call == "chmod 640 -- /var/lib/noctalia-setup/.noctalia-state.test" }));
