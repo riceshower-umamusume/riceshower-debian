@@ -64,6 +64,14 @@ jobs:
           else
             printf '%s\n' "$output" | grep -q "would run: apt-get update"
           fi
+      - run: |
+          for source_file in /etc/apt/sources.list.d/*.sources; do
+            [ -f "$source_file" ] || continue
+            sed -i '/^Components:/s/$/ contrib non-free non-free-firmware/' "$source_file"
+          done
+          dpkg --add-architecture i386
+          apt-get update
+          sh tests/profile-package-availability.sh
       - run: apt-get update && apt-get install -y curl ca-certificates build-essential pkg-config git neovim
       - run: sh tests/neovim-runtime.sh
       - run: apt-cache show systemd-zram-generator flatpak fuse3 libfuse2t64 nix-bin nix-setup-systemd nodejs npm neovim tree-sitter-cli >/dev/null
