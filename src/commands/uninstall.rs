@@ -70,14 +70,18 @@ pub(super) fn uninstall_plan(distro: &DistroManifest, dry_run: bool, purge: bool
             file
         );
     }
+    if saved.components.contains_key("noctalia-greeter") {
+        println!("  greeter rollback: restore prior display manager and greetd files");
+    }
     if dry_run {
         println!("dry-run: no changes made");
         return Ok(());
     }
 
     let sudo = SudoRunner::new(SystemRunner);
+    let greeter_preserved = crate::greetd::unconfigure(&sudo)?;
     let mut failures = Vec::new();
-    let mut preserved = false;
+    let mut preserved = greeter_preserved;
     for (file, expected) in files {
         let path = Path::new(&file);
         let metadata = match fs::symlink_metadata(path) {
@@ -125,9 +129,9 @@ pub(super) fn uninstall_plan(distro: &DistroManifest, dry_run: bool, purge: bool
             false
         };
     preserved |= dns_preserved || zapret_preserved;
-    if purge && (dns_preserved || zapret_preserved) {
+    if purge && (dns_preserved || zapret_preserved || greeter_preserved) {
         bail!(
-            "network configuration was preserved because it contains user changes; package purge was skipped to avoid breaking it"
+            "user-modified DNS, Zapret, or greetd configuration was preserved; package purge was skipped to avoid breaking the system"
         );
     }
 
