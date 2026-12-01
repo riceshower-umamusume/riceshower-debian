@@ -449,8 +449,6 @@ mod tests {
         assert_eq!(microcode_package(Some("amd")), Some("amd64-microcode"));
         assert_eq!(microcode_package(None), None);
     }
-}
-
     #[test]
     fn does_not_enable_components_on_disabled_deb822_sources() {
         let content = "Types: deb\nURIs: https://deb.debian.org/debian\nSuites: sid\nComponents: main\nEnabled: no\n";
@@ -470,3 +468,4 @@ mod tests {
         assert!(updated.contains("Suites: sid\nComponents: main\nEnabled: no\n"));
         assert!(updated.contains("Suites: sid-updates\nComponents: main contrib"));
     }
+}
