@@ -839,7 +839,12 @@ mod tests {
     #[test]
     fn cloudflare_cli_rejects_node_below_the_official_minimum_before_installing() {
         let home = tempfile::tempdir().unwrap();
-        let executable = home.path().join(".local/bin/cf").to_str().unwrap().to_string();
+        let executable = home
+            .path()
+            .join(".local/bin/cf")
+            .to_str()
+            .unwrap()
+            .to_string();
         let runner = CloudflareRunner {
             node_version: "v20.19.0",
             executable,
