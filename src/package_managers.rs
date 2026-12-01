@@ -194,10 +194,7 @@ fn install_kiri(runner: &dyn Runner) -> Result<()> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(
-            &temporary_directory,
-            std::fs::Permissions::from_mode(0o700),
-        )?;
+        std::fs::set_permissions(&temporary_directory, std::fs::Permissions::from_mode(0o700))?;
     }
     let script = temporary_directory.join("install.sh");
     let script_path = script
