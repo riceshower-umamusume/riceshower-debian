@@ -8,12 +8,12 @@ RiceShower installs Neovim from Debian APT and applies a first-party modular con
 - `nvim-lspconfig` and Mason provide language-server setup and installation.
 - `blink.cmp` provides completion and signature help.
 - `nvim-treesitter` provides syntax trees and highlighting.
-- `fzf-lua` uses the terminal `fzf` and `ripgrep` tools for file, text, buffer and Git searches.
+- `snacks.nvim` provides the fuzzy picker, notifications, dashboard and focused editing modes; its picker automatically detects `fdfind`, `ripgrep` or `find`.
 - `gitsigns.nvim` provides Git hunks and inline blame.
 - `conform.nvim` formats on save and falls back to LSP formatting when an external formatter is unavailable.
 - `oil.nvim` provides a buffer-based file manager.
 - `mini.nvim` supplies text objects, surround, pairs and icons.
-- Tokyo Night, lualine and which-key provide the theme, statusline and key discovery.
+- Tokyo Night, `mini.statusline`, `mini.indentscope` and which-key provide the theme, statusline, indentation scope and key discovery.
 
 Plugin releases are selected by the installed Neovim API: Neovim 0.10 uses the 1.x LSP/Mason family and legacy Treesitter branch; Neovim 0.11 uses the native LSP API and 2.x LSP/Mason family with legacy Treesitter; Neovim 0.12 uses the native LSP API and the rewritten Treesitter main branch. Blink stays on its 1.x line.
 
@@ -36,8 +36,8 @@ Mason also installs Stylua, Black, Prettier and shfmt. Rust formatting uses Debi
 
 | Key | Action |
 | --- | --- |
-| `Space ff` | Find files |
-| `Space fg` | Search text in project |
+| `Space ff` | Find files with Snacks picker |
+| `Space fg` | Search text in project with Snacks picker |
 | `Space fb` | Switch buffers |
 | `Space e` | Open Oil file manager |
 | `Space gs` | Git status |
