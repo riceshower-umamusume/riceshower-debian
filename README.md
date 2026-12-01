@@ -404,7 +404,7 @@ Installer nhận diện vendor GPU từ sysfs PCI vendor ID:
 
 Trong lệnh install, các package GPU đề xuất được thêm vào kế hoạch cài đặt theo kết quả phát hiện phần cứng, kể cả khi bạn chọn riêng một profile. Trên máy nhiều GPU, logic hiện tại lấy vendor đầu tiên được tìm thấy trong `/sys/class/drm`; hãy kiểm tra bằng `./install.sh hardware` và xem kế hoạch `--dry-run` trước khi cài.
 
-Nếu Umbriel đang chạy, lệnh hardware đọc output/mode từ `umbriel outputs`. Khi áp dụng cấu hình, repo chọn mode có độ phân giải pixel cao nhất, sau đó ưu tiên refresh rate cao nhất, rồi tạo `~/.config/umbriel/display.toml`. Cấu hình màn hình mặc định trong repo có DP-1 1920x1080@144; cấu hình sinh ra từ phần cứng đang chạy có thể thay thế nội dung đó.
+Nếu Umbriel đang chạy, lệnh hardware đọc output/mode từ `umbriel outputs`. Khi áp dụng cấu hình, repo chọn mode có độ phân giải pixel cao nhất, sau đó ưu tiên refresh rate cao nhất, rồi tạo `~/.config/umbriel/display.toml`. Cấu hình sinh ra sẽ thay thế template mặc định do repo quản lý; nếu file đã được người dùng tùy chỉnh, installer giữ nguyên để tránh ghi đè layout cá nhân.
 
 ## Greeter, greetd và đăng nhập
 
@@ -574,7 +574,7 @@ Tất cả lệnh đều có thể nhận `--dry-run` ở cấp global để xem
 | `./install.sh build umbriel` | Build và staging component, không deploy |
 | `./install.sh build --tool starship` | Build và staging source tool |
 | `./install.sh build --tool starship --deploy` | Build và deploy source tool |
-| `./install.sh config` | Áp dụng dotfiles, display config, DNS và Zsh |
+| `./install.sh config` | Áp dụng dotfiles, tạo display config ban đầu nếu chưa tùy chỉnh, DNS và Zsh |
 | `./install.sh doctor` | Kiểm tra service DNS, timer health monitor và upstream đang chọn |
 | `./install.sh install-app <id>` | Cài app catalog theo ID |
 | `./install.sh update` | Dùng commit pin hiện tại và cài/deploy lại |
