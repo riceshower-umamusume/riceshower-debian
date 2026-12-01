@@ -275,7 +275,10 @@ mod tests {
             )
             .unwrap();
 
-        assert!(output.success, "large-output command was reported as timed out");
+        assert!(
+            output.success,
+            "large-output command was reported as timed out"
+        );
         assert_eq!(output.stdout.len(), 1024 * 1024);
     }
 }
