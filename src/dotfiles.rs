@@ -331,7 +331,8 @@ mod display_preservation_tests {
         let home = directory.path().join("home");
         let target = home.join(".config/umbriel/display.toml");
         fs::create_dir_all(target.parent().unwrap()).unwrap();
-        let custom = "[output.DP-1]\nmode = \"2560x1440@144\"\nposition = [100, 50]\nscale = 1.25\n";
+        let custom =
+            "[output.DP-1]\nmode = \"2560x1440@144\"\nposition = [100, 50]\nscale = 1.25\n";
         fs::write(&target, custom).unwrap();
 
         write_display(
