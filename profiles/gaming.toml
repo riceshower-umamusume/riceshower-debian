@@ -34,7 +34,6 @@ packages = [
   "libinput-dev",
   "libliftoff-dev",
   "libluajit-5.1-dev",
-  "libopenvr-dev",
   "libpipewire-0.3-dev",
   "libpixman-1-dev",
   "libsdl2-dev",
