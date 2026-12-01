@@ -621,6 +621,25 @@ mod tests {
     }
 
     #[test]
+    fn build_cache_fingerprint_changes_with_manifest_options_and_private_environment() {
+        let manifest = repository();
+        let mut component = manifest.components["umbriel"].clone();
+        let env = vec![("PKG_CONFIG_PATH".to_string(), "/opt/deps/lib/pkgconfig".to_string())];
+        let original = build_fingerprint(&component, SYSTEM_PREFIX, &env);
+
+        component.build_options.push("-Dtests=disabled".to_string());
+        let changed_options = build_fingerprint(&component, SYSTEM_PREFIX, &env);
+        assert_ne!(original, changed_options);
+
+        let changed_environment = build_fingerprint(
+            &component,
+            SYSTEM_PREFIX,
+            &[("PKG_CONFIG_PATH".to_string(), "/opt/deps-v2/lib/pkgconfig".to_string())],
+        );
+        assert_ne!(changed_options, changed_environment);
+    }
+
+    #[test]
     fn constructs_meson_argv_without_shell() {
         let args = meson_setup_args(
             Path::new("/tmp/build"),
