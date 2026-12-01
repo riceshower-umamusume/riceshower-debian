@@ -147,13 +147,57 @@ impl DeployWriter for SudoWriter<'_> {
         self.checked("rmdir", &["--", path])
     }
 
-    fn write_file(&self, path: &Path, content: &[u8], _mode: u32) -> Result<()> {
-        if let Some(parent) = path.parent() {
-            self.create_dir(parent, 0o755)?;
-        }
-        let path = path.to_str().context("non-UTF-8 deploy path")?;
+    fn write_file(&self, path: &Path, content: &[u8], mode: u32) -> Result<()> {
+        let parent = path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        self.create_dir(parent, 0o755)?;
+
+        let destination = path.to_str().context("non-UTF-8 deploy path")?;
+        let parent = parent.to_str().context("non-UTF-8 deploy parent")?;
         let content = std::str::from_utf8(content).context("non-UTF-8 state content")?;
-        self.checked_stdin("tee", &[path], content)
+        let output = self.runner.run(
+            "mktemp",
+            &["--tmpdir", parent, ".noctalia-state.XXXXXX"],
+        )?;
+        if !output.success {
+            let details = if output.stderr.trim().is_empty() {
+                output.stdout.trim()
+            } else {
+                output.stderr.trim()
+            };
+            bail!("mktemp failed while staging installer state: {details}");
+        }
+        let temporary = output.stdout.trim();
+        let temporary_path = Path::new(temporary);
+        if temporary.is_empty()
+            || temporary_path.parent() != Some(Path::new(parent))
+            || !temporary_path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name.starts_with(".noctalia-state."))
+        {
+            bail!("mktemp returned an unsafe installer state path: {temporary}");
+        }
+
+        let result = (|| -> Result<()> {
+            self.checked_stdin("tee", &["--", temporary], content)?;
+            let mode = format!("{mode:o}");
+            self.checked("chmod", &[&mode, "--", temporary])?;
+            self.checked("mv", &["-fT", "--", temporary, destination])?;
+            Ok(())
+        })();
+
+        if let Err(error) = result {
+            return match self.checked("rm", &["-f", "--", temporary]) {
+                Ok(()) => Err(error),
+                Err(cleanup) => Err(error.context(format!(
+                    "also failed to remove staged installer state {temporary}: {cleanup:#}"
+                ))),
+            };
+        }
+        Ok(())
     }
 }
 
