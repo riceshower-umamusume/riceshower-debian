@@ -647,7 +647,10 @@ mod tests {
     fn build_cache_fingerprint_changes_with_manifest_options_and_private_environment() {
         let manifest = repository();
         let mut component = manifest.components["umbriel"].clone();
-        let env = vec![("PKG_CONFIG_PATH".to_string(), "/opt/deps/lib/pkgconfig".to_string())];
+        let env = vec![(
+            "PKG_CONFIG_PATH".to_string(),
+            "/opt/deps/lib/pkgconfig".to_string(),
+        )];
         let original = build_fingerprint(&component, SYSTEM_PREFIX, &env);
 
         component.build_options.push("-Dtests=disabled".to_string());
@@ -657,7 +660,10 @@ mod tests {
         let changed_environment = build_fingerprint(
             &component,
             SYSTEM_PREFIX,
-            &[("PKG_CONFIG_PATH".to_string(), "/opt/deps-v2/lib/pkgconfig".to_string())],
+            &[(
+                "PKG_CONFIG_PATH".to_string(),
+                "/opt/deps-v2/lib/pkgconfig".to_string(),
+            )],
         );
         assert_ne!(changed_options, changed_environment);
     }
