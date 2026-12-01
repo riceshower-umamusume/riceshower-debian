@@ -6,6 +6,7 @@ use crate::process::{SudoRunner, SystemRunner};
 use crate::source;
 use crate::state;
 use anyhow::Result;
+use sha2::{Digest, Sha256};
 use std::env;
 use std::path::Path;
 
@@ -25,6 +26,10 @@ fn debian_multiarch_triplet() -> String {
 }
 
 pub fn environment() -> Vec<(String, String)> {
+    environment_with_fingerprint("")
+}
+
+fn environment_with_fingerprint(fingerprint: &str) -> Vec<(String, String)> {
     let lib = format!("{PREFIX}/lib");
     let lib64 = format!("{PREFIX}/lib64");
     let lib_arch = format!("{lib}/{}", debian_multiarch_triplet());
@@ -40,7 +45,7 @@ pub fn environment() -> Vec<(String, String)> {
         Ok(current) if !current.is_empty() => format!("{PREFIX}/bin:{current}"),
         _ => format!("{PREFIX}/bin"),
     };
-    vec![
+    let mut values = vec![
         ("PKG_CONFIG_PATH".to_string(), pkg_config),
         ("LD_LIBRARY_PATH".to_string(), library_path),
         ("PATH".to_string(), path),
@@ -49,7 +54,24 @@ pub fn environment() -> Vec<(String, String)> {
             "LDFLAGS".to_string(),
             format!("-Wl,-rpath,{lib_arch}:{lib64}:{lib}"),
         ),
-    ]
+    ];
+    if !fingerprint.is_empty() {
+        values.push((
+            "RICESHOWER_PRIVATE_DEPS_FINGERPRINT".to_string(),
+            fingerprint.to_string(),
+        ));
+    }
+    values
+}
+
+fn private_manifest_fingerprint(components: &std::collections::BTreeMap<String, manifest::ComponentManifest>) -> String {
+    format!("{:x}", Sha256::digest(format!("{components:?}").as_bytes()))
+}
+
+pub fn environment_for_manifest(manifest: &Manifest) -> Result<Vec<(String, String)>> {
+    let components = manifest::load_private(&manifest.root)?;
+    let fingerprint = private_manifest_fingerprint(&components);
+    Ok(environment_with_fingerprint(&fingerprint))
 }
 
 pub fn build_all(manifest: &Manifest, cache: &Path, sudo: &SudoRunner<SystemRunner>) -> Result<()> {
@@ -59,7 +81,8 @@ pub fn build_all(manifest: &Manifest, cache: &Path, sudo: &SudoRunner<SystemRunn
     }
     let ids: Vec<String> = components.keys().cloned().collect();
     let order = build::build_order_components(&components, &ids)?;
-    let env = environment();
+    let fingerprint = private_manifest_fingerprint(&components);
+    let env = environment_with_fingerprint(&fingerprint);
     for id in order {
         let component = &components[&id];
         let commit = component.git_ref.clone();
