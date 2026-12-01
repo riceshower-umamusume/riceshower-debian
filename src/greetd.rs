@@ -560,17 +560,6 @@ fn display_manager_unit(runner: &dyn Runner) -> Result<Option<String>> {
     }
 }
 
-fn backup_file(runner: &dyn Runner, path: &str) -> Result<()> {
-    let timestamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .context("system clock is before Unix epoch")?
-        .as_secs();
-    let backup = format!("{path}.noctalia-setup.{timestamp}.bak");
-    checked(runner, "cp", &["-a", "--", path, &backup])?;
-    println!("  backup: {backup}");
-    Ok(())
-}
-
 fn write_file(runner: &dyn Runner, path: &str, content: &str) -> Result<()> {
     let output = runner.run_with_stdin("tee", &[path], content)?;
     if !output.success {
