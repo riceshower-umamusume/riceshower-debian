@@ -280,9 +280,11 @@ pub fn detect_distro(values: &BTreeMap<String, String>) -> String {
     .to_string()
 }
 
+#[cfg(test)]
 mod tests {
     use super::*;
 
+    #[test]
     fn ignores_third_party_and_disabled_sid_sources() {
         let sources = vec![
             "Types: deb\nURIs: https://packages.example.com/debian\nSuites: sid\nComponents: main\n".to_string(),
@@ -291,6 +293,7 @@ mod tests {
         assert_eq!(detect_apt_suite(&sources), None);
     }
 
+    #[test]
     fn detects_enabled_debian_sid_in_deb822_with_continuations() {
         let sources = vec![
             "Types: deb\nURIs: https://deb.debian.org/debian\nSuites:\n sid\nComponents: main\n"
@@ -299,6 +302,7 @@ mod tests {
         assert_eq!(detect_apt_suite(&sources), Some("unstable"));
     }
 
+    #[test]
     fn detects_sid_from_traditional_sources_with_options() {
         let sources = vec![
             "deb [arch=amd64 signed-by=/etc/apt/keyrings/debian.gpg] https://deb.debian.org/debian sid main\n".to_string(),
@@ -306,6 +310,7 @@ mod tests {
         assert_eq!(detect_apt_suite(&sources), Some("unstable"));
     }
 
+    #[test]
     fn detects_mixed_debian_suites_but_groups_security_aliases() {
         let sources = vec![
             "deb https://deb.debian.org/debian trixie main\ndeb https://security.debian.org/debian-security trixie-security main\n".to_string(),
@@ -317,6 +322,7 @@ mod tests {
         assert_eq!(detect_apt_suite(&mixed), Some("mixed"));
     }
 
+    #[test]
     fn apt_testing_suite_is_authoritative_for_shared_forky_sid_codename() {
         let os = parse_os_release(
             "ID=debian\nVERSION_ID=14\nVERSION_CODENAME=forky\nPRETTY_NAME=\"Debian GNU/Linux forky/sid\"\nDEBIAN_VERSION=forky/sid\nDEBIAN_SUITE=testing\n",
@@ -324,6 +330,7 @@ mod tests {
         assert_eq!(detect_distro(&os), "debian-testing");
     }
 
+    #[test]
     fn mixed_apt_suites_are_not_misclassified_as_sid() {
         let mixed = parse_os_release(
             "ID=debian\nVERSION_ID=14\nVERSION_CODENAME=forky\nDEBIAN_SUITE=mixed\n",
@@ -331,6 +338,7 @@ mod tests {
         assert_eq!(detect_distro(&mixed), "debian");
     }
 
+    #[test]
     fn detects_debian_suites() {
         let stable = parse_os_release("ID=debian\nVERSION_ID=13\nVERSION_CODENAME=trixie\n");
         assert_eq!(detect_distro(&stable), "debian-stable");

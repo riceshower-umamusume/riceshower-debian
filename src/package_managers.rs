@@ -1,7 +1,9 @@
+
 use crate::process::{CommandOutput, Runner};
 use anyhow::{bail, Context, Result};
 use std::path::PathBuf;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ManagerId {
     Apt,
     Flatpak,
@@ -20,6 +22,7 @@ impl ManagerId {
     ];
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PackageAction {
     InstallAptPackage(String),
     ConfigureFlathub,
@@ -366,9 +369,11 @@ pub fn install(requested: &[ManagerId], dry_run: bool, runner: &dyn Runner) -> R
     Ok(())
 }
 
+#[cfg(test)]
 mod tests {
     use super::*;
 
+    #[test]
     fn default_selection_contains_the_five_user_choices_including_kiri() {
         let selected = default_selection();
         for manager in [
@@ -383,6 +388,7 @@ mod tests {
         assert_eq!(selected.len(), 5);
     }
 
+    #[test]
     fn apt_is_mandatory_and_selection_is_deduplicated() {
         assert_eq!(resolve_selection(&[]).unwrap(), vec![ManagerId::Apt]);
         let selected =
@@ -390,6 +396,7 @@ mod tests {
         assert_eq!(selected, vec![ManagerId::Apt, ManagerId::Flatpak]);
     }
 
+    #[test]
     fn kiri_is_standalone_and_never_plans_podman_or_distrobox() {
         let selected = resolve_selection(&[ManagerId::Kiri]).unwrap();
         assert!(selected.contains(&ManagerId::Kiri));
@@ -409,10 +416,12 @@ mod tests {
         })
     }
 
+    #[test]
     fn cli_parser_rejects_unknown_manager_ids() {
         assert!(parse_selection(&["flatpak".into(), "unknown".into()]).is_err());
     }
 
+    #[test]
     fn cli_parser_adds_apt_and_kiri_without_other_container_engines() {
         let selected = parse_selection(&["kiri".into()]).unwrap();
         assert!(selected.contains(&ManagerId::Apt));
@@ -422,6 +431,7 @@ mod tests {
         ));
     }
 
+    #[test]
     fn appimage_uses_debian_fuse_compatibility_and_user_directory() {
         let plan = install_plan(&[ManagerId::AppImage]).unwrap();
         assert!(plan.iter().any(|action| matches!(
@@ -434,9 +444,11 @@ mod tests {
         )));
     }
 
+    #[test]
     fn already_installed_flatpak_is_not_reinstalled() {
         use std::sync::Mutex;
 
+        #[derive(Default)]
         struct RecordingRunner {
             calls: Mutex<Vec<(String, Vec<String>)>>,
         }
@@ -489,6 +501,7 @@ mod tests {
             .any(|(_, args)| { args.iter().any(|arg| arg == "apt-get") }));
     }
 
+    #[test]
     fn zram_detection_preserves_existing_active_or_package_managed_setup() {
         struct MockRunner {
             swaps: &'static str,
@@ -549,6 +562,7 @@ mod tests {
         assert!(!zram_already_present(&absent).unwrap());
     }
 
+    #[test]
     fn dry_run_does_not_call_the_runner() {
         struct NoopRunner;
         impl Runner for NoopRunner {
