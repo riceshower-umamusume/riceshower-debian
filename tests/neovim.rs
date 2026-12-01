@@ -8,15 +8,7 @@ fn terminal_profile_includes_neovim_runtime_dependencies() {
         toml::from_str(&fs::read_to_string(root.join("profiles/terminal.toml")).unwrap()).unwrap();
     let packages = profile["packages"].as_array().unwrap();
     for package in [
-        "neovim",
-        "fzf",
-        "ripgrep",
-        "fd-find",
-        "unzip",
-        "curl",
-        "nodejs",
-        "npm",
-        "python3",
+        "neovim", "fzf", "ripgrep", "fd-find", "unzip", "curl", "nodejs", "npm", "python3",
     ] {
         assert!(
             packages.iter().any(|value| value.as_str() == Some(package)),
@@ -33,10 +25,22 @@ fn neovim_configuration_is_managed_as_dotfiles() {
     let files = manifest["files"].as_array().unwrap();
     let expected = [
         (".config/nvim/init.lua", "nvim/init.lua"),
-        (".config/nvim/lua/riceshower/options.lua", "nvim/lua/riceshower/options.lua"),
-        (".config/nvim/lua/riceshower/plugins.lua", "nvim/lua/riceshower/plugins.lua"),
-        (".config/nvim/lua/riceshower/lsp.lua", "nvim/lua/riceshower/lsp.lua"),
-        (".config/nvim/lua/riceshower/keymaps.lua", "nvim/lua/riceshower/keymaps.lua"),
+        (
+            ".config/nvim/lua/riceshower/options.lua",
+            "nvim/lua/riceshower/options.lua",
+        ),
+        (
+            ".config/nvim/lua/riceshower/plugins.lua",
+            "nvim/lua/riceshower/plugins.lua",
+        ),
+        (
+            ".config/nvim/lua/riceshower/lsp.lua",
+            "nvim/lua/riceshower/lsp.lua",
+        ),
+        (
+            ".config/nvim/lua/riceshower/keymaps.lua",
+            "nvim/lua/riceshower/keymaps.lua",
+        ),
     ];
     for (target, source) in expected {
         assert!(
