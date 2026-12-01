@@ -365,11 +365,7 @@ fn restore_apt_file(
         "removing installer-written APT configuration",
     )?;
     if existed {
-        run_sudo(
-            runner,
-            &["cp", "-a", "--", backup_file, path],
-            context,
-        )?;
+        run_sudo(runner, &["cp", "-a", "--", backup_file, path], context)?;
     }
     Ok(())
 }
@@ -411,10 +407,7 @@ fn restore_apt_sources(runner: &dyn Runner, backup: &AptSourceBackup) -> Result<
 }
 
 fn apt_package_installed(runner: &dyn Runner, package: &str) -> Result<bool> {
-    let output = runner.run(
-        "dpkg-query",
-        &["-W", "-f=${db:Status-Abbrev}", package],
-    )?;
+    let output = runner.run("dpkg-query", &["-W", "-f=${db:Status-Abbrev}", package])?;
     Ok(output.success && output.stdout.trim_start().starts_with("ii"))
 }
 
@@ -506,11 +499,7 @@ fn install_apt(
                 &format!("{source}\n"),
             )?;
             output_ok(output, "writing APT source")?;
-            run_sudo(
-                runner,
-                &["apt-get", "update"],
-                "refreshing APT indexes",
-            )?;
+            run_sudo(runner, &["apt-get", "update"], "refreshing APT indexes")?;
         }
 
         let mut args = vec!["apt-get", "install", "-y", "--no-install-recommends"];
@@ -1607,7 +1596,7 @@ mod tests {
     }
 
     #[test]
-    fn apt_source_update_failure_restores_repository_files_and_purges_new_packages() {
+    fn apt_package_failure_restores_repository_files_and_purges_new_packages() {
         let directory = tempfile::tempdir().unwrap();
         fs::write(directory.path().join("demo.gpg"), b"test key").unwrap();
         let runner = AptTransactionRunner::new(true);
