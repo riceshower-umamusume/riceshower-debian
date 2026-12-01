@@ -178,10 +178,32 @@ fn appimage_directory() -> Result<PathBuf> {
 }
 
 fn install_kiri(runner: &dyn Runner) -> Result<()> {
-    let script =
-        std::env::temp_dir().join(format!("riceshower-kiri-install-{}.sh", std::process::id()));
-    let script_path = script.to_string_lossy().into_owned();
-    let result = (|| {
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)?
+        .as_nanos();
+    let temporary_directory = std::env::temp_dir().join(format!(
+        "riceshower-kiri-install-{}-{nonce}",
+        std::process::id()
+    ));
+    std::fs::create_dir(&temporary_directory).with_context(|| {
+        format!(
+            "creating private Kiri installer directory {}",
+            temporary_directory.display()
+        )
+    })?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(
+            &temporary_directory,
+            std::fs::Permissions::from_mode(0o700),
+        )?;
+    }
+    let script = temporary_directory.join("install.sh");
+    let script_path = script
+        .to_str()
+        .context("Kiri installer path is not valid UTF-8")?;
+    let result = (|| -> Result<()> {
         run(
             runner,
             "curl",
@@ -194,7 +216,7 @@ fn install_kiri(runner: &dyn Runner) -> Result<()> {
                 "=https",
                 "--tlsv1.2",
                 "--output",
-                &script_path,
+                script_path,
                 "https://runkiri.com/install.sh",
             ],
             "downloading the official Kiri installer",
@@ -202,12 +224,12 @@ fn install_kiri(runner: &dyn Runner) -> Result<()> {
         run(
             runner,
             "env",
-            &["KIRI_LITE=1", "bash", &script_path],
+            &["KIRI_LITE=1", "bash", script_path],
             "installing Kiri Lite with upstream checksum verification",
         )?;
         Ok(())
     })();
-    let _ = std::fs::remove_file(&script);
+    let _ = std::fs::remove_dir_all(&temporary_directory);
     result
 }
 
