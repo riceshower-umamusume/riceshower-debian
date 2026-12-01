@@ -5,7 +5,6 @@ pub fn compare(left: &str, right: &str) -> Result<Ordering> {
     Ok(parse_lenient(left)?.cmp(&parse_lenient(right)?))
 }
 
-// pkg-config versions can carry suffixes such as 8.24.0-rc2 or 1.0~rc1.
 fn parse_lenient(value: &str) -> Result<Vec<u64>> {
     let numeric: String = value
         .chars()
