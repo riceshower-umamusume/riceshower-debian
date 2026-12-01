@@ -198,13 +198,11 @@ pub fn load(directory: &Path) -> Result<Vec<AppManifest>> {
             && (app.github_release_api.as_deref()
                 != Some("https://api.github.com/repos/anomalyco/opencode/releases?per_page=30")
                 || !["amd64", "arm64"].iter().all(|arch| {
-                    app.github_deb_assets
-                        .get(*arch)
-                        .is_some_and(|name| {
-                            name.starts_with("opencode-desktop-linux-")
-                                && name.ends_with(".deb")
-                                && !name.contains('/')
-                        })
+                    app.github_deb_assets.get(*arch).is_some_and(|name| {
+                        name.starts_with("opencode-desktop-linux-")
+                            && name.ends_with(".deb")
+                            && !name.contains('/')
+                    })
                 }))
         {
             bail!(
@@ -428,7 +426,15 @@ fn install_github_deb(
     let release = run(
         runner,
         "curl",
-        &["-fsSL", "--retry", "3", "--proto", "=https", "--tlsv1.2", api],
+        &[
+            "-fsSL",
+            "--retry",
+            "3",
+            "--proto",
+            "=https",
+            "--tlsv1.2",
+            api,
+        ],
         "fetching latest OpenCode Desktop release metadata",
     )?;
     let parser = "import json,sys; rs=json.load(sys.stdin); rs=sorted((r for r in rs if not r.get('draft') and not r.get('prerelease')),key=lambda r:r.get('published_at',''),reverse=True); pair=next(((r,a) for r in rs for a in r.get('assets',[]) if a.get('name')==sys.argv[1] and a.get('digest','').startswith('sha256:') and a.get('browser_download_url','').startswith('https://github.com/anomalyco/opencode/releases/download/')),None); sys.exit('release asset or SHA256 digest unavailable') if pair is None else print(pair[0].get('tag_name','')+'\\n'+pair[1]['browser_download_url']+'\\n'+pair[1]['digest'][7:])";
