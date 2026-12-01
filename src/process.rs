@@ -344,7 +344,7 @@ mod tests {
 
     #[test]
     fn stdin_runner_drains_child_output_while_writing_large_input() {
-        let input = "x".repeat(1024 * 1024);
+        let input = "x".repeat(8 * 1024 * 1024);
         let (sender, receiver) = mpsc::channel();
         thread::spawn(move || {
             let result = SystemRunner.run_with_stdin("cat", &[], &input);
@@ -356,7 +356,7 @@ mod tests {
             .expect("run_with_stdin deadlocked while the child filled its stdout pipe")
             .unwrap();
         assert!(output.success);
-        assert_eq!(output.stdout.len(), 1024 * 1024);
+        assert_eq!(output.stdout.len(), 8 * 1024 * 1024);
     }
 
     #[test]
@@ -364,7 +364,7 @@ mod tests {
         let output = SystemRunner
             .run_with_timeout(
                 "sh",
-                &["-c", "head -c 1048576 /dev/zero"],
+                &["-c", "head -c 8388608 /dev/zero"],
                 Duration::from_secs(5),
             )
             .unwrap();
