@@ -54,10 +54,13 @@ fn write_apt_source_atomically(
     expected: &str,
     updated: &str,
 ) -> Result<()> {
-    let metadata = fs::symlink_metadata(path)
-        .with_context(|| format!("inspecting {}", path.display()))?;
+    let metadata =
+        fs::symlink_metadata(path).with_context(|| format!("inspecting {}", path.display()))?;
     if !metadata.file_type().is_file() {
-        anyhow::bail!("refusing to replace non-regular APT source path {}", path.display());
+        anyhow::bail!(
+            "refusing to replace non-regular APT source path {}",
+            path.display()
+        );
     }
     if fs::read_to_string(path)? != expected {
         anyhow::bail!(
@@ -589,7 +592,8 @@ mod tests {
 
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("debian.sources");
-        let original = "Types: deb\nURIs: https://deb.debian.org/debian\nSuites: sid\nComponents: main\n";
+        let original =
+            "Types: deb\nURIs: https://deb.debian.org/debian\nSuites: sid\nComponents: main\n";
         let updated = "Types: deb\nURIs: https://deb.debian.org/debian\nSuites: sid\nComponents: main contrib\n";
         fs::write(&path, original).unwrap();
         fs::set_permissions(&path, fs::Permissions::from_mode(0o640)).unwrap();
