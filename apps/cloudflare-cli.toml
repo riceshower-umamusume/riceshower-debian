@@ -1,0 +1,8 @@
+id = "cloudflare-cli"
+name = "Cloudflare cf CLI"
+kind = "npm_global"
+repo = "https://developers.cloudflare.com/cf/"
+npm_package = "cf"
+min_node_major = 22
+verify_command = ["cf", "--version"]
+notes = "Official Cloudflare cf CLI installed from the npm package named cf into the user's ~/.local prefix. Requires Node.js 22 or newer. Does not install Wrangler or cloudflared and does not authenticate automatically."
