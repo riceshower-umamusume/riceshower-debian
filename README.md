@@ -225,8 +225,8 @@ Các dependency riêng không được cài đè vào `/usr`. Debian testing và
 Cài OpenCode Desktop riêng sau khi clone repo:
 
 ```bash
-./scripts/install-opencode-desktop.sh --dry-run
-./scripts/install-opencode-desktop.sh
+sh scripts/install-opencode-desktop.sh --dry-run
+sh scripts/install-opencode-desktop.sh
 ```
 
 Hoặc chọn **OpenCode Desktop** trong bước Optional applications của Wizard. Bản cài tải `.deb` Desktop mới nhất từ endpoint chính thức opencode.ai, kiểm tra package name, version và architecture bằng `dpkg-deb`, rồi dùng APT để xử lý dependencies. Desktop hiện là bản beta theo trang phát hành chính thức.
