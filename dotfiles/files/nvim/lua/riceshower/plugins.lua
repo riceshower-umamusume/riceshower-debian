@@ -1,8 +1,7 @@
 local modern_lsp = vim.fn.has("nvim-0.11") == 1
 local treesitter_branch = vim.fn.has("nvim-0.12") == 1 and "main" or "master"
 local lsp_version = modern_lsp and "2.*" or "1.*"
-local mason_repo = modern_lsp and "mason-org/mason.nvim" or "williamboman/mason.nvim"
-local mason_lspconfig_repo = modern_lsp and "mason-org/mason-lspconfig.nvim" or "williamboman/mason-lspconfig.nvim"
+local mason_version = modern_lsp and "2.*" or "1.*"
 local parsers = {
   "bash",
   "c",
@@ -32,6 +31,21 @@ return {
     end,
   },
   {
+    "folke/snacks.nvim",
+    priority = 1000,
+    lazy = false,
+    opts = {
+      bigfile = { enabled = true },
+      dashboard = { enabled = true },
+      input = { enabled = true },
+      notifier = { enabled = true, timeout = 3000 },
+      picker = { enabled = true },
+      quickfile = { enabled = true },
+      zen = { enabled = true },
+      words = { enabled = true },
+    },
+  },
+  {
     "nvim-treesitter/nvim-treesitter",
     branch = treesitter_branch,
     build = ":TSUpdate",
@@ -43,22 +57,7 @@ return {
         require("nvim-treesitter").setup()
         require("nvim-treesitter").install(parsers)
         vim.api.nvim_create_autocmd("FileType", {
-          pattern = {
-            "sh",
-            "c",
-            "diff",
-            "html",
-            "json",
-            "lua",
-            "markdown",
-            "python",
-            "query",
-            "rust",
-            "toml",
-            "vim",
-            "vimdoc",
-            "yaml",
-          },
+          pattern = parsers,
           callback = function()
             pcall(vim.treesitter.start)
           end,
@@ -74,15 +73,14 @@ return {
   },
   {
     "mason-org/mason.nvim",
-    version = lsp_version,
+    version = mason_version,
     opts = {},
   },
   {
     "neovim/nvim-lspconfig",
     version = lsp_version,
     dependencies = {
-      { mason_repo, version = lsp_version },
-      { mason_lspconfig_repo, version = lsp_version },
+      { "mason-org/mason-lspconfig.nvim", version = lsp_version },
       "saghen/blink.cmp",
     },
     config = function()
@@ -102,27 +100,6 @@ return {
       sources = { default = { "lsp", "path", "snippets", "buffer" } },
       signature = { enabled = true },
       fuzzy = { implementation = "lua" },
-    },
-  },
-  {
-    "folke/snacks.nvim",
-    priority = 1000,
-    lazy = false,
-    opts = {
-      bigfile = { enabled = true },
-      explorer = { enabled = true },
-      indent = { enabled = true },
-      input = { enabled = true },
-      notifier = { enabled = true },
-      picker = {
-        enabled = true,
-        sources = {
-          files = { cmd = "fdfind" },
-        },
-      },
-      quickfile = { enabled = true },
-      scope = { enabled = true },
-      words = { enabled = true },
     },
   },
   {
@@ -151,7 +128,7 @@ return {
   },
   {
     "WhoIsSethDaniel/mason-tool-installer.nvim",
-    dependencies = { { mason_repo, version = lsp_version } },
+    dependencies = { { "mason-org/mason.nvim", version = mason_version } },
     opts = {
       ensure_installed = { "stylua", "black", "prettier", "shfmt" },
       auto_update = false,
@@ -193,8 +170,8 @@ return {
       require("mini.surround").setup()
       require("mini.pairs").setup()
       require("mini.icons").setup()
-      require("mini.statusline").setup({ use_icons = false })
-      require("mini.indentscope").setup({ symbol = "│" })
+      require("mini.statusline").setup()
+      require("mini.indentscope").setup()
     end,
   },
   {
