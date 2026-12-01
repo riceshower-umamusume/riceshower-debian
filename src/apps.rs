@@ -1241,4 +1241,175 @@ mod tests {
         fs::write(dir.path().join("apt.toml"),"id='apt-app'\nname='APT app'\nkind='apt'\nrepo='https://example.invalid'\npackages=['pkg']\n").unwrap();
         assert_eq!(load(dir.path()).unwrap()[0].kind, "apt");
     }
+    struct AptTransactionRunner {
+        calls: std::cell::RefCell<Vec<String>>,
+        fail_update: bool,
+    }
+
+    impl AptTransactionRunner {
+        fn new(fail_update: bool) -> Self {
+            Self {
+                calls: std::cell::RefCell::new(Vec::new()),
+                fail_update,
+            }
+        }
+    }
+
+    impl Runner for AptTransactionRunner {
+        fn run(&self, program: &str, args: &[&str]) -> Result<crate::process::CommandOutput> {
+            self.calls.borrow_mut().push(
+                std::iter::once(program)
+                    .chain(args.iter().copied())
+                    .collect::<Vec<_>>()
+                    .join(" "),
+            );
+            let is_update = program == "sudo"
+                && args.windows(2).any(|pair| pair == ["apt-get", "update"]);
+            let output = if program == "dpkg-query" {
+                crate::process::CommandOutput {
+                    success: false,
+                    code: Some(1),
+                    stdout: String::new(),
+                    stderr: "package is not installed".into(),
+                }
+            } else if program == "sudo"
+                && args.first() == Some(&"--")
+                && args.get(1) == Some(&"mktemp")
+            {
+                crate::process::CommandOutput {
+                    success: true,
+                    code: Some(0),
+                    stdout: "/var/tmp/noctalia-app-demo.test\n".into(),
+                    stderr: String::new(),
+                }
+            } else if program == "sudo"
+                && args.first() == Some(&"--")
+                && args.get(1) == Some(&"sh")
+            {
+                crate::process::CommandOutput {
+                    success: true,
+                    code: Some(0),
+                    stdout: String::new(),
+                    stderr: String::new(),
+                }
+            } else if is_update && self.fail_update {
+                crate::process::CommandOutput {
+                    success: false,
+                    code: Some(100),
+                    stdout: String::new(),
+                    stderr: "simulated apt update failure".into(),
+                }
+            } else {
+                crate::process::CommandOutput {
+                    success: true,
+                    code: Some(0),
+                    stdout: String::new(),
+                    stderr: String::new(),
+                }
+            };
+            Ok(output)
+        }
+
+        fn run_with_stdin(
+            &self,
+            program: &str,
+            args: &[&str],
+            _input: &str,
+        ) -> Result<crate::process::CommandOutput> {
+            self.calls.borrow_mut().push(
+                std::iter::once(program)
+                    .chain(args.iter().copied())
+                    .collect::<Vec<_>>()
+                    .join(" "),
+            );
+            Ok(crate::process::CommandOutput {
+                success: true,
+                code: Some(0),
+                stdout: String::new(),
+                stderr: String::new(),
+            })
+        }
+    }
+
+    fn apt_transaction_app() -> AppManifest {
+        AppManifest {
+            id: "demo".into(),
+            name: "Demo".into(),
+            kind: "apt".into(),
+            repo: String::new(),
+            packages: vec!["example-cli".into()],
+            packages_by_arch: BTreeMap::new(),
+            apt_source: Some("deb [arch=amd64] https://example.invalid/debian stable main".into()),
+            apt_key_file: Some("demo.gpg".into()),
+            source_url: None,
+            git_ref: None,
+            git_commit: None,
+            build_command: Vec::new(),
+            install_command: Vec::new(),
+            cargo_package: None,
+            cargo_bin: None,
+            flatpak_ref: None,
+            flatpak_remote: None,
+            appimage_url: None,
+            appimage_sha256: None,
+            appimage_url_by_arch: BTreeMap::new(),
+            installer_url: None,
+            installer_args: Vec::new(),
+            deb_url_by_arch: BTreeMap::new(),
+            npm_package: None,
+            min_node_major: None,
+            verify_command: Vec::new(),
+            notes: None,
+        }
+    }
+
+    #[test]
+    fn apt_source_update_failure_restores_repository_files_and_purges_new_packages() {
+        let directory = tempfile::tempdir().unwrap();
+        fs::write(directory.path().join("demo.gpg"), b"test key").unwrap();
+        let runner = AptTransactionRunner::new(true);
+
+        let error = install_apt(
+            directory.path(),
+            &apt_transaction_app(),
+            "amd64",
+            false,
+            &runner,
+        )
+        .unwrap_err();
+
+        assert!(format!("{error:#}").contains("simulated apt update failure"));
+        let calls = runner.calls.borrow();
+        assert!(calls.iter().any(|call| {
+            call == "sudo -- apt-get purge -y -- example-cli"
+        }));
+        assert!(calls.iter().any(|call| {
+            call == "sudo -- rm -f -- /etc/apt/sources.list.d/noctalia-demo.list"
+        }));
+        assert!(calls.iter().any(|call| {
+            call == "sudo -- rm -f -- /etc/apt/keyrings/demo.gpg"
+        }));
+        assert!(calls.iter().any(|call| {
+            call == "sudo -- rm -rf -- /var/tmp/noctalia-app-demo.test"
+        }));
+    }
+
+    #[test]
+    fn apt_key_is_validated_before_any_system_mutation() {
+        let directory = tempfile::tempdir().unwrap();
+        let runner = AptTransactionRunner::new(false);
+
+        let error = install_apt(
+            directory.path(),
+            &apt_transaction_app(),
+            "amd64",
+            false,
+            &runner,
+        )
+        .unwrap_err();
+
+        assert!(error.to_string().contains("APT key file does not exist"));
+        assert!(runner.calls.borrow().is_empty());
+    }
+
 }
