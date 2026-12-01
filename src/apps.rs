@@ -43,6 +43,8 @@ pub struct AppManifest {
     #[serde(default)]
     pub appimage_sha256: Option<String>,
     #[serde(default)]
+    pub deb_url_by_arch: BTreeMap<String, String>,
+    #[serde(default)]
     pub notes: Option<String>,
 }
 
@@ -159,6 +161,20 @@ pub fn load(directory: &Path) -> Result<Vec<AppManifest>> {
         {
             bail!(
                 "app '{}' requires a valid 64-character appimage_sha256",
+                app.id
+            );
+        }
+        if app.kind == "desktop_deb"
+            && !["amd64", "arm64"].iter().all(|arch| {
+                app.deb_url_by_arch.get(*arch).is_some_and(|url| {
+                    url == &format!(
+                        "https://opencode.ai/update/api/latest/desktop/opencode/opencode-desktop-linux-{arch}.deb"
+                    )
+                })
+            })
+        {
+            bail!(
+                "desktop app '{}' requires official OpenCode .deb URLs for amd64 and arm64",
                 app.id
             );
         }
@@ -394,7 +410,7 @@ fn install_desktop_deb(
     fs::create_dir(&temp_dir)?;
     let result = (|| -> Result<String> {
         let package = temp_dir.join(format!("opencode-desktop-{arch}.deb"));
-        let package_path = package.to_str().context("invalid temporary Debian package path")?;
+        let package_path = package\n            .to_str()\n            .context("invalid temporary Debian package path")?;
         run(
             runner,
             "curl",
