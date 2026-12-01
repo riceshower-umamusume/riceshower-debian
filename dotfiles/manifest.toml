@@ -26,6 +26,31 @@ source = "starship/starship.toml"
 target = ".config/starship.toml"
 
 [[files]]
+id = "neovim-init"
+source = "nvim/init.lua"
+target = ".config/nvim/init.lua"
+
+[[files]]
+id = "neovim-options"
+source = "nvim/lua/riceshower/options.lua"
+target = ".config/nvim/lua/riceshower/options.lua"
+
+[[files]]
+id = "neovim-keymaps"
+source = "nvim/lua/riceshower/keymaps.lua"
+target = ".config/nvim/lua/riceshower/keymaps.lua"
+
+[[files]]
+id = "neovim-plugins"
+source = "nvim/lua/riceshower/plugins.lua"
+target = ".config/nvim/lua/riceshower/plugins.lua"
+
+[[files]]
+id = "neovim-lsp"
+source = "nvim/lua/riceshower/lsp.lua"
+target = ".config/nvim/lua/riceshower/lsp.lua"
+
+[[files]]
 id = "gaming-environment"
 source = "environment.d/90-gaming.conf"
 target = ".config/environment.d/90-gaming.conf"
