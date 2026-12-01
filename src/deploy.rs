@@ -159,7 +159,7 @@ impl DeployWriter for SudoWriter<'_> {
         let content = std::str::from_utf8(content).context("non-UTF-8 state content")?;
         let output = self
             .runner
-            .run("mktemp", &["--tmpdir", parent, ".noctalia-state.XXXXXX"])?;
+            .run("mktemp", &["-p", parent, ".noctalia-state.XXXXXX"])?;
         if !output.success {
             let details = if output.stderr.trim().is_empty() {
                 output.stdout.trim()
@@ -1170,7 +1170,7 @@ mod sudo_writer_tests {
 
         let calls = runner.calls.borrow();
         assert!(calls.iter().any(|call| {
-            call == "mktemp --tmpdir /var/lib/noctalia-setup .noctalia-state.XXXXXX"
+            call == "mktemp -p /var/lib/noctalia-setup .noctalia-state.XXXXXX"
         }));
         assert!(calls
             .iter()
