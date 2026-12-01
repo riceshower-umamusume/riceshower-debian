@@ -114,12 +114,10 @@ impl Runner for SystemRunner {
             .stderr(Stdio::piped())
             .spawn()
             .with_context(|| format!("starting {program}"))?;
-        let stdout_reader = spawn_pipe_reader(
-            child.stdout.take().context("capturing subprocess stdout")?,
-        );
-        let stderr_reader = spawn_pipe_reader(
-            child.stderr.take().context("capturing subprocess stderr")?,
-        );
+        let stdout_reader =
+            spawn_pipe_reader(child.stdout.take().context("capturing subprocess stdout")?);
+        let stderr_reader =
+            spawn_pipe_reader(child.stderr.take().context("capturing subprocess stderr")?);
         let write_result = if let Some(mut stdin) = child.stdin.take() {
             stdin
                 .write_all(input.as_bytes())
