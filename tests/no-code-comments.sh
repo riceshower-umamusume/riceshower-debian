@@ -11,10 +11,10 @@ check_file() {
             pattern='^[[:space:]]*(//|/\*|\*/|\*[[:space:]])'
             ;;
         *.sh|install.sh|scripts/riceshower-dns-egress|scripts/riceshower-dns-monitor|dotfiles/files/shell/*)
-            pattern='^[[:space:]]*#[^!]'
+            pattern='(^|[[:space:]])#[^!]'
             ;;
         *.toml|*.yml|*.yaml)
-            pattern='^[[:space:]]*#'
+            pattern='(^|[[:space:]])#'
             ;;
         *)
             return
