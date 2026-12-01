@@ -1,5 +1,5 @@
 use anyhow::{Context, Result};
-use std::io::Write;
+use std::io::{Read, Write};
 use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -19,9 +19,62 @@ pub trait Runner {
         &self,
         program: &str,
         args: &[&str],
-        _timeout: Duration,
+        timeout: Duration,
     ) -> Result<CommandOutput> {
-        self.run(program, args)
+        let mut command = Command::new(program);
+        command
+            .args(args)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            command.process_group(0);
+        }
+        let mut child = command
+            .spawn()
+            .with_context(|| format!("starting {program}"))?;
+        let stdout_reader = spawn_pipe_reader(
+            child.stdout.take().context("capturing subprocess stdout")?,
+        );
+        let stderr_reader = spawn_pipe_reader(
+            child.stderr.take().context("capturing subprocess stderr")?,
+        );
+        let started = Instant::now();
+        loop {
+            if let Some(status) = child.try_wait()? {
+                let stdout = collect_pipe_reader(stdout_reader, "stdout")?;
+                let stderr = collect_pipe_reader(stderr_reader, "stderr")?;
+                return Ok(command_output_parts(status, stdout, stderr));
+            }
+            if started.elapsed() >= timeout {
+                #[cfg(unix)]
+                unsafe {
+                    libc::kill(-(child.id() as i32), libc::SIGKILL);
+                }
+                #[cfg(not(unix))]
+                {
+                    let _ = child.kill();
+                }
+                let status = child
+                    .wait()
+                    .with_context(|| format!("reaping timed-out {program}"))?;
+                let stdout = collect_pipe_reader(stdout_reader, "stdout")?;
+                let stderr = collect_pipe_reader(stderr_reader, "stderr")?;
+                let mut result = command_output_parts(status, stdout, stderr);
+                let details = result.stderr.trim();
+                result.stderr = if details.is_empty() {
+                    format!("timed out after {}s", timeout.as_secs())
+                } else {
+                    format!("timed out after {}s; {details}", timeout.as_secs())
+                };
+                result.stdout.clear();
+                result.success = false;
+                result.code = None;
+                return Ok(result);
+            }
+            thread::sleep(Duration::from_millis(50));
+        }
     }
 
     fn run_streaming(
@@ -63,15 +116,26 @@ impl Runner for SystemRunner {
             .stderr(Stdio::piped())
             .spawn()
             .with_context(|| format!("starting {program}"))?;
-        if let Some(mut stdin) = child.stdin.take() {
+        let stdout_reader = spawn_pipe_reader(
+            child.stdout.take().context("capturing subprocess stdout")?,
+        );
+        let stderr_reader = spawn_pipe_reader(
+            child.stderr.take().context("capturing subprocess stderr")?,
+        );
+        let write_result = if let Some(mut stdin) = child.stdin.take() {
             stdin
                 .write_all(input.as_bytes())
-                .with_context(|| format!("writing stdin for {program}"))?;
-        }
-        let output = child
-            .wait_with_output()
+                .with_context(|| format!("writing stdin for {program}"))
+        } else {
+            Ok(())
+        };
+        let status = child
+            .wait()
             .with_context(|| format!("waiting for {program}"))?;
-        Ok(command_output(output))
+        let stdout = collect_pipe_reader(stdout_reader, "stdout")?;
+        let stderr = collect_pipe_reader(stderr_reader, "stderr")?;
+        write_result?;
+        Ok(command_output_parts(status, stdout, stderr))
     }
 
     fn run_with_timeout(
@@ -174,6 +238,40 @@ impl Runner for SystemRunner {
             }
             thread::sleep(Duration::from_millis(50));
         }
+    }
+}
+
+fn spawn_pipe_reader<R>(mut pipe: R) -> thread::JoinHandle<std::io::Result<Vec<u8>>>
+where
+    R: Read + Send + 'static,
+{
+    thread::spawn(move || {
+        let mut output = Vec::new();
+        pipe.read_to_end(&mut output)?;
+        Ok(output)
+    })
+}
+
+fn collect_pipe_reader(
+    reader: thread::JoinHandle<std::io::Result<Vec<u8>>>,
+    stream: &str,
+) -> Result<Vec<u8>> {
+    reader
+        .join()
+        .map_err(|_| anyhow::anyhow!("{stream} reader thread panicked"))?
+        .with_context(|| format!("reading subprocess {stream}"))
+}
+
+fn command_output_parts(
+    status: std::process::ExitStatus,
+    stdout: Vec<u8>,
+    stderr: Vec<u8>,
+) -> CommandOutput {
+    CommandOutput {
+        success: status.success(),
+        code: status.code(),
+        stdout: String::from_utf8_lossy(&stdout).into_owned(),
+        stderr: String::from_utf8_lossy(&stderr).into_owned(),
     }
 }
 
