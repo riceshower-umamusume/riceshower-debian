@@ -253,29 +253,44 @@ pub(super) fn install_plan(
     println!("installing host packages...");
     let newly_installed_packages = deploy::install_packages(distro, &packages, &sudo)?;
 
-    crate::package_managers::install(
-        &[crate::package_managers::ManagerId::Apt],
-        false,
-        &SystemRunner,
-    )?;
-
     let mut tracked_packages = previous_packages;
     tracked_packages.extend(newly_installed_packages);
     tracked_packages.sort();
     tracked_packages.dedup();
+    let state_path = state::state_path();
     let state_writer = deploy::SudoWriter { runner: &sudo };
+
+    // Persist host packages before optional manager setup can fail.
     deploy::deploy_components(
         Path::new("/"),
         &[],
         &tracked_packages,
         &distro.id,
-        &state::state_path(),
+        &state_path,
         &state_writer,
         false,
     )?;
     if package_tracking_safe {
-        deploy::mark_package_ownership_tracked(&state::state_path(), &sudo)?;
+        deploy::mark_package_ownership_tracked(&state_path, &sudo)?;
     }
+
+    crate::package_managers::install_with_package_callback(
+        &[crate::package_managers::ManagerId::Apt],
+        false,
+        &SystemRunner,
+        |manager_packages| {
+            deploy::record_new_packages(
+                &state_path,
+                manager_packages,
+                &distro.id,
+                &state_writer,
+            )?;
+            tracked_packages.extend(manager_packages.iter().cloned());
+            tracked_packages.sort();
+            tracked_packages.dedup();
+            Ok(())
+        },
+    )?;
     let report = preflight::check(manifest, distro, &resolved.components, &SystemRunner)?;
     report.print();
     if report.has_blocking() {
