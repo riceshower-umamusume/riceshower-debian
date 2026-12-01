@@ -1,0 +1,7 @@
+id = "gh-cli"
+name = "GitHub CLI"
+kind = "apt"
+repo = "https://cli.github.com/"
+packages = ["gh"]
+verify_command = ["gh", "--version"]
+notes = "GitHub's official CLI packaged by Debian. Uses the configured Debian APT sources; does not add a third-party APT repository or authenticate automatically."
