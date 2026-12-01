@@ -424,6 +424,28 @@ fn matches_staged_file(path: &Path, staged: &crate::build::StagedFile) -> Result
     Ok(digest == staged.sha256)
 }
 
+pub fn record_new_packages(
+    state_path: &Path,
+    packages: &[String],
+    writer: &dyn DeployWriter,
+) -> Result<()> {
+    if packages.is_empty() {
+        return Ok(());
+    }
+    let mut saved = state::load(state_path)?.unwrap_or_default();
+    let previous_len = saved.packages.len();
+    saved.packages.extend(packages.iter().cloned());
+    saved.packages.sort();
+    saved.packages.dedup();
+    if saved.packages.len() == previous_len {
+        return Ok(());
+    }
+    let content = toml::to_string_pretty(&saved).context("serializing package ownership state")?;
+    writer
+        .write_file(state_path, content.as_bytes(), 0o644)
+        .with_context(|| format!("recording new package ownership in {}", state_path.display()))
+}
+
 pub fn mark_package_ownership_tracked(state_path: &Path, runner: &dyn Runner) -> Result<()> {
     let mut saved = state::load(state_path)?.unwrap_or_default();
     saved.package_ownership_tracked = true;
@@ -551,6 +573,43 @@ mod tests {
                 files: vec![file("usr/local/bin/tool")],
             },
         }
+    }
+
+    #[test]
+    fn record_new_packages_merges_without_changing_existing_ownership_metadata() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("state.toml");
+        let mut original = state::State {
+            schema: 1,
+            distro: "debian-sid".into(),
+            packages: vec!["curl".into()],
+            profiles: vec!["terminal".into()],
+            package_ownership_tracked: true,
+            ..state::State::default()
+        };
+        original.components.insert(
+            "umbriel".into(),
+            InstalledComponent {
+                commit: "a".repeat(40),
+                method: "source".into(),
+                files: vec!["/usr/local/bin/umbriel".into()],
+                file_hashes: Default::default(),
+            },
+        );
+        state::save(&path, &original).unwrap();
+
+        record_new_packages(
+            &path,
+            &["nodejs".into(), "npm".into(), "nodejs".into()],
+            &DirectWriter,
+        )
+        .unwrap();
+
+        let saved = state::load(&path).unwrap().unwrap();
+        assert_eq!(saved.packages, vec!["curl", "nodejs", "npm"]);
+        assert_eq!(saved.profiles, vec!["terminal"]);
+        assert!(saved.package_ownership_tracked);
+        assert!(saved.components.contains_key("umbriel"));
     }
 
     #[test]
