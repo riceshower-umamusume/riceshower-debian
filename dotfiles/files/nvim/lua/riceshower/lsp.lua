@@ -9,9 +9,6 @@ local servers = {
   "pyright",
 }
 
-function MISSING_PLACEHOLDER()
-end
-
 local function on_attach(_, bufnr)
   local map = function(lhs, rhs, description)
     vim.keymap.set("n", lhs, rhs, { buffer = bufnr, desc = description })
