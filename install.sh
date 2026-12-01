@@ -30,9 +30,13 @@ if [[ -n $CARGO && -f "$ROOT/Cargo.toml" ]]; then
     --manifest-dir "$ROOT/manifest" --dotfiles-dir "$ROOT/dotfiles" --profiles-dir "$ROOT/profiles" --apps-dir "$ROOT/apps" "$@"
 fi
 
-if [[ -x "$ROOT/target/release/noctalia-setup" ]]; then
-  printf 'Warning: Cargo is unavailable; using the existing release binary, which may not match the checked-out source.\n' >&2
-  exec "$ROOT/target/release/noctalia-setup" --manifest-dir "$ROOT/manifest" --dotfiles-dir "$ROOT/dotfiles" --profiles-dir "$ROOT/profiles" --apps-dir "$ROOT/apps" "$@"
+BINARY="$ROOT/noctalia-setup"
+if [[ ! -x $BINARY ]]; then
+  BINARY="$ROOT/target/release/noctalia-setup"
+fi
+if [[ -x $BINARY ]]; then
+  printf 'Warning: using the bundled release binary; it may not match a modified source checkout.\n' >&2
+  exec "$BINARY" --manifest-dir "$ROOT/manifest" --dotfiles-dir "$ROOT/dotfiles" --profiles-dir "$ROOT/profiles" --apps-dir "$ROOT/apps" "$@"
 fi
 
 printf 'No noctalia-setup binary and no cargo found.\n' >&2
