@@ -230,7 +230,49 @@ fn install_kiri(runner: &dyn Runner) -> Result<()> {
     result
 }
 
+fn rollback_failed_apt_install(
+    runner: &dyn Runner,
+    packages: &[String],
+    original: anyhow::Error,
+) -> anyhow::Error {
+    if packages.is_empty() {
+        return original;
+    }
+    let mut args = vec!["--", "apt-get", "purge", "-y", "--"];
+    args.extend(packages.iter().map(String::as_str));
+    match runner.run("sudo", &args) {
+        Ok(output) if output.success => anyhow::anyhow!(
+            "{original:#}; rolled back newly installed package-manager dependencies: {}",
+            packages.join(", ")
+        ),
+        Ok(output) => {
+            let details = if output.stderr.trim().is_empty() {
+                output.stdout.trim()
+            } else {
+                output.stderr.trim()
+            };
+            anyhow::anyhow!(
+                "{original:#}; package rollback failed: {details}. Manually inspect: {}",
+                packages.join(", ")
+            )
+        }
+        Err(error) => anyhow::anyhow!(
+            "{original:#}; package rollback command could not run: {error:#}. Manually inspect: {}",
+            packages.join(", ")
+        ),
+    }
+}
+
 pub fn install(requested: &[ManagerId], dry_run: bool, runner: &dyn Runner) -> Result<()> {
+    install_with_package_callback(requested, dry_run, runner, |_| Ok(()))
+}
+
+pub fn install_with_package_callback(
+    requested: &[ManagerId],
+    dry_run: bool,
+    runner: &dyn Runner,
+    record_packages: impl FnOnce(&[String]) -> Result<()>,
+) -> Result<()> {
     let plan = install_plan(requested)?;
     let packages = plan
         .iter()
@@ -261,7 +303,7 @@ pub fn install(requested: &[ManagerId], dry_run: bool, runner: &dyn Runner) -> R
             continue;
         }
         if !package_installed(runner, package)? {
-            missing.push(package);
+            missing.push(package.to_string());
         }
     }
     if !missing.is_empty() {
@@ -272,13 +314,20 @@ pub fn install(requested: &[ManagerId], dry_run: bool, runner: &dyn Runner) -> R
             "refreshing Debian package indexes",
         )?;
         let mut args = vec!["--", "apt-get", "install", "-y", "--no-install-recommends"];
-        args.extend(missing.iter().copied());
-        run(
+        args.extend(missing.iter().map(String::as_str));
+        if let Err(error) = run(
             runner,
             "sudo",
             &args,
             "installing package manager dependencies",
-        )?;
+        ) {
+            return Err(rollback_failed_apt_install(runner, &missing, error));
+        }
+    }
+
+    if let Err(error) = record_packages(&missing) {
+        return Err(rollback_failed_apt_install(runner, &missing, error)
+            .context("recording package-manager dependency ownership"));
     }
 
     for action in plan {
