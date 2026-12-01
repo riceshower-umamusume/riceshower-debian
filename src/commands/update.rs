@@ -10,6 +10,7 @@ pub(super) fn update_plan(
     manifest: &Manifest,
     distro: &DistroManifest,
     os: &BTreeMap<String, String>,
+    requested: &[String],
     dry_run: bool,
     latest: bool,
     no_greeter: bool,
