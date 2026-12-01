@@ -1130,9 +1130,9 @@ mod sudo_writer_tests {
         assert!(calls.iter().any(|call| {
             call == "mktemp --tmpdir /var/lib/noctalia-setup .noctalia-state.XXXXXX"
         }));
-        assert!(calls.iter().any(|call| {
-            call == "chmod 640 -- /var/lib/noctalia-setup/.noctalia-state.test"
-        }));
+        assert!(calls
+            .iter()
+            .any(|call| { call == "chmod 640 -- /var/lib/noctalia-setup/.noctalia-state.test" }));
         assert!(calls.iter().any(|call| {
             call == "mv -fT -- /var/lib/noctalia-setup/.noctalia-state.test /var/lib/noctalia-setup/state.toml"
         }));
@@ -1164,9 +1164,9 @@ mod sudo_writer_tests {
 
         assert!(format!("{error:#}").contains("simulated chmod failure"));
         let calls = runner.calls.borrow();
-        assert!(calls.iter().any(
-            |call| { call == "rm -f -- /var/lib/noctalia-setup/.noctalia-state.test" }
-        ));
+        assert!(calls
+            .iter()
+            .any(|call| { call == "rm -f -- /var/lib/noctalia-setup/.noctalia-state.test" }));
         assert!(!calls.iter().any(|call| call.starts_with("mv ")));
     }
 }
