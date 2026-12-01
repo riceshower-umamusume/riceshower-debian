@@ -507,7 +507,6 @@ mod tests {
         assert!(updated.contains("Suites: sid\nComponents: main\nEnabled: no\n"));
         assert!(updated.contains("Suites: sid-updates\nComponents: main contrib"));
     }
-}
 
     #[test]
     fn apt_source_replacement_preserves_mode_and_replaces_complete_content() {
@@ -545,3 +544,4 @@ mod tests {
         assert!(write_apt_source_atomically(&SystemRunner, &link, original, "changed").is_err());
         assert_eq!(fs::read_to_string(&target).unwrap(), original);
     }
+}
