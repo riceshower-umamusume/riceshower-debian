@@ -286,7 +286,7 @@ pub(super) fn install_plan(
     let private_env = if resolved.private_dependencies.is_empty() {
         Vec::new()
     } else {
-        private::environment()
+        private::environment_for_manifest(manifest)?
     };
     if !resolved.private_dependencies.is_empty() {
         private::build_all(manifest, &cache, &sudo)?;
