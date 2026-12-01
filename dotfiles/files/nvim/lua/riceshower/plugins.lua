@@ -1,6 +1,8 @@
 local modern_lsp = vim.fn.has("nvim-0.11") == 1
 local treesitter_branch = vim.fn.has("nvim-0.12") == 1 and "main" or "master"
 local lsp_version = modern_lsp and "2.*" or "1.*"
+local mason_repo = modern_lsp and "mason-org/mason.nvim" or "williamboman/mason.nvim"
+local mason_lspconfig_repo = modern_lsp and "mason-org/mason-lspconfig.nvim" or "williamboman/mason-lspconfig.nvim"
 local parsers = {
   "bash",
   "c",
@@ -41,7 +43,22 @@ return {
         require("nvim-treesitter").setup()
         require("nvim-treesitter").install(parsers)
         vim.api.nvim_create_autocmd("FileType", {
-          pattern = parsers,
+          pattern = {
+            "sh",
+            "c",
+            "diff",
+            "html",
+            "json",
+            "lua",
+            "markdown",
+            "python",
+            "query",
+            "rust",
+            "toml",
+            "vim",
+            "vimdoc",
+            "yaml",
+          },
           callback = function()
             pcall(vim.treesitter.start)
           end,
@@ -64,8 +81,8 @@ return {
     "neovim/nvim-lspconfig",
     version = lsp_version,
     dependencies = {
-      { "mason-org/mason.nvim", version = lsp_version },
-      { "mason-org/mason-lspconfig.nvim", version = lsp_version },
+      { mason_repo, version = lsp_version },
+      { mason_lspconfig_repo, version = lsp_version },
       "saghen/blink.cmp",
     },
     config = function()
@@ -121,7 +138,7 @@ return {
   },
   {
     "WhoIsSethDaniel/mason-tool-installer.nvim",
-    dependencies = { { "mason-org/mason.nvim", version = lsp_version } },
+    dependencies = { { mason_repo, version = lsp_version } },
     opts = {
       ensure_installed = { "stylua", "black", "prettier", "shfmt" },
       auto_update = false,
