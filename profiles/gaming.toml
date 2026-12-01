@@ -4,12 +4,10 @@ name = "Steam and gaming"
 packages = [
   "steam-installer",
   "steam-devices",
-  "gamescope",
   "mangohud",
   "gamemode",
   "lutris",
   "wine",
-  "winetricks",
   "vulkan-tools",
   "mesa-vulkan-drivers",
   "libvulkan1",
