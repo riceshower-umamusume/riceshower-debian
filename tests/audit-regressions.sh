@@ -29,7 +29,7 @@ grep -Fq 'grub_target_for(architecture.stdout.trim(), uefi)' src/boot.rs ||
 awk '
     /pub\\(super\\) fn install_plan/ { in_plan = 1 }
     in_plan && /if !options.yes/ { confirmation = NR }
-    in_plan && /system::prepare/ { prepare = NR; exit }
+    in_plan && /system::prepare\\(&profiles, &sudo, false\\)/ { prepare = NR; exit }
     END { if (!confirmation || !prepare || confirmation > prepare) exit 1 }
 ' src/commands/install.rs ||
     fail "install must require confirmation before changing APT sources or architectures"
