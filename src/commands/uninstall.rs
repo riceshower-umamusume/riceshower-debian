@@ -145,3 +145,29 @@ pub(super) fn uninstall_plan(distro: &DistroManifest, dry_run: bool, purge: bool
     println!("uninstall complete");
     Ok(())
 }
+
+#[cfg(test)]
+mod path_classification_tests {
+    use super::{is_tracked_directory, path_entry_exists};
+    use std::os::unix::fs::symlink;
+
+    #[test]
+    fn does_not_treat_a_symlink_to_a_directory_as_a_directory() {
+        let directory = tempfile::tempdir().unwrap();
+        let target = directory.path().join("target");
+        let link = directory.path().join("link");
+        std::fs::create_dir(&target).unwrap();
+        symlink(&target, &link).unwrap();
+
+        assert!(!is_tracked_directory(&link));
+        assert!(path_entry_exists(&link));
+    }
+
+    #[test]
+    fn missing_legacy_paths_are_not_preserved_as_unhashed_files() {
+        let directory = tempfile::tempdir().unwrap();
+        let missing = directory.path().join("already-removed");
+        assert!(!path_entry_exists(&missing));
+        assert!(!is_tracked_directory(&missing));
+    }
+}
