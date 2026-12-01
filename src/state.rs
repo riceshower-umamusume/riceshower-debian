@@ -17,6 +17,8 @@ pub struct State {
     #[serde(default)]
     pub packages: Vec<String>,
     #[serde(default)]
+    pub profiles: Vec<String>,
+    #[serde(default)]
     pub package_ownership_tracked: bool,
     #[serde(default)]
     pub updated_at: Option<String>,
