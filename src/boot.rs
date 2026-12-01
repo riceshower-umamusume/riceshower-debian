@@ -451,6 +451,55 @@ mod tests {
         );
     }
 
+    struct LsblkRunner {
+        success: bool,
+        output: &'static str,
+    }
+
+    impl Runner for LsblkRunner {
+        fn run(&self, program: &str, args: &[&str]) -> anyhow::Result<CommandOutput> {
+            assert_eq!(program, "lsblk");
+            assert!(args.contains(&"--output"));
+            Ok(CommandOutput {
+                success: self.success,
+                code: Some(if self.success { 0 } else { 1 }),
+                stdout: self.output.to_string(),
+                stderr: String::new(),
+            })
+        }
+
+        fn run_with_stdin(&self, _: &str, _: &[&str], _: &str) -> anyhow::Result<CommandOutput> {
+            anyhow::bail!("unexpected stdin")
+        }
+    }
+
+    #[test]
+    fn install_disk_validation_rejects_a_partition() {
+        let runner = LsblkRunner {
+            success: true,
+            output: "part",
+        };
+        assert!(super::validate_install_disk(&runner, Path::new("/dev/sda1")).is_err());
+    }
+
+    #[test]
+    fn install_disk_validation_rejects_a_non_device_path() {
+        let runner = LsblkRunner {
+            success: true,
+            output: "disk",
+        };
+        assert!(super::validate_install_disk(&runner, Path::new("/tmp/disk.img")).is_err());
+    }
+
+    #[test]
+    fn install_disk_validation_accepts_a_whole_disk() {
+        let runner = LsblkRunner {
+            success: true,
+            output: "disk",
+        };
+        assert!(super::validate_install_disk(&runner, Path::new("/dev/nvme0n1")).is_ok());
+    }
+
     use crate::process::{CommandOutput, Runner};
     use std::path::Path;
 
