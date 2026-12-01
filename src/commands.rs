@@ -135,21 +135,18 @@ pub fn run(cli: Cli) -> Result<()> {
             let no_greeter = !state::load(&state::state_path())?
                 .is_some_and(|saved| saved.components.contains_key("noctalia-greeter"));
             update_plan(&manifest, distro, &os, dry_run, latest, no_greeter)?;
-            if dry_run {
-                return Ok(());
-            }
             install_plan(
                 &manifest,
                 distro,
                 &os,
-                false,
+                dry_run,
                 &dotfiles_dir,
                 &profiles_dir,
                 InstallOptions {
                     requested: &[],
                     profiles: &profiles,
                     no_greeter,
-                    latest: false,
+                    latest,
                     yes,
                     cloudflare_dns: crate::dns::is_installed(),
                     zapret2: crate::zapret::is_installed(),
