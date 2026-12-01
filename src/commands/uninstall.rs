@@ -7,6 +7,14 @@ use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::Path;
 
+fn is_tracked_directory(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|metadata| metadata.file_type().is_dir())
+}
+
+fn path_entry_exists(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok()
+}
+
 pub(super) fn uninstall_plan(distro: &DistroManifest, dry_run: bool, purge: bool) -> Result<()> {
     let state_path = state::state_path();
     let saved = match state::load(&state_path)? {
@@ -33,7 +41,7 @@ pub(super) fn uninstall_plan(distro: &DistroManifest, dry_run: bool, purge: bool
                 .iter()
                 .map(|file| (file.clone(), component.file_hashes.get(file).cloned()))
         })
-        .filter(|(file, _)| !Path::new(file).is_dir())
+        .filter(|(file, _)| !is_tracked_directory(Path::new(file)))
         .collect();
     println!("uninstall plan");
     println!("  distro: {} ({})", distro.name, distro.id);
@@ -70,15 +78,17 @@ pub(super) fn uninstall_plan(distro: &DistroManifest, dry_run: bool, purge: bool
     let mut failures = Vec::new();
     let mut preserved = false;
     for (file, expected) in files {
+        let path = Path::new(&file);
+        let metadata = match fs::symlink_metadata(path) {
+            Ok(metadata) => metadata,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(error) => return Err(error.into()),
+        };
         let Some(expected) = expected else {
             preserved = true;
             continue;
         };
-        let path = Path::new(&file);
-        if !path.exists() && !path.symlink_metadata().is_ok() {
-            continue;
-        }
-        let actual = if path.symlink_metadata()?.file_type().is_symlink() {
+        let actual = if metadata.file_type().is_symlink() {
             let target = fs::read_link(path)?;
             format!("{:x}", Sha256::digest(target.to_string_lossy().as_bytes()))
         } else {
