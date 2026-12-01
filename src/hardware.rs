@@ -481,3 +481,38 @@ mod tests {
         assert!(toml.contains("mode = \"1920x1080@144\""));
     }
 }
+
+#[cfg(test)]
+mod multi_monitor_layout_tests {
+    use super::*;
+
+    #[test]
+    fn places_detected_monitors_side_by_side_without_overlapping() {
+        let hardware = Hardware {
+            gpu: GpuVendor::Intel,
+            gpu_devices: Vec::new(),
+            outputs: vec![
+                Output {
+                    connector: "DP-1".into(),
+                    modes: vec![Mode {
+                        width: 1920,
+                        height: 1080,
+                        refresh: 60.0,
+                    }],
+                },
+                Output {
+                    connector: "HDMI-A-1".into(),
+                    modes: vec![Mode {
+                        width: 1280,
+                        height: 1024,
+                        refresh: 60.0,
+                    }],
+                },
+            ],
+        };
+
+        let config = display_toml(&hardware);
+        assert!(config.contains("[output.DP-1]\nmode = \"1920x1080@60\"\nposition = [0, 0]"));
+        assert!(config.contains("[output.HDMI-A-1]\nmode = \"1280x1024@60\"\nposition = [1920, 0]"));
+    }
+}
