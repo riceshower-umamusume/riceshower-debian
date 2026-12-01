@@ -11,10 +11,23 @@ use std::path::Path;
 
 pub const PREFIX: &str = "/opt/noctalia/deps";
 
+fn debian_multiarch_triplet() -> String {
+    let triplet = match env::consts::ARCH {
+        "x86_64" => "x86_64-linux-gnu",
+        "aarch64" => "aarch64-linux-gnu",
+        "arm" => "arm-linux-gnueabihf",
+        "riscv64" => "riscv64-linux-gnu",
+        "powerpc64" => "powerpc64le-linux-gnu",
+        "s390x" => "s390x-linux-gnu",
+        other => return format!("{other}-linux-gnu"),
+    };
+    triplet.to_string()
+}
+
 pub fn environment() -> Vec<(String, String)> {
     let lib = format!("{PREFIX}/lib");
     let lib64 = format!("{PREFIX}/lib64");
-    let lib_arch = format!("{PREFIX}/lib/x86_64-linux-gnu");
+    let lib_arch = format!("{lib}/{}", debian_multiarch_triplet());
     let pkg_config = [
         format!("{lib}/pkgconfig"),
         format!("{lib64}/pkgconfig"),
@@ -34,7 +47,7 @@ pub fn environment() -> Vec<(String, String)> {
         ("CMAKE_PREFIX_PATH".to_string(), PREFIX.to_string()),
         (
             "LDFLAGS".to_string(),
-            format!("-Wl,-rpath,{PREFIX}/lib64:{PREFIX}/lib"),
+            format!("-Wl,-rpath,{lib_arch}:{lib64}:{lib}"),
         ),
     ]
 }
