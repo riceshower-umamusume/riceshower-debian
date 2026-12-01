@@ -1264,7 +1264,7 @@ mod tests {
                     .join(" "),
             );
             let is_app_install =
-                program == "sudo" && args.iter().any(|arg| *arg == "--no-install-recommends");
+                program == "sudo" && args.contains(&"--no-install-recommends");
             let output = if program == "dpkg-query" {
                 crate::process::CommandOutput {
                     success: false,
