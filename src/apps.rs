@@ -246,6 +246,178 @@ pub fn load(directory: &Path) -> Result<Vec<AppManifest>> {
     apps.sort_by(|a, b| a.id.cmp(&b.id));
     Ok(apps)
 }
+#[derive(Debug)]
+struct AptSourceBackup {
+    directory: String,
+    list_path: String,
+    list_existed: bool,
+    key_path: Option<String>,
+    key_existed: bool,
+}
+
+fn run_sudo(runner: &dyn Runner, args: &[&str], context: &str) -> Result<String> {
+    let mut sudo_args = Vec::with_capacity(args.len() + 1);
+    sudo_args.push("--");
+    sudo_args.extend_from_slice(args);
+    run(runner, "sudo", &sudo_args, context)
+}
+
+fn apt_path_exists(runner: &dyn Runner, path: &str) -> Result<bool> {
+    let output = runner.run(
+        "sudo",
+        &[
+            "--",
+            "sh",
+            "-c",
+            "if [ -e \"$1\" ] || [ -L \"$1\" ]; then printf yes; fi",
+            "sh",
+            path,
+        ],
+    )?;
+    Ok(output_ok(output, "checking existing APT configuration")?.trim() == "yes")
+}
+
+fn remove_apt_backup(runner: &dyn Runner, backup: &AptSourceBackup) -> Result<()> {
+    run_sudo(
+        runner,
+        &["rm", "-rf", "--", &backup.directory],
+        "removing temporary APT configuration backup",
+    )?;
+    Ok(())
+}
+
+fn backup_apt_sources(
+    runner: &dyn Runner,
+    app_id: &str,
+    list_path: &str,
+    key_path: Option<&str>,
+) -> Result<AptSourceBackup> {
+    let list_existed = apt_path_exists(runner, list_path)?;
+    let key_existed = match key_path {
+        Some(path) => apt_path_exists(runner, path)?,
+        None => false,
+    };
+    let template = format!("/var/tmp/noctalia-app-{app_id}-XXXXXX");
+    let directory = run_sudo(
+        runner,
+        &["mktemp", "-d", &template],
+        "creating temporary APT configuration backup",
+    )?
+    .trim()
+    .to_string();
+    let prefix = format!("/var/tmp/noctalia-app-{app_id}-");
+    let suffix = directory.strip_prefix(&prefix).unwrap_or_default();
+    if suffix.is_empty() || suffix.contains('/') {
+        bail!("mktemp returned an unsafe APT backup path: {directory}");
+    }
+
+    let backup = AptSourceBackup {
+        directory,
+        list_path: list_path.to_string(),
+        list_existed,
+        key_path: key_path.map(str::to_string),
+        key_existed,
+    };
+    let copy_result = (|| -> Result<()> {
+        if backup.list_existed {
+            let destination = format!("{}/source.list", backup.directory);
+            run_sudo(
+                runner,
+                &["cp", "-a", "--", &backup.list_path, &destination],
+                "backing up existing APT source list",
+            )?;
+        }
+        if backup.key_existed {
+            let source = backup
+                .key_path
+                .as_deref()
+                .context("APT key backup path disappeared")?;
+            let destination = format!("{}/key.gpg", backup.directory);
+            run_sudo(
+                runner,
+                &["cp", "-a", "--", source, &destination],
+                "backing up existing APT signing key",
+            )?;
+        }
+        Ok(())
+    })();
+    if let Err(error) = copy_result {
+        return match remove_apt_backup(runner, &backup) {
+            Ok(()) => Err(error),
+            Err(cleanup) => {
+                bail!("{error:#}; also failed to remove incomplete APT backup: {cleanup:#}")
+            }
+        };
+    }
+    Ok(backup)
+}
+
+fn restore_apt_file(
+    runner: &dyn Runner,
+    path: &str,
+    existed: bool,
+    backup_file: &str,
+    context: &str,
+) -> Result<()> {
+    run_sudo(
+        runner,
+        &["rm", "-f", "--", path],
+        "removing installer-written APT configuration",
+    )?;
+    if existed {
+        run_sudo(
+            runner,
+            &["cp", "-a", "--", backup_file, path],
+            context,
+        )?;
+    }
+    Ok(())
+}
+
+fn restore_apt_sources(runner: &dyn Runner, backup: &AptSourceBackup) -> Result<()> {
+    let mut failures = Vec::new();
+    let source_backup = format!("{}/source.list", backup.directory);
+    if let Err(error) = restore_apt_file(
+        runner,
+        &backup.list_path,
+        backup.list_existed,
+        &source_backup,
+        "restoring previous APT source list",
+    ) {
+        failures.push(format!("{}: {error:#}", backup.list_path));
+    }
+
+    if let Some(key_path) = &backup.key_path {
+        let key_backup = format!("{}/key.gpg", backup.directory);
+        if let Err(error) = restore_apt_file(
+            runner,
+            key_path,
+            backup.key_existed,
+            &key_backup,
+            "restoring previous APT signing key",
+        ) {
+            failures.push(format!("{key_path}: {error:#}"));
+        }
+    }
+
+    if !failures.is_empty() {
+        bail!(
+            "APT configuration rollback failed; backup retained at {}: {}",
+            backup.directory,
+            failures.join("; ")
+        );
+    }
+    remove_apt_backup(runner, backup)
+}
+
+fn apt_package_installed(runner: &dyn Runner, package: &str) -> Result<bool> {
+    let output = runner.run(
+        "dpkg-query",
+        &["-W", "-f=${db:Status-Abbrev}", package],
+    )?;
+    Ok(output.success && output.stdout.trim_start().starts_with("ii"))
+}
+
 fn install_apt(
     directory: &Path,
     app: &AppManifest,
@@ -267,62 +439,136 @@ fn install_apt(
         }
         return Ok("apt-managed".into());
     }
-    if let Some(source) = &app.apt_source {
-        run(
-            runner,
-            "sudo",
-            &["--", "apt-get", "install", "-y", "gpg", "ca-certificates"],
-            "installing APT prerequisites",
-        )?;
-        let list = format!("/etc/apt/sources.list.d/noctalia-{}.list", app.id);
-        let source = source.replace("arch=amd64", &format!("arch={arch}"));
-        let out = runner.run_with_stdin("sudo", &["--", "tee", &list], &format!("{source}\n"))?;
-        output_ok(out, "writing APT source")?;
-        if let Some(key_file) = &app.apt_key_file {
-            let src = directory.join(key_file);
-            if !src.is_file() {
-                bail!("APT key file does not exist: {}", src.display());
-            }
-            let dst = format!("/etc/apt/keyrings/{}.gpg", app.id);
-            run(
+
+    let key_source = if app.apt_source.is_some() {
+        app.apt_key_file
+            .as_ref()
+            .map(|key_file| {
+                let source = directory.join(key_file);
+                if !source.is_file() {
+                    bail!("APT key file does not exist: {}", source.display());
+                }
+                Ok(source)
+            })
+            .transpose()?
+    } else {
+        None
+    };
+    let mut previously_absent = Vec::new();
+    for package in packages {
+        if !apt_package_installed(runner, package)? {
+            previously_absent.push(package.as_str());
+        }
+    }
+
+    let mut source_backup = None;
+    let mut package_install_attempted = false;
+    let result = (|| -> Result<String> {
+        if let Some(source) = &app.apt_source {
+            run_sudo(
                 runner,
-                "sudo",
-                &["--", "install", "-d", "-m", "0755", "/etc/apt/keyrings"],
-                "creating APT keyring directory",
+                &["apt-get", "install", "-y", "gpg", "ca-certificates"],
+                "installing APT prerequisites",
             )?;
-            run(
+
+            let list_path = format!("/etc/apt/sources.list.d/noctalia-{}.list", app.id);
+            let key_path = key_source
+                .as_ref()
+                .map(|_| format!("/etc/apt/keyrings/{}.gpg", app.id));
+            source_backup = Some(backup_apt_sources(
                 runner,
+                &app.id,
+                &list_path,
+                key_path.as_deref(),
+            )?);
+
+            if let Some(key_file) = &key_source {
+                run_sudo(
+                    runner,
+                    &["install", "-d", "-m", "0755", "/etc/apt/keyrings"],
+                    "creating APT keyring directory",
+                )?;
+                let source_path = key_file.to_str().context("non-UTF8 APT key path")?;
+                let destination = key_path
+                    .as_deref()
+                    .context("APT key destination is missing")?;
+                run_sudo(
+                    runner,
+                    &["install", "-m", "0644", source_path, destination],
+                    "installing APT signing key",
+                )?;
+            }
+
+            let source = source.replace("arch=amd64", &format!("arch={arch}"));
+            let output = runner.run_with_stdin(
                 "sudo",
-                &[
-                    "--",
-                    "install",
-                    "-m",
-                    "0644",
-                    src.to_str().context("non-UTF8 key path")?,
-                    &dst,
-                ],
-                "installing APT key",
+                &["--", "tee", &list_path],
+                &format!("{source}\n"),
+            )?;
+            output_ok(output, "writing APT source")?;
+            run_sudo(
+                runner,
+                &["apt-get", "update"],
+                "refreshing APT indexes",
             )?;
         }
-        run(
+
+        let mut args = vec!["apt-get", "install", "-y", "--no-install-recommends"];
+        args.extend(packages.iter().map(String::as_str));
+        package_install_attempted = true;
+        run_sudo(runner, &args, "installing APT application")?;
+
+        let mut query = vec!["-W", "-f=${binary:Package}=${Version}"];
+        query.extend(packages.iter().map(String::as_str));
+        let versions = run(
             runner,
-            "sudo",
-            &["--", "apt-get", "update"],
-            "refreshing APT indexes",
+            "dpkg-query",
+            &query,
+            "recording installed APT package versions",
         )?;
+        Ok(versions.trim().replace('\n', ", "))
+    })();
+
+    match result {
+        Ok(version) => {
+            if let Some(backup) = source_backup.take() {
+                if let Err(error) = remove_apt_backup(runner, &backup) {
+                    eprintln!(
+                        "warning: application installed, but temporary APT backup {} could not be removed: {error:#}",
+                        backup.directory
+                    );
+                }
+            }
+            Ok(version)
+        }
+        Err(error) => {
+            let mut rollback_failures = Vec::new();
+            if package_install_attempted && !previously_absent.is_empty() {
+                let mut args = vec!["apt-get", "purge", "-y", "--"];
+                args.extend(previously_absent.iter().copied());
+                if let Err(rollback) = run_sudo(
+                    runner,
+                    &args,
+                    "rolling back newly installed APT application packages",
+                ) {
+                    rollback_failures.push(format!("package rollback: {rollback:#}"));
+                }
+            }
+            if let Some(backup) = source_backup.take() {
+                if let Err(rollback) = restore_apt_sources(runner, &backup) {
+                    rollback_failures.push(format!("APT source rollback: {rollback:#}"));
+                }
+            }
+            if rollback_failures.is_empty() {
+                Err(error)
+            } else {
+                bail!(
+                    "{error:#}; additional rollback failures: {}",
+                    rollback_failures.join("; ")
+                );
+            }
+        }
     }
-    let mut args = vec!["--", "apt-get", "install", "-y", "--no-install-recommends"];
-    args.extend(packages.iter().map(String::as_str));
-    run(runner, "sudo", &args, "installing APT application")?;
-    let mut query = vec!["-W", "-f=${binary:Package}=${Version}"];
-    query.extend(packages.iter().map(String::as_str));
-    let versions = run(
-        runner,
-        "dpkg-query",
-        &query,
-        "recording installed APT package versions",
-    )?;
-    Ok(versions.trim().replace('\n', ", "))
 }
 fn install_cargo(app: &AppManifest, dry_run: bool, runner: &dyn Runner) -> Result<String> {
     let url = app
