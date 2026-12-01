@@ -1263,8 +1263,8 @@ mod tests {
                     .collect::<Vec<_>>()
                     .join(" "),
             );
-            let is_app_install = program == "sudo"
-                && args.iter().any(|arg| *arg == "--no-install-recommends");
+            let is_app_install =
+                program == "sudo" && args.iter().any(|arg| *arg == "--no-install-recommends");
             let output = if program == "dpkg-query" {
                 crate::process::CommandOutput {
                     success: false,
@@ -1381,15 +1381,15 @@ mod tests {
         assert!(calls
             .iter()
             .any(|call| { call == "sudo -- apt-get purge -y -- example-cli" }));
-        assert!(calls.iter().any(|call| {
-            call == "sudo -- rm -f -- /etc/apt/sources.list.d/noctalia-demo.list"
-        }));
+        assert!(calls
+            .iter()
+            .any(|call| { call == "sudo -- rm -f -- /etc/apt/sources.list.d/noctalia-demo.list" }));
         assert!(calls
             .iter()
             .any(|call| { call == "sudo -- rm -f -- /etc/apt/keyrings/demo.gpg" }));
-        assert!(calls.iter().any(|call| {
-            call == "sudo -- rm -rf -- /var/tmp/noctalia-app-demo.test"
-        }));
+        assert!(calls
+            .iter()
+            .any(|call| { call == "sudo -- rm -rf -- /var/tmp/noctalia-app-demo.test" }));
     }
 
     #[test]
