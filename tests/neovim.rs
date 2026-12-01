@@ -8,7 +8,7 @@ fn terminal_profile_includes_neovim_runtime_dependencies() {
         toml::from_str(&fs::read_to_string(root.join("profiles/terminal.toml")).unwrap()).unwrap();
     let packages = profile["packages"].as_array().unwrap();
     for package in [
-        "neovim", "fzf", "ripgrep", "fd-find", "unzip", "curl", "nodejs", "npm", "python3",
+        "neovim", "fzf", "ripgrep", "fd-find", "unzip", "curl", "nodejs", "npm", "python3", "rustfmt", "wl-clipboard", "xclip",
     ] {
         assert!(
             packages.iter().any(|value| value.as_str() == Some(package)),
@@ -54,4 +54,29 @@ fn neovim_configuration_is_managed_as_dotfiles() {
             "Neovim source file is missing: {source}"
         );
     }
+}
+
+#[test]
+fn neovim_uses_a_maintained_modular_plugin_stack_not_a_distribution() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let plugins =
+        fs::read_to_string(root.join("dotfiles/files/nvim/lua/riceshower/plugins.lua")).unwrap();
+    let expected = [
+        "folke/lazy.nvim",
+        "nvim-treesitter/nvim-treesitter",
+        "neovim/nvim-lspconfig",
+        "williamboman/mason.nvim",
+        "saghen/blink.cmp",
+        "ibhagwan/fzf-lua",
+        "lewis6991/gitsigns.nvim",
+        "stevearc/conform.nvim",
+        "stevearc/oil.nvim",
+        "nvim-mini/mini.nvim",
+    ];
+    let init = fs::read_to_string(root.join("dotfiles/files/nvim/init.lua")).unwrap();
+    let stack = format!("{init}{plugins}");
+    for plugin in expected {
+        assert!(stack.contains(plugin), "Neovim stack is missing {plugin}");
+    }
+    assert!(!stack.contains("LazyVim"));
 }
