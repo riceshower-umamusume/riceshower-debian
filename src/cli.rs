@@ -85,7 +85,7 @@ pub enum Command {
         profiles: Vec<String>,
     },
     #[command(
-        about = "Refresh pinned source commits; installed component deployment is not implemented"
+        about = "Resolve upstream refs, build and deploy installed components, then persist successful pins"
     )]
     Update {
         #[arg(long)]
