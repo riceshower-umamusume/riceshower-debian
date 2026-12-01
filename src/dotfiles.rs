@@ -167,36 +167,36 @@ pub fn apply(root: &Path, home: &Path, dry_run: bool) -> Result<()> {
 
 pub fn write_display(home: &Path, content: &str, dry_run: bool) -> Result<()> {
     let target = home.join(".config/umbriel/display.toml");
-    if target.is_file() {
-        let existing =
-            fs::read_to_string(&target).with_context(|| format!("reading {}", target.display()))?;
-        if existing == content {
-            println!("  display unchanged -> {}", target.display());
+    match fs::symlink_metadata(&target) {
+        Ok(metadata) if metadata.file_type().is_file() => {
+            let existing =
+                fs::read_to_string(&target).with_context(|| format!("reading {}", target.display()))?;
+            if existing == content {
+                println!("  display unchanged -> {}", target.display());
+            } else {
+                println!(
+                    "  display preserved existing user configuration -> {}",
+                    target.display()
+                );
+            }
             return Ok(());
         }
+        Ok(_) => {
+            println!(
+                "  display preserved existing non-regular path -> {}",
+                target.display()
+            );
+            return Ok(());
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error).with_context(|| format!("inspecting {}", target.display())),
     }
     if dry_run {
-        println!(
-            "  display would write (existing file will be backed up) -> {}",
-            target.display()
-        );
+        println!("  display would write -> {}", target.display());
         return Ok(());
     }
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent).with_context(|| format!("creating {}", parent.display()))?;
-    }
-    if target.exists() {
-        let backup_root = state_path()?
-            .parent()
-            .unwrap_or_else(|| Path::new("."))
-            .join("backups")
-            .join(timestamp()?);
-        let backup = backup_root.join(".config/umbriel/display.toml");
-        if let Some(parent) = backup.parent() {
-            fs::create_dir_all(parent).with_context(|| format!("creating {}", parent.display()))?;
-        }
-        fs::copy(&target, &backup).with_context(|| format!("backing up {}", target.display()))?;
-        println!("  display backup -> {}", backup.display());
     }
     atomic_file::write(&target, content.as_bytes())
         .with_context(|| format!("writing {}", target.display()))?;
