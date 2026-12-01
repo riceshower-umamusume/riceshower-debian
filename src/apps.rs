@@ -626,7 +626,7 @@ mod tests {
                 return Ok(crate::process::CommandOutput {
                     success: true,
                     code: Some(0),
-                    stdout: "amd64\\n".into(),
+                    stdout: "amd64\n".into(),
                     stderr: String::new(),
                 });
             }
