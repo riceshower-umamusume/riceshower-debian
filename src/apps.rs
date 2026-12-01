@@ -852,7 +852,10 @@ mod tests {
         };
         let error = install_npm_global(&cloudflare_app(), false, home.path(), &runner).unwrap_err();
         assert!(error.to_string().contains("Node.js >= 22"));
-        assert_eq!(&*runner.commands.borrow(), &["node --version"]);
+        assert_eq!(
+            runner.commands.borrow().as_slice(),
+            &["node --version".to_string()]
+        );
     }
 
     #[test]
