@@ -473,7 +473,7 @@ fn install_upstream_installer(
             ],
             "downloading official Oh My Pi installer",
         )?;
-        let mut args = vec!["-eu", script_path];
+        let mut args = vec![script_path];
         args.extend(app.installer_args.iter().map(String::as_str));
         run(runner, "sh", &args, "installing Oh My Pi from upstream source")?;
         Ok("upstream-main-source".into())
@@ -489,6 +489,32 @@ fn install_upstream_installer(
 fn desktop_exec_path(path: &Path) -> Result<String> {
     let value = path.to_str().context("non-UTF8 Orca AppImage path")?;
     Ok(value.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+fn verify_app_command(app: &AppManifest, runner: &dyn Runner) -> Result<()> {
+    if app.verify_command.is_empty() {
+        return Ok(());
+    }
+    let mut program = app.verify_command[0].clone();
+    if app.kind == "upstream_installer" {
+        let home = PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?);
+        let bun_root = std::env::var_os("BUN_INSTALL")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| home.join(".bun"));
+        let candidates = [
+            home.join(".local/bin/omp"),
+            bun_root.join("bin/omp"),
+        ];
+        if let Some(path) = candidates.iter().find(|path| path.is_file()) {
+            program = path.to_str().context("non-UTF8 omp executable path")?.to_string();
+        }
+    }
+    let args = app.verify_command[1..]
+        .iter()
+        .map(String::as_str)
+        .collect::<Vec<_>>();
+    run(runner, &program, &args, "verifying installed application")?;
+    Ok(())
 }
 
 fn install_latest_appimage(
@@ -844,13 +870,8 @@ pub fn install(directory: &Path, id: &str, dry_run: bool, runner: &dyn Runner) -
         )?,
         other => bail!("app '{}' uses unsupported kind '{other}'", app.id),
     };
-    if !dry_run && !app.verify_command.is_empty() && app.kind != "npm_global" {
-        let program = app.verify_command[0].clone();
-        let args = app.verify_command[1..]
-            .iter()
-            .map(String::as_str)
-            .collect::<Vec<_>>();
-        run(runner, &program, &args, "verifying installed application")?;
+    if !dry_run && app.kind != "npm_global" {
+        verify_app_command(&app, runner)?;
     }
     if !dry_run {
         let path = home_state_path()?;
