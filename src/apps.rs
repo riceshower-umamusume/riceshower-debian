@@ -43,10 +43,6 @@ pub struct AppManifest {
     #[serde(default)]
     pub appimage_sha256: Option<String>,
     #[serde(default)]
-    pub github_release_api: Option<String>,
-    #[serde(default)]
-    pub github_deb_assets: BTreeMap<String, String>,
-    #[serde(default)]
     pub notes: Option<String>,
 }
 
@@ -176,22 +172,6 @@ pub fn load(directory: &Path) -> Result<Vec<AppManifest>> {
         {
             bail!(
                 "source app '{}' requires source_url and a full 40-character git_commit pin",
-                app.id
-            );
-        }
-        if app.kind == "github-deb"
-            && (app.github_release_api.as_deref()
-                != Some("https://api.github.com/repos/anomalyco/opencode/releases?per_page=100")
-                || !["amd64", "arm64"].iter().all(|arch| {
-                    app.github_deb_assets.get(*arch).is_some_and(|name| {
-                        name.starts_with("opencode-desktop-linux-")
-                            && name.ends_with(".deb")
-                            && !name.contains('/')
-                    })
-                }))
-        {
-            bail!(
-                "GitHub Desktop app '{}' requires the official OpenCode release API and amd64/arm64 .deb assets",
                 app.id
             );
         }
@@ -387,69 +367,21 @@ fn install_appimage(
     let _ = arch;
     Ok(sha.into())
 }
-fn install_github_deb(
+fn install_desktop_deb(
     app: &AppManifest,
     arch: &str,
     dry_run: bool,
     runner: &dyn Runner,
 ) -> Result<String> {
-    let api = app
-        .github_release_api
-        .as_deref()
-        .context("GitHub Desktop app requires github_release_api")?;
-    let asset_name = app
-        .github_deb_assets
+    let url = app
+        .deb_url_by_arch
         .get(arch)
-        .with_context(|| format!("{} has no official .deb asset for {arch}", app.id))?;
+        .with_context(|| format!("{} has no official desktop package for {arch}", app.id))?;
     if dry_run {
-        println!(
-            "dry-run: query {api}; download {asset_name}; verify GitHub SHA256 digest; install with APT"
-        );
-        return Ok("latest".into());
-    }
-
-    let release = run(
-        runner,
-        "curl",
-        &[
-            "-fsSL",
-            "--retry",
-            "3",
-            "--proto",
-            "=https",
-            "--tlsv1.2",
-            api,
-        ],
-        "fetching latest OpenCode Desktop release metadata",
-    )?;
-    let parser = "import json,sys; rs=json.load(sys.stdin); rs=sorted((r for r in rs if r.get('tag_name','').startswith('v2.') and not r.get('draft') and not r.get('prerelease')),key=lambda r:r.get('published_at',''),reverse=True); pair=next(((r,a) for r in rs for a in r.get('assets',[]) if a.get('name')==sys.argv[1] and a.get('digest','').startswith('sha256:') and a.get('browser_download_url','').startswith('https://github.com/anomalyco/opencode/releases/download/')),None); sys.exit('stable OpenCode v2 desktop asset or SHA256 digest unavailable') if pair is None else print(pair[0].get('tag_name','')+'\\n'+pair[1]['browser_download_url']+'\\n'+pair[1]['digest'][7:])";
-    let parsed = runner.run_with_stdin("python3", &["-c", parser, asset_name], &release)?;
-    let parsed = output_ok(
-        parsed,
-        "selecting and validating official OpenCode Desktop release asset",
-    )?;
-    let mut fields = parsed.lines();
-    let version = fields
-        .next()
-        .context("release metadata has no version")?
-        .trim();
-    let url = fields
-        .next()
-        .context("release metadata has no asset URL")?
-        .trim();
-    let digest = fields
-        .next()
-        .context("release metadata has no SHA256 digest")?
-        .trim();
-    if !version.starts_with("v2.")
-        || !version
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'))
-        || !url.starts_with("https://github.com/anomalyco/opencode/releases/download/")
-        || digest.len() != 64
-        || !digest.bytes().all(|byte| byte.is_ascii_hexdigit())
-    {
-        bail!("OpenCode Desktop release metadata failed validation");
+        println!("dry-run: download official OpenCode Desktop .deb for {arch} from {url}");
+        println!("dry-run: validate Debian package name, version and architecture");
+        println!("dry-run: sudo apt-get install -y --no-install-recommends <downloaded .deb>");
+        return Ok("latest-official-desktop".into());
     }
 
     let nonce = std::time::SystemTime::now()
@@ -461,8 +393,8 @@ fn install_github_deb(
     ));
     fs::create_dir(&temp_dir)?;
     let result = (|| -> Result<String> {
-        let package = temp_dir.join(asset_name);
-        let package_path = package.to_str().context("invalid temporary .deb path")?;
+        let package = temp_dir.join(format!("opencode-desktop-{arch}.deb"));
+        let package_path = package.to_str().context("invalid temporary Debian package path")?;
         run(
             runner,
             "curl",
@@ -477,30 +409,33 @@ fn install_github_deb(
                 "-o",
                 package_path,
             ],
-            "downloading OpenCode Desktop .deb",
+            "downloading official OpenCode Desktop package",
         )?;
-        let check = runner.run_with_stdin(
-            "sha256sum",
-            &["-c", "-"],
-            &format!("{digest}  {package_path}\\n"),
-        )?;
-        output_ok(check, "verifying OpenCode Desktop SHA256")?;
         let package_name = run(
             runner,
             "dpkg-deb",
-            &["-f", package_path, "Package"],
-            "reading OpenCode Desktop package metadata",
+            &["--field", package_path, "Package"],
+            "checking OpenCode Desktop package name",
         )?;
-        let package_name = package_name.trim();
-        if package_name != "opencode" {
-            bail!("unexpected Debian package name '{package_name}'");
-        }
+        let package_arch = run(
+            runner,
+            "dpkg-deb",
+            &["--field", package_path, "Architecture"],
+            "checking OpenCode Desktop package architecture",
+        )?;
         let package_version = run(
             runner,
             "dpkg-deb",
-            &["-f", package_path, "Version"],
-            "reading OpenCode Desktop package version",
+            &["--field", package_path, "Version"],
+            "checking OpenCode Desktop package version",
         )?;
+        if package_name.trim() != "opencode" || package_arch.trim() != arch {
+            bail!(
+                "downloaded package identity mismatch: expected opencode/{arch}, got {}/{}",
+                package_name.trim(),
+                package_arch.trim()
+            );
+        }
         let package_version = package_version.trim();
         if package_version.is_empty() {
             bail!("OpenCode Desktop package has no version");
@@ -508,10 +443,17 @@ fn install_github_deb(
         run(
             runner,
             "sudo",
-            &["--", "apt-get", "install", "-y", package_path],
-            "installing OpenCode Desktop and its Debian dependencies",
+            &[
+                "--",
+                "apt-get",
+                "install",
+                "-y",
+                "--no-install-recommends",
+                package_path,
+            ],
+            "installing OpenCode Desktop and Debian dependencies",
         )?;
-        Ok(format!("{version} ({package_version})"))
+        Ok(package_version.to_string())
     })();
     let cleanup = fs::remove_dir_all(&temp_dir);
     match (result, cleanup) {
@@ -602,6 +544,7 @@ pub fn install(directory: &Path, id: &str, dry_run: bool, runner: &dyn Runner) -
         "appimage" => install_appimage(&app, &arch, dry_run, runner)?,
         "github-deb" => install_github_deb(&app, &arch, dry_run, runner)?,
         "source" => install_source(&app, dry_run, runner)?,
+        "desktop_deb" => install_desktop_deb(&app, &arch, dry_run, runner)?,
         other => bail!("app '{}' uses unsupported kind '{other}'", app.id),
     };
     if !dry_run {
@@ -658,23 +601,6 @@ mod tests {
         fs::write(dir.path().join("bad.toml"),"id='bad'\nname='Bad'\nkind='appimage'\nappimage_url='https://example.invalid/app.AppImage'\n").unwrap();
         assert!(load(dir.path()).is_err());
     }
-    #[test]
-    fn github_desktop_manifest_must_track_v2_and_include_deb_for_both_architectures() {
-        let dir = tempfile::tempdir().unwrap();
-        let invalid = "id='opencode-desktop'\nname='OpenCode Desktop'\nkind='github-deb'\ngithub_release_api='https://api.github.com/repos/anomalyco/opencode/releases/latest'\ngithub_deb_assets={amd64='opencode-desktop-linux-amd64.deb',arm64='opencode-desktop-linux-arm64.deb'}\n";
-        fs::write(dir.path().join("desktop.toml"), invalid).unwrap();
-        assert!(load(dir.path()).is_err());
-        let valid = invalid.replace("releases/latest", "releases?per_page=100");
-        fs::write(dir.path().join("desktop.toml"), valid).unwrap();
-        let apps = load(dir.path()).unwrap();
-        assert_eq!(apps[0].kind, "github-deb");
-        assert!(include_str!("apps.rs").contains("startswith('v2.')"));
-        assert_eq!(
-            apps[0].github_deb_assets.get("arm64").unwrap(),
-            "opencode-desktop-linux-arm64.deb"
-        );
-    }
-
     #[test]
     fn app_manifest_loads_legacy_apt_entries() {
         let dir = tempfile::tempdir().unwrap();
