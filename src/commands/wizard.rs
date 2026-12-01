@@ -151,6 +151,17 @@ thread_local! {
     static WIZARD_OVERVIEW: std::cell::RefCell<Option<SystemOverview>> = const { std::cell::RefCell::new(None) };
 }
 
+fn progress_label(title: &str) -> &'static str {
+    match title.split('·').next().unwrap_or(title).trim() {
+        "1/5" => "[x----] STEP 1 OF 5",
+        "2/5" => "[xx---] STEP 2 OF 5",
+        "3/5" => "[xxx--] STEP 3 OF 5",
+        "4/5" => "[xxxx-] STEP 4 OF 5",
+        "5/5" => "[xxxxx] STEP 5 OF 5",
+        _ => "[-----] SETUP",
+    }
+}
+
 fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Option<Vec<usize>>> {
     if choices.is_empty() {
         return Ok(Some(Vec::new()));
@@ -222,7 +233,6 @@ fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Op
             }
         }
         writeln!(out, "\x1b[1;36m├{}┤\x1b[0m", rule)?;
-        let step = title.split('·').next().unwrap_or(title).trim();
         let title_line = fit_text(title, inner);
         writeln!(
             out,
@@ -231,14 +241,7 @@ fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Op
             "",
             pad = inner.saturating_sub(title_line.chars().count() + 1)
         )?;
-        let progress = match step {
-            "1/4" => "[#---]  STEP 1 OF 4",
-            "2/4" => "[##--]  STEP 2 OF 4",
-            "3/4" => "[###-]  STEP 3 OF 4",
-            "4/4" => "[####]  STEP 4 OF 4",
-            _ => "[----]  SETUP",
-        };
-        let progress = fit_text(progress, inner.saturating_sub(2));
+        let progress = fit_text(progress_label(title), inner.saturating_sub(2));
         writeln!(
             out,
             "\x1b[1;36m│\x1b[0m \x1b[36m{}\x1b[0m{:pad$}\x1b[1;36m│\x1b[0m",
