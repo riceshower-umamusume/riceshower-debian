@@ -36,7 +36,7 @@ fn wizard_installs_the_base_toolchain_before_optional_cli_apps() {
     let source = fs::read_to_string(root.join("src/commands/wizard.rs")).unwrap();
     let start = source.find("Starting installation").unwrap();
     let package_managers = source[start..]
-        .find("crate::package_managers::install(&package_managers, false")
+        .find("super::install_package_managers(&package_managers, false")
         .unwrap();
     let optional_apps = source[start..]
         .find("apps::install(apps_dir, id, false")
