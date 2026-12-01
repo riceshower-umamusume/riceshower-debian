@@ -43,6 +43,8 @@ pub struct AppManifest {
     #[serde(default)]
     pub appimage_sha256: Option<String>,
     #[serde(default)]
+    pub deb_url_by_arch: BTreeMap<String, String>,
+    #[serde(default)]
     pub github_release_api: Option<String>,
     #[serde(default)]
     pub github_deb_assets: BTreeMap<String, String>,
@@ -163,6 +165,19 @@ pub fn load(directory: &Path) -> Result<Vec<AppManifest>> {
         {
             bail!(
                 "app '{}' requires a valid 64-character appimage_sha256",
+                app.id
+            );
+        }
+        if app.kind == "desktop_deb"
+            && (app.deb_url_by_arch.is_empty()
+                || app.deb_url_by_arch.iter().any(|(arch, url)| {
+                    !matches!(arch.as_str(), "amd64" | "arm64")
+                        || !url.starts_with("https://opencode.ai/update/api/latest/desktop/opencode/opencode-desktop-linux-")
+                        || !url.ends_with(&format!("{arch}.deb"))
+                }))
+        {
+            bail!(
+                "desktop app '{}' requires official HTTPS .deb URLs for supported architectures",
                 app.id
             );
         }
@@ -502,6 +517,81 @@ fn install_github_deb(
         (Ok(_), Err(error)) => Err(error).context("removing temporary OpenCode Desktop package"),
     }
 }
+fn install_desktop_deb(
+    app: &AppManifest,
+    arch: &str,
+    dry_run: bool,
+    runner: &dyn Runner,
+) -> Result<String> {
+    let url = app
+        .deb_url_by_arch
+        .get(arch)
+        .with_context(|| format!("{} has no official desktop package for {arch}", app.id))?;
+    if dry_run {
+        println!("dry-run: download official OpenCode Desktop package for {arch} from {url}");
+        println!("dry-run: verify Debian package identity and architecture");
+        println!("dry-run: sudo apt-get install -y --no-install-recommends <downloaded .deb>");
+        return Ok("latest-official-desktop".into());
+    }
+
+    let root = PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?)
+        .join(".cache/noctalia-setup/downloads");
+    fs::create_dir_all(&root)?;
+    let package = root.join(format!("{}-{arch}.deb", app.id));
+    run(
+        runner,
+        "curl",
+        &[
+            "-fL",
+            "--retry",
+            "3",
+            "--proto",
+            "=https",
+            "--tlsv1.2",
+            url,
+            "-o",
+            package.to_str().context("invalid Debian package path")?,
+        ],
+        "downloading official desktop application",
+    )?;
+    let package_path = package.to_str().context("invalid Debian package path")?;
+    let name = run(
+        runner,
+        "dpkg-deb",
+        &["--field", package_path, "Package"],
+        "checking downloaded Debian package name",
+    )?;
+    let package_arch = run(
+        runner,
+        "dpkg-deb",
+        &["--field", package_path, "Architecture"],
+        "checking downloaded Debian package architecture",
+    )?;
+    if name.trim() != "opencode-desktop" || package_arch.trim() != arch {
+        let _ = fs::remove_file(&package);
+        bail!(
+            "downloaded package identity mismatch: expected opencode-desktop/{arch}, got {}/{}",
+            name.trim(),
+            package_arch.trim()
+        );
+    }
+    run(
+        runner,
+        "sudo",
+        &[
+            "--",
+            "apt-get",
+            "install",
+            "-y",
+            "--no-install-recommends",
+            package_path,
+        ],
+        "installing OpenCode Desktop",
+    )?;
+    let _ = fs::remove_file(&package);
+    Ok("latest-official-desktop".into())
+}
+
 fn install_source(app: &AppManifest, dry_run: bool, runner: &dyn Runner) -> Result<String> {
     let url = app
         .source_url
@@ -583,6 +673,7 @@ pub fn install(directory: &Path, id: &str, dry_run: bool, runner: &dyn Runner) -
         "flatpak" => install_flatpak(&app, dry_run, runner)?,
         "appimage" => install_appimage(&app, &arch, dry_run, runner)?,
         "source" => install_source(&app, dry_run, runner)?,
+        "desktop_deb" => install_desktop_deb(&app, &arch, dry_run, runner)?,
         other => bail!("app '{}' uses unsupported kind '{other}'", app.id),
     };
     if !dry_run {
