@@ -25,19 +25,49 @@ local function on_attach(_, bufnr)
 end
 
 local function setup()
+  local modern_lsp = vim.fn.has("nvim-0.11") == 1
   require("mason").setup()
-  require("mason-lspconfig").setup({
-    ensure_installed = servers,
-  })
+  local mason_options = { ensure_installed = servers }
+  if modern_lsp then
+    mason_options.automatic_enable = false
+  end
+  require("mason-lspconfig").setup(mason_options)
 
   local capabilities = require("blink.cmp").get_lsp_capabilities()
-  local lspconfig = require("lspconfig")
+  local server_options = {
+    capabilities = capabilities,
+    on_attach = on_attach,
+    settings = {
+      Lua = {
+        diagnostics = { globals = { "vim" } },
+        workspace = { checkThirdParty = false },
+        telemetry = { enable = false },
+      },
+    },
+  }
 
   for _, server in ipairs(servers) do
-    lspconfig[server].setup({
-      capabilities = capabilities,
-      on_attach = on_attach,
-    })
+    if server == "lua_ls" then
+      if modern_lsp then
+        vim.lsp.config(server, server_options)
+      else
+        require("lspconfig")[server].setup(server_options)
+      end
+    elseif modern_lsp then
+      vim.lsp.config(server, {
+        capabilities = capabilities,
+        on_attach = on_attach,
+      })
+    else
+      require("lspconfig")[server].setup({
+        capabilities = capabilities,
+        on_attach = on_attach,
+      })
+    end
+  end
+
+  if modern_lsp then
+    vim.lsp.enable(servers)
   end
 end
 
