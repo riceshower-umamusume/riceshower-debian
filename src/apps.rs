@@ -410,7 +410,9 @@ fn install_desktop_deb(
     fs::create_dir(&temp_dir)?;
     let result = (|| -> Result<String> {
         let package = temp_dir.join(format!("opencode-desktop-{arch}.deb"));
-        let package_path = package\n            .to_str()\n            .context("invalid temporary Debian package path")?;
+        let package_path = package
+            .to_str()
+            .context("invalid temporary Debian package path")?;
         run(
             runner,
             "curl",
