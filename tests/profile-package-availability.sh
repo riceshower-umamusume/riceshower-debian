@@ -21,7 +21,10 @@ manifest_file="manifest/distros/$distro_manifest.toml"
         ' "$profile"
     done
     awk '
-        /^private_build_packages = \[/ { in_packages = 1; next }
+        /^private_build_packages = \[/ {
+            in_packages = ($0 !~ /\[[[:space:]]*\]/)
+            next
+        }
         in_packages && /^\]/ { in_packages = 0; next }
         in_packages {
             gsub(/[",]/, "")
