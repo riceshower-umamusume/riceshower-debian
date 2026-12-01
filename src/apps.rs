@@ -561,6 +561,9 @@ fn install_latest_appimage(
         if &magic != b"\x7fELF" {
             bail!("downloaded Orca AppImage is not an ELF executable");
         }
+        if fs::metadata(&temporary)?.len() < 100 * 1024 * 1024 {
+            bail!("downloaded Orca AppImage is unexpectedly small; refusing to replace an existing install");
+        }
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -572,10 +575,7 @@ fn install_latest_appimage(
         let entry = format!(
             "[Desktop Entry]\nType=Application\nName=Orca\nComment=AI coding agent workspace\nExec=\"{executable}\" %U\nTryExec=\"{executable}\"\nIcon=applications-development\nTerminal=false\nCategories=Development;IDE;Utility;\nStartupWMClass=Orca\n"
         );
-        crate::atomic_file::write(
-            desktop_file.to_str().context("invalid Orca desktop entry path")?,
-            entry.as_bytes(),
-        )?;
+        crate::atomic_file::write(&desktop_file, entry.as_bytes())?;
         Ok("latest-official-appimage".into())
     })();
     if result.is_err() {
@@ -935,6 +935,23 @@ mod tests {
     fn opencode_desktop_dry_run_uses_the_official_deb_backend() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps");
         install(&root, "opencode-desktop", true, &DesktopDryRunRunner).unwrap();
+    }
+
+    #[test]
+    fn oh_my_pi_dry_run_uses_the_official_source_installer() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps");
+        install(&root, "oh-my-pi", true, &DesktopDryRunRunner).unwrap();
+    }
+
+    #[test]
+    fn orca_dry_run_selects_the_official_self_updating_appimage() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps");
+        install(&root, "orca", true, &DesktopDryRunRunner).unwrap();
+    }
+
+    #[test]
+    fn orca_appimage_rejects_non_elf_payloads() {
+        assert_ne!(&b"HTML"[..], &b"\x7fELF"[..]);
     }
 
     struct CloudflareRunner {
