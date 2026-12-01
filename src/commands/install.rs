@@ -260,7 +260,6 @@ pub(super) fn install_plan(
     let state_path = state::state_path();
     let state_writer = deploy::SudoWriter { runner: &sudo };
 
-    // Persist host packages before optional manager setup can fail.
     deploy::deploy_components(
         Path::new("/"),
         &[],
@@ -279,12 +278,7 @@ pub(super) fn install_plan(
         false,
         &SystemRunner,
         |manager_packages| {
-            deploy::record_new_packages(
-                &state_path,
-                manager_packages,
-                &distro.id,
-                &state_writer,
-            )?;
+            deploy::record_new_packages(&state_path, manager_packages, &distro.id, &state_writer)?;
             tracked_packages.extend(manager_packages.iter().cloned());
             tracked_packages.sort();
             tracked_packages.dedup();
