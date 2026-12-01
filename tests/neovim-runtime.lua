@@ -61,7 +61,6 @@ package.loaded["lspconfig"] = setmetatable({}, {
   end,
 })
 
-local modern_lsp = vim.fn.has("nvim-0.11") == 1
 local native_servers = {}
 local native_enabled
 if modern_lsp then
