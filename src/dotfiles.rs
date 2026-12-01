@@ -169,8 +169,8 @@ pub fn write_display(home: &Path, content: &str, dry_run: bool) -> Result<()> {
     let target = home.join(".config/umbriel/display.toml");
     match fs::symlink_metadata(&target) {
         Ok(metadata) if metadata.file_type().is_file() => {
-            let existing =
-                fs::read_to_string(&target).with_context(|| format!("reading {}", target.display()))?;
+            let existing = fs::read_to_string(&target)
+                .with_context(|| format!("reading {}", target.display()))?;
             if existing == content {
                 println!("  display unchanged -> {}", target.display());
             } else {
@@ -189,7 +189,9 @@ pub fn write_display(home: &Path, content: &str, dry_run: bool) -> Result<()> {
             return Ok(());
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(error) => return Err(error).with_context(|| format!("inspecting {}", target.display())),
+        Err(error) => {
+            return Err(error).with_context(|| format!("inspecting {}", target.display()))
+        }
     }
     if dry_run {
         println!("  display would write -> {}", target.display());
@@ -318,6 +320,11 @@ mod tests {
     }
 }
 
+
+#[cfg(test)]
+mod display_preservation_tests {
+    use super::*;
+
     #[test]
     fn preserves_existing_user_display_layout_on_reapply() {
         let directory = tempfile::tempdir().unwrap();
@@ -327,8 +334,13 @@ mod tests {
         let custom = "[output.DP-1]\nmode = \"2560x1440@144\"\nposition = [100, 50]\nscale = 1.25\n";
         fs::write(&target, custom).unwrap();
 
-        write_display(&home, "[output.DP-1]\nmode = \"1920x1080@60\"\nposition = [0, 0]\n", false)
-            .unwrap();
+        write_display(
+        &home,
+        "[output.DP-1]\nmode = \"1920x1080@60\"\nposition = [0, 0]\n",
+        false,
+    )
+    .unwrap();
 
         assert_eq!(fs::read_to_string(&target).unwrap(), custom);
     }
+}
