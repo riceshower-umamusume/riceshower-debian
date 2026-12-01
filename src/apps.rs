@@ -151,7 +151,10 @@ pub fn load(directory: &Path) -> Result<Vec<AppManifest>> {
             bail!("duplicate app id '{}'", app.id);
         }
         if app.verify_command.iter().any(|part| part.trim().is_empty()) {
-            bail!("app '{}' has an empty verification command argument", app.id);
+            bail!(
+                "app '{}' has an empty verification command argument",
+                app.id
+            );
         }
         if let Some(key) = &app.apt_key_file {
             let key = Path::new(key);
@@ -514,13 +517,18 @@ fn install_npm_global(
     let prefix_text = prefix.to_str().context("invalid local npm prefix")?;
     if dry_run {
         println!("dry-run: require Node.js >= {min_node_major} and npm");
-        println!("dry-run: npm install --global --prefix {prefix_text} --no-audit --no-fund {package}");
+        println!(
+            "dry-run: npm install --global --prefix {prefix_text} --no-audit --no-fund {package}"
+        );
         println!("dry-run: verify {}/bin/{package} --version", prefix_text);
         return Ok("latest-official-npm-package".into());
     }
 
     let node_version = run(runner, "node", &["--version"], "checking Node.js version")?;
-    let normalized = node_version.trim().strip_prefix('v').unwrap_or(node_version.trim());
+    let normalized = node_version
+        .trim()
+        .strip_prefix('v')
+        .unwrap_or(node_version.trim());
     let major = normalized
         .split('.')
         .next()
@@ -550,9 +558,7 @@ fn install_npm_global(
         "installing the official npm package",
     )?;
     let executable = prefix.join("bin").join(package);
-    let executable = executable
-        .to_str()
-        .context("invalid npm executable path")?;
+    let executable = executable.to_str().context("invalid npm executable path")?;
     let version = run(
         runner,
         executable,
