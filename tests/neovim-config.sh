@@ -22,6 +22,12 @@ grep -q 'nvim-treesitter' "$plugins"
 grep -q 'mini.nvim' "$plugins"
 grep -q 'folke/snacks.nvim' "$plugins"
 grep -q 'mason-org/mason.nvim' "$plugins"
+grep -q 'mason-org/mason-lspconfig.nvim' "$plugins"
+grep -q 'picker = { enabled = true }' "$plugins"
+if grep -q 'require("mason").setup()' "$lsp"; then
+  printf '%s\\n' "Mason must only be initialized by its lazy.nvim plugin spec" >&2
+  exit 1
+fi
 grep -q 'mini.statusline' "$plugins"
 grep -q 'mini.indentscope' "$plugins"
 grep -q 'Snacks.picker.files' "$keymaps"
