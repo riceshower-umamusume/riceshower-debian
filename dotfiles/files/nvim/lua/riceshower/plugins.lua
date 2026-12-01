@@ -1,3 +1,25 @@
+local modern_lsp = vim.fn.has("nvim-0.11") == 1
+local treesitter_branch = vim.fn.has("nvim-0.12") == 1 and "main" or "master"
+local lsp_version = modern_lsp and "2.*" or "1.*"
+local parsers = {
+  "bash",
+  "c",
+  "diff",
+  "html",
+  "json",
+  "lua",
+  "luadoc",
+  "markdown",
+  "markdown_inline",
+  "python",
+  "query",
+  "rust",
+  "toml",
+  "vim",
+  "vimdoc",
+  "yaml",
+}
+
 return {
   {
     "folke/tokyonight.nvim",
@@ -9,44 +31,36 @@ return {
   },
   {
     "nvim-treesitter/nvim-treesitter",
-    branch = "main",
+    branch = treesitter_branch,
     build = ":TSUpdate",
+    dependencies = treesitter_branch == "main" and {
+      "neovim-treesitter/treesitter-parser-registry",
+    } or {},
     config = function()
-      require("nvim-treesitter").setup({})
-      require("nvim-treesitter").install({
-        "bash",
-        "c",
-        "diff",
-        "html",
-        "json",
-        "lua",
-        "luadoc",
-        "markdown",
-        "markdown_inline",
-        "python",
-        "query",
-        "rust",
-        "toml",
-        "vim",
-        "vimdoc",
-        "yaml",
-      })
-      vim.api.nvim_create_autocmd({ "FileType", "BufEnter" }, {
-        callback = function(event)
-          local language = vim.treesitter.language.get_lang(vim.bo[event.buf].filetype)
-          if language and pcall(vim.treesitter.language.add, language) then
-            pcall(vim.treesitter.start, event.buf, language)
-          end
-        end,
-      })
+      if vim.fn.has("nvim-0.12") == 1 then
+        require("nvim-treesitter").setup()
+        require("nvim-treesitter").install(parsers)
+        vim.api.nvim_create_autocmd("FileType", {
+          pattern = parsers,
+          callback = function()
+            pcall(vim.treesitter.start)
+          end,
+        })
+      else
+        require("nvim-treesitter.configs").setup({
+          ensure_installed = parsers,
+          highlight = { enable = true },
+          indent = { enable = true },
+        })
+      end
     end,
   },
   {
     "neovim/nvim-lspconfig",
-    version = "1.*",
+    version = lsp_version,
     dependencies = {
-      { "williamboman/mason.nvim", version = "1.*" },
-      { "williamboman/mason-lspconfig.nvim", version = "1.*" },
+      { "mason-org/mason.nvim", version = lsp_version },
+      { "mason-org/mason-lspconfig.nvim", version = lsp_version },
       "saghen/blink.cmp",
     },
     config = function()
@@ -102,8 +116,7 @@ return {
   },
   {
     "WhoIsSethDaniel/mason-tool-installer.nvim",
-    version = "1.*",
-    dependencies = { { "williamboman/mason.nvim", version = "1.*" } },
+    dependencies = { { "mason-org/mason.nvim", version = lsp_version } },
     opts = {
       ensure_installed = { "stylua", "black", "prettier", "shfmt" },
       auto_update = false,
