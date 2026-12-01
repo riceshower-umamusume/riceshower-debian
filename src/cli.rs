@@ -8,7 +8,13 @@ use std::path::PathBuf;
     about = "Unified installer and lifecycle manager for the Noctalia ecosystem"
 )]
 pub struct Cli {
-    #[arg(long, global = true, default_value = "manifest", value_name = "DIR", help = "Directory containing ecosystem.toml, components/ and distros/")]
+    #[arg(
+        long,
+        global = true,
+        default_value = "manifest",
+        value_name = "DIR",
+        help = "Directory containing ecosystem.toml, components/ and distros/"
+    )]
     pub manifest_dir: PathBuf,
 
     #[arg(long, global = true, help = "Print the plan without changing the system")]
@@ -44,7 +50,11 @@ pub enum Command {
         latest: bool,
         #[arg(long, help = "Install and enable the optional Zapret2 DPI bypass")]
         zapret2: bool,
-        #[arg(long = "profile", value_delimiter = ',', help = "Install profiles (default: all)")]
+        #[arg(
+            long = "profile",
+            value_delimiter = ',',
+            help = "Install profiles (default: all)"
+        )]
         profiles: Vec<String>,
     },
     #[command(about = "Refresh pinned source commits; installed component deployment is not implemented")]
@@ -81,22 +91,31 @@ pub enum Command {
     Hardware,
     #[command(about = "Install or verify the selected package manager integrations")]
     PackageManagers {
-        #[arg(long, value_delimiter = ',', help = "Comma-separated IDs: apt,flatpak,appimage,nix,kiri")]
+        #[arg(
+            long,
+            value_delimiter = ',',
+            help = "Comma-separated IDs: apt,flatpak,appimage,nix,kiri"
+        )]
         managers: Vec<String>,
     },
     #[command(about = "List the app catalog")]
     ListApps,
     #[command(about = "Install one app from the catalog")]
-    InstallApp {
-        id: String,
-    },
+    InstallApp { id: String },
     #[command(about = "List components from the manifest")]
     ListComponents,
     #[command(about = "Install or repair GRUB on the root disk (BIOS or UEFI)")]
     Boot {
-        #[arg(long, help = "Block device, e.g. /dev/nvme0n1 (default: detected root disk)")]
+        #[arg(
+            long,
+            help = "Block device, e.g. /dev/nvme0n1 (default: detected root disk)"
+        )]
         disk: Option<PathBuf>,
-        #[arg(long, default_value = "/boot/efi", help = "EFI System Partition mount point used on UEFI")]
+        #[arg(
+            long,
+            default_value = "/boot/efi",
+            help = "EFI System Partition mount point used on UEFI"
+        )]
         efi_dir: PathBuf,
     },
 }
