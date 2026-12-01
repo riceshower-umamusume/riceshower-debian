@@ -505,6 +505,28 @@ mod tests {
         assert!(load(dir.path()).is_err());
     }
     #[test]
+    fn desktop_deb_manifest_requires_official_architecture_downloads() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(
+            dir.path().join("desktop.toml"),
+            "id='opencode-desktop'\\nname='OpenCode Desktop'\\nkind='desktop_deb'\\n",
+        )
+        .unwrap();
+        assert!(load(dir.path()).is_err());
+        fs::write(
+            dir.path().join("desktop.toml"),
+            "id='opencode-desktop'\\nname='OpenCode Desktop'\\nkind='desktop_deb'\\ndeb_url_by_arch={amd64='https://opencode.ai/update/api/latest/desktop/opencode/opencode-desktop-linux-amd64.deb',arm64='https://opencode.ai/update/api/latest/desktop/opencode/opencode-desktop-linux-arm64.deb'}\\n",
+        )
+        .unwrap();
+        let apps = load(dir.path()).unwrap();
+        assert_eq!(apps[0].kind, "desktop_deb");
+        assert_eq!(
+            apps[0].deb_url_by_arch.get("amd64").unwrap(),
+            "https://opencode.ai/update/api/latest/desktop/opencode/opencode-desktop-linux-amd64.deb"
+        );
+    }
+
+    #[test]
     fn app_manifest_loads_legacy_apt_entries() {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join("apt.toml"),"id='apt-app'\nname='APT app'\nkind='apt'\nrepo='https://example.invalid'\npackages=['pkg']\n").unwrap();
