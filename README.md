@@ -418,7 +418,7 @@ Noctalia Greeter được chọn mặc định trong Wizard và có thể bỏ t
 Component Greeter khai báo runtime packages `greetd` và `dbus` trên cả Debian stable, testing và Sid. Khi chạy `install --yes --greeter`, installer sẽ thực hiện tích hợp greetd sau khi build/deploy Greeter:
 
 1. Tìm đúng executable `noctalia-greeter-session` trong PATH; greetd phải chạy wrapper này, không chạy trực tiếp `noctalia-greeter`.
-2. Merge `command` và `user` vào section `[default_session]` của `/etc/greetd/config.toml`. Các section khác và tài khoản greeter hiện có được giữ nguyên. File cũ được backup trước khi thay đổi.
+2. Merge `command` và `user` vào section `[default_session]` của `/etc/greetd/config.toml`. Các section khác và tài khoản greeter hiện có được giữ nguyên. Bản gốc và display manager/default target trước đó được ghi vào rollback state riêng trước khi thay đổi.
 3. Tạo tmpfiles rule và `/var/lib/noctalia-greeter` với quyền `0750`, owner/group theo tài khoản greetd đang dùng. Nếu helper `noctalia-greeter-apply-appearance` có sẵn, installer gọi helper để khởi tạo state.
 4. Phát hiện display manager đang được trỏ bởi `display-manager.service`; nếu đó là manager khác greetd, installer disable manager cũ cho lần boot tiếp theo.
 5. Đặt systemd default target thành `graphical.target`, enable `greetd.service` và xác minh `display-manager.service` thực sự trỏ tới `greetd.service`. Nếu xác minh thất bại, installer disable greetd và cố gắng khôi phục DM/default target cũ.
@@ -618,9 +618,9 @@ Lưu ý: profile chỉ chọn nhóm package/source tools; component Noctalia đ�
 
 ### Uninstall
 
-Uninstaller dựa trên state tại `/var/lib/noctalia-setup/state.toml`. Nó xóa các file component đã được ghi nhận và drop-in DNS của repo. `--purge` yêu cầu APT remove các package được ghi trong state.
+Uninstaller dựa trên state tại `/var/lib/noctalia-setup/state.toml`. Với Greeter được cài bởi phiên bản có rollback metadata, uninstaller sẽ disable greetd, khôi phục display manager/default target trước đó và chỉ khôi phục `/etc/greetd/config.toml` cùng tmpfiles rule nếu nội dung vẫn khớp bản installer đã ghi. File đã bị người dùng sửa sẽ được giữ nguyên; session binary của Greeter cũng được giữ nếu cấu hình tùy chỉnh còn có thể tham chiếu tới nó. Nếu bản cài cũ không có rollback metadata trong khi greetd đang là display manager, uninstaller sẽ dừng an toàn thay vì xóa session và làm máy mất màn hình đăng nhập.
 
-Uninstall hiện không phải công cụ khôi phục toàn bộ máy về trạng thái ban đầu: dotfiles trong HOME, backup, app catalog installs/state, source/build cache và thay đổi login shell không được tự động hoàn nguyên. Đặc biệt, nếu đã bật Noctalia Greeter, uninstaller chưa tự khôi phục display manager/greetd config. Trước khi gỡ Greeter, hãy phục hồi backup `/etc/greetd/config.toml.noctalia-setup.*.bak`, disable `greetd.service` và enable lại display manager cũ. Kiểm tra kế hoạch và backup trước khi gỡ.
+Uninstall vẫn không phải công cụ khôi phục toàn bộ máy về trạng thái ban đầu: dotfiles trong HOME, backup, app catalog installs/state, source/build cache và thay đổi login shell không được tự động hoàn nguyên. `--purge` chỉ gỡ package mới được installer ghi nhận; nếu cấu hình DNS, Zapret hoặc Greeter phải được giữ lại, package purge sẽ bị chặn.
 
 ## Nâng cấp Debian lên Sid
 
