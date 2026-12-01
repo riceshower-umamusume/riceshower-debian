@@ -1,0 +1,599 @@
+//! Package manager orchestration for supported Debian hosts.
+//!
+//! APT remains the system package foundation. The other managers are optional
+//! integrations and are never allowed to remove or rewrite user-managed data.
+
+use crate::process::{CommandOutput, Runner};
+use anyhow::{bail, Context, Result};
+use std::path::PathBuf;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ManagerId {
+    Apt,
+    Flatpak,
+    AppImage,
+    Nix,
+    Kiri,
+}
+
+impl ManagerId {
+    const ORDER: [Self; 5] = [
+        Self::Apt,
+        Self::Flatpak,
+        Self::AppImage,
+        Self::Nix,
+        Self::Kiri,
+    ];
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PackageAction {
+    InstallAptPackage(String),
+    ConfigureFlathub,
+    CreateUserDirectory(String),
+    ConfigureNixMultiUser,
+    InstallKiri,
+    ConfigureKiri,
+    ConfigureZram,
+    InstallPnpm,
+}
+
+/// The default wizard selection requested by the user.
+pub fn default_selection() -> Vec<ManagerId> {
+    vec![
+        ManagerId::Apt,
+        ManagerId::Flatpak,
+        ManagerId::AppImage,
+        ManagerId::Nix,
+        ManagerId::Kiri,
+    ]
+}
+
+/// Parse stable CLI identifiers for the supported package-manager suite.
+pub fn parse_selection(ids: &[String]) -> Result<Vec<ManagerId>> {
+    let mut selected = Vec::new();
+    for id in ids {
+        selected.push(match id.as_str() {
+            "apt" => ManagerId::Apt,
+            "flatpak" => ManagerId::Flatpak,
+            "appimage" => ManagerId::AppImage,
+            "nix" => ManagerId::Nix,
+            "kiri" => ManagerId::Kiri,
+            _ => bail!("unknown package manager '{id}'"),
+        });
+    }
+    resolve_selection(&selected)
+}
+
+/// APT is mandatory; Kiri is an independent container engine.
+pub fn resolve_selection(requested: &[ManagerId]) -> Result<Vec<ManagerId>> {
+    let mut selected = requested.to_vec();
+    selected.push(ManagerId::Apt);
+    let mut resolved = Vec::new();
+    for manager in ManagerId::ORDER {
+        if selected.contains(&manager) && !resolved.contains(&manager) {
+            resolved.push(manager);
+        }
+    }
+    Ok(resolved)
+}
+
+/// Produce a side-effect-free Debian package and configuration plan.
+pub fn install_plan(requested: &[ManagerId]) -> Result<Vec<PackageAction>> {
+    let selected = resolve_selection(requested)?;
+    let mut actions = vec![
+        PackageAction::InstallAptPackage("systemd-zram-generator".into()),
+        PackageAction::ConfigureZram,
+        PackageAction::InstallAptPackage("nodejs".into()),
+        PackageAction::InstallAptPackage("npm".into()),
+        PackageAction::InstallPnpm,
+    ];
+
+    if selected.contains(&ManagerId::Flatpak) {
+        actions.push(PackageAction::InstallAptPackage("flatpak".into()));
+        actions.push(PackageAction::ConfigureFlathub);
+    }
+    if selected.contains(&ManagerId::AppImage) {
+        // AppImage is a portable executable format, not a repository-backed
+        // package manager. Install the Debian FUSE 2 compatibility library for
+        // older AppImages; newer ones can carry their own FUSE runtime.
+        actions.push(PackageAction::InstallAptPackage("fuse3".into()));
+        actions.push(PackageAction::InstallAptPackage("libfuse2t64".into()));
+        actions.push(PackageAction::CreateUserDirectory("Applications".into()));
+    }
+    if selected.contains(&ManagerId::Nix) {
+        // Debian ships a native systemd integration package. Prefer it over
+        // piping an unpinned upstream installer into a shell.
+        actions.push(PackageAction::InstallAptPackage("nix-bin".into()));
+        actions.push(PackageAction::InstallAptPackage("nix-setup-systemd".into()));
+        actions.push(PackageAction::ConfigureNixMultiUser);
+    }
+    if selected.contains(&ManagerId::Kiri) {
+        actions.push(PackageAction::InstallAptPackage("curl".into()));
+        actions.push(PackageAction::InstallAptPackage("ca-certificates".into()));
+        actions.push(PackageAction::InstallKiri);
+        actions.push(PackageAction::ConfigureKiri);
+    }
+
+    Ok(actions)
+}
+
+fn output_text(output: CommandOutput, context: &str) -> Result<String> {
+    if !output.success {
+        let detail = if output.stderr.trim().is_empty() {
+            output.stdout.trim()
+        } else {
+            output.stderr.trim()
+        };
+        bail!("{context}: {detail}");
+    }
+    Ok(output.stdout)
+}
+
+fn run(runner: &dyn Runner, program: &str, args: &[&str], context: &str) -> Result<String> {
+    output_text(runner.run(program, args)?, context)
+}
+
+fn package_installed(runner: &dyn Runner, package: &str) -> Result<bool> {
+    let output = runner.run("dpkg-query", &["-W", "-f=${db:Status-Abbrev}", package])?;
+    Ok(output.success && output.stdout.trim_start().starts_with("ii"))
+}
+
+/// Treat an active zram swap or either supported Debian zram implementation as
+/// existing user configuration. Never layer a second manager over it.
+fn zram_already_present(runner: &dyn Runner) -> Result<bool> {
+    let swaps = runner.run("swapon", &["--show=NAME", "--noheadings"])?;
+    if swaps.success
+        && swaps
+            .stdout
+            .lines()
+            .any(|line| line.trim().starts_with("/dev/zram"))
+    {
+        return Ok(true);
+    }
+    if package_installed(runner, "systemd-zram-generator")?
+        || package_installed(runner, "zram-tools")?
+    {
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+fn configure_zram(runner: &dyn Runner) -> Result<()> {
+    run(
+        runner,
+        "sudo",
+        &["--", "systemctl", "daemon-reload"],
+        "reloading systemd generators for zram",
+    )?;
+    run(
+        runner,
+        "sudo",
+        &["--", "systemctl", "start", "dev-zram0.swap"],
+        "starting the generated zram swap",
+    )?;
+    let swaps = run(
+        runner,
+        "swapon",
+        &["--show=NAME", "--noheadings"],
+        "verifying zram swap activation",
+    )?;
+    if !swaps
+        .lines()
+        .any(|line| line.trim().starts_with("/dev/zram"))
+    {
+        bail!("systemd-zram-generator was installed, but no /dev/zram* swap became active");
+    }
+    println!("Zram swap is active and will be generated by systemd at boot.");
+    Ok(())
+}
+
+fn appimage_directory() -> Result<PathBuf> {
+    let home = std::env::var_os("HOME").context("HOME is not set; cannot create ~/Applications")?;
+    Ok(PathBuf::from(home).join("Applications"))
+}
+
+/// Download the upstream installer before executing it (never pipe network data
+/// directly into a shell). The official installer verifies the selected Linux
+/// package against Kiri's SHA256SUMS-linux manifest. Kiri Lite avoids bundling
+/// the optional desktop window and Docker CLI on minimal Debian installations.
+fn install_kiri(runner: &dyn Runner) -> Result<()> {
+    let script =
+        std::env::temp_dir().join(format!("riceshower-kiri-install-{}.sh", std::process::id()));
+    let script_path = script.to_string_lossy().into_owned();
+    let result = (|| {
+        run(
+            runner,
+            "curl",
+            &[
+                "--fail",
+                "--location",
+                "--silent",
+                "--show-error",
+                "--proto",
+                "=https",
+                "--tlsv1.2",
+                "--output",
+                &script_path,
+                "https://runkiri.com/install.sh",
+            ],
+            "downloading the official Kiri installer",
+        )?;
+        run(
+            runner,
+            "env",
+            &["KIRI_LITE=1", "bash", &script_path],
+            "installing Kiri Lite with upstream checksum verification",
+        )?;
+        Ok(())
+    })();
+    let _ = std::fs::remove_file(&script);
+    result
+}
+
+/// Install selected integrations idempotently. Kiri is installed as the
+/// lightweight engine-only package; no sample containers or images are created.
+pub fn install(requested: &[ManagerId], dry_run: bool, runner: &dyn Runner) -> Result<()> {
+    let plan = install_plan(requested)?;
+    let packages = plan
+        .iter()
+        .filter_map(|action| match action {
+            PackageAction::InstallAptPackage(package) => Some(package.as_str()),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+
+    println!("package manager plan:");
+    println!("  required: APT");
+    for manager in resolve_selection(requested)? {
+        println!("  selected: {manager:?}");
+    }
+    for action in &plan {
+        println!("  action: {action:?}");
+    }
+
+    if dry_run {
+        return Ok(());
+    }
+
+    let zram_present = zram_already_present(runner)?;
+    let mut missing = Vec::new();
+    for package in packages {
+        if package == "systemd-zram-generator" && zram_present {
+            println!("Existing zram setup detected; leaving it untouched.");
+            continue;
+        }
+        if !package_installed(runner, package)? {
+            missing.push(package);
+        }
+    }
+    if !missing.is_empty() {
+        run(
+            runner,
+            "sudo",
+            &["--", "apt-get", "update"],
+            "refreshing Debian package indexes",
+        )?;
+        let mut args = vec!["--", "apt-get", "install", "-y", "--no-install-recommends"];
+        args.extend(missing.iter().copied());
+        run(
+            runner,
+            "sudo",
+            &args,
+            "installing package manager dependencies",
+        )?;
+    }
+
+    for action in plan {
+        match action {
+            PackageAction::ConfigureFlathub => {
+                run(
+                    runner,
+                    "sudo",
+                    &[
+                        "--",
+                        "flatpak",
+                        "remote-add",
+                        "--if-not-exists",
+                        "flathub",
+                        "https://flathub.org/repo/flathub.flatpakrepo",
+                        "--system",
+                    ],
+                    "configuring the Flathub system remote",
+                )?;
+            }
+            PackageAction::CreateUserDirectory(name) if name == "Applications" => {
+                let directory = appimage_directory()?;
+                std::fs::create_dir_all(&directory)
+                    .with_context(|| format!("creating {}", directory.display()))?;
+            }
+            PackageAction::ConfigureNixMultiUser => {
+                let username = run(runner, "id", &["-un"], "detecting current user")?;
+                let username = username.trim();
+                if username.is_empty()
+                    || !username
+                        .bytes()
+                        .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
+                {
+                    bail!("current username is not safe to use for nix-users membership");
+                }
+                let group = runner.run("getent", &["group", "nix-users"])?;
+                if !group.success {
+                    run(
+                        runner,
+                        "sudo",
+                        &["--", "groupadd", "--system", "nix-users"],
+                        "creating the Nix users group",
+                    )?;
+                }
+                let memberships = run(
+                    runner,
+                    "id",
+                    &["-nG", username],
+                    "checking Nix group membership",
+                )?;
+                if !memberships
+                    .split_whitespace()
+                    .any(|group| group == "nix-users")
+                {
+                    run(
+                        runner,
+                        "sudo",
+                        &["--", "usermod", "-aG", "nix-users", username],
+                        "adding the current user to nix-users",
+                    )?;
+                    println!("Nix group membership updated; log out and back in to activate it.");
+                }
+                run(
+                    runner,
+                    "sudo",
+                    &["--", "systemctl", "enable", "--now", "nix-daemon.socket"],
+                    "enabling the Nix multi-user daemon socket",
+                )?;
+                run(runner, "nix", &["--version"], "verifying the Nix CLI")?;
+            }
+            PackageAction::InstallKiri => install_kiri(runner)?,
+            PackageAction::InstallPnpm => {
+                let pnpm_available =
+                    matches!(runner.run("pnpm", &["--version"]), Ok(output) if output.success);
+                if !pnpm_available {
+                    run(
+                        runner,
+                        "sudo",
+                        &["--", "npm", "install", "--global", "pnpm"],
+                        "installing pnpm through the Debian npm installation",
+                    )?;
+                }
+                run(runner, "node", &["--version"], "verifying Node.js")?;
+                run(runner, "npm", &["--version"], "verifying npm")?;
+                run(runner, "pnpm", &["--version"], "verifying pnpm")?;
+            }
+            PackageAction::ConfigureZram => {
+                if !zram_present {
+                    configure_zram(runner)?;
+                }
+            }
+            PackageAction::ConfigureKiri => {
+                run(
+                    runner,
+                    "sudo",
+                    &["--", "systemctl", "enable", "--now", "kiri.service"],
+                    "enabling the Kiri engine service",
+                )?;
+                run(runner, "kiri", &["--version"], "verifying the Kiri CLI")?;
+                println!("Kiri is running. Membership in the 'kiri' group is optional and root-equivalent; RiceShower does not grant it automatically.");
+            }
+            PackageAction::InstallAptPackage(_) | PackageAction::CreateUserDirectory(_) => {}
+        }
+    }
+
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_selection_contains_the_five_user_choices_including_kiri() {
+        let selected = default_selection();
+        for manager in [
+            ManagerId::Apt,
+            ManagerId::Flatpak,
+            ManagerId::AppImage,
+            ManagerId::Nix,
+            ManagerId::Kiri,
+        ] {
+            assert!(selected.contains(&manager));
+        }
+        assert_eq!(selected.len(), 5);
+    }
+
+    #[test]
+    fn apt_is_mandatory_and_selection_is_deduplicated() {
+        assert_eq!(resolve_selection(&[]).unwrap(), vec![ManagerId::Apt]);
+        let selected =
+            resolve_selection(&[ManagerId::Flatpak, ManagerId::Flatpak, ManagerId::Apt]).unwrap();
+        assert_eq!(selected, vec![ManagerId::Apt, ManagerId::Flatpak]);
+    }
+
+    #[test]
+    fn kiri_is_standalone_and_never_plans_podman_or_distrobox() {
+        let selected = resolve_selection(&[ManagerId::Kiri]).unwrap();
+        assert!(selected.contains(&ManagerId::Kiri));
+        assert!(!candidates_contain_podman_or_distrobox(
+            &install_plan(&[ManagerId::Kiri]).unwrap()
+        ));
+    }
+
+    fn candidates_contain_podman_or_distrobox(plan: &[PackageAction]) -> bool {
+        plan.iter().any(|action| {
+            matches!(
+                action,
+                PackageAction::InstallAptPackage(name)
+                    if ["podman", "distrobox", "uidmap", "slirp4netns", "fuse-overlayfs"]
+                        .contains(&name.as_str())
+            )
+        })
+    }
+
+    #[test]
+    fn cli_parser_rejects_unknown_manager_ids() {
+        assert!(parse_selection(&["flatpak".into(), "unknown".into()]).is_err());
+    }
+
+    #[test]
+    fn cli_parser_adds_apt_and_kiri_without_other_container_engines() {
+        let selected = parse_selection(&["kiri".into()]).unwrap();
+        assert!(selected.contains(&ManagerId::Apt));
+        assert!(selected.contains(&ManagerId::Kiri));
+        assert!(!candidates_contain_podman_or_distrobox(
+            &install_plan(&selected).unwrap()
+        ));
+    }
+
+    #[test]
+    fn appimage_uses_debian_fuse_compatibility_and_user_directory() {
+        let plan = install_plan(&[ManagerId::AppImage]).unwrap();
+        assert!(plan.iter().any(|action| matches!(
+            action,
+            PackageAction::InstallAptPackage(name) if name == "libfuse2t64"
+        )));
+        assert!(plan.iter().any(|action| matches!(
+            action,
+            PackageAction::CreateUserDirectory(name) if name == "Applications"
+        )));
+    }
+
+    #[test]
+    fn already_installed_flatpak_is_not_reinstalled() {
+        use std::sync::Mutex;
+
+        #[derive(Default)]
+        struct RecordingRunner {
+            calls: Mutex<Vec<(String, Vec<String>)>>,
+        }
+
+        impl Runner for RecordingRunner {
+            fn run(&self, program: &str, args: &[&str]) -> Result<CommandOutput> {
+                self.calls.lock().unwrap().push((
+                    program.to_string(),
+                    args.iter().map(|arg| (*arg).to_string()).collect(),
+                ));
+                Ok(CommandOutput {
+                    success: true,
+                    code: Some(0),
+                    stdout: if program == "dpkg-query" {
+                        "ii ".into()
+                    } else {
+                        String::new()
+                    },
+                    stderr: String::new(),
+                })
+            }
+
+            fn run_with_stdin(
+                &self,
+                program: &str,
+                args: &[&str],
+                _: &str,
+            ) -> Result<CommandOutput> {
+                self.calls.lock().unwrap().push((
+                    program.to_string(),
+                    args.iter().map(|arg| (*arg).to_string()).collect(),
+                ));
+                Ok(CommandOutput {
+                    success: true,
+                    code: Some(0),
+                    stdout: String::new(),
+                    stderr: String::new(),
+                })
+            }
+        }
+
+        let runner = RecordingRunner::default();
+        install(&[ManagerId::Flatpak], false, &runner).unwrap();
+        let calls = runner.calls.lock().unwrap();
+        assert!(calls.iter().any(|(program, args)| {
+            program == "sudo" && args.iter().any(|arg| arg == "remote-add")
+        }));
+        assert!(!calls
+            .iter()
+            .any(|(_, args)| { args.iter().any(|arg| arg == "apt-get") }));
+    }
+
+    #[test]
+    fn zram_detection_preserves_existing_active_or_package_managed_setup() {
+        struct MockRunner {
+            swaps: &'static str,
+            installed: &'static str,
+        }
+
+        impl Runner for MockRunner {
+            fn run(&self, program: &str, args: &[&str]) -> Result<CommandOutput> {
+                let (success, stdout) = match program {
+                    "swapon" => (true, self.swaps.to_string()),
+                    "dpkg-query" => {
+                        let package = args.last().copied().unwrap_or_default();
+                        (
+                            package == self.installed,
+                            if package == self.installed {
+                                "ii ".into()
+                            } else {
+                                String::new()
+                            },
+                        )
+                    }
+                    _ => (false, String::new()),
+                };
+                Ok(CommandOutput {
+                    success,
+                    code: Some(if success { 0 } else { 1 }),
+                    stdout,
+                    stderr: String::new(),
+                })
+            }
+
+            fn run_with_stdin(
+                &self,
+                program: &str,
+                args: &[&str],
+                _: &str,
+            ) -> Result<CommandOutput> {
+                self.run(program, args)
+            }
+        }
+
+        let active = MockRunner {
+            swaps: "/dev/zram0\\n",
+            installed: "",
+        };
+        assert!(zram_already_present(&active).unwrap());
+
+        let managed = MockRunner {
+            swaps: "",
+            installed: "zram-tools",
+        };
+        assert!(zram_already_present(&managed).unwrap());
+
+        let absent = MockRunner {
+            swaps: "",
+            installed: "",
+        };
+        assert!(!zram_already_present(&absent).unwrap());
+    }
+
+    #[test]
+    fn dry_run_does_not_call_the_runner() {
+        struct NoopRunner;
+        impl Runner for NoopRunner {
+            fn run(&self, _: &str, _: &[&str]) -> Result<CommandOutput> {
+                panic!("dry-run must not execute commands");
+            }
+            fn run_with_stdin(&self, _: &str, _: &[&str], _: &str) -> Result<CommandOutput> {
+                panic!("dry-run must not execute commands");
+            }
+        }
+        install(&default_selection(), true, &NoopRunner).unwrap();
+    }
+}

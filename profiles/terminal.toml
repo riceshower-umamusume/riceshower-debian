@@ -1,0 +1,21 @@
+schema = 1
+id = "terminal"
+name = "Zsh + Starship terminal"
+packages = [
+  "zsh",
+  "starship",
+  "zsh-autosuggestions",
+  "zsh-syntax-highlighting",
+  "fzf",
+  "eza",
+  "bat",
+  "fd-find",
+  "ripgrep",
+  "zoxide",
+  "cargo",
+  "cmake",
+  "rustc",
+  "btop",
+  "fastfetch",
+]
+source_tools = ["starship"]

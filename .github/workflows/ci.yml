@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  rust:
+    name: Rust
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt --all -- --check
+      - run: cargo check --all-targets
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test --all
+      - run: cargo build --release
+      - run: ./install.sh list-components
+
+  shell:
+    name: Shell
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo apt-get update && sudo apt-get install -y shellcheck
+      - run: sh tests/no-code-comments.sh
+      - run: shellcheck --exclude=SC1091 install.sh scripts/upgrade-to-sid.sh scripts/riceshower-dns-monitor scripts/riceshower-dns-egress scripts/install-twindesk-fullkvm.sh tests/dns-monitor.sh tests/dns-egress.sh
+      - run: sh tests/dns-monitor.sh
+      - run: sh tests/dns-egress.sh
+      - run: bash scripts/install-twindesk-fullkvm.sh --dry-run
+
+  debian:
+    name: Debian ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [debian:13, debian:testing, debian:sid]
+    container: ${{ matrix.image }}
+    env:
+      CARGO_HOME: /opt/cargo
+      RUSTUP_HOME: /opt/rustup
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          cat /etc/os-release
+          printf '\n/etc/debian_version: '
+          cat /etc/debian_version
+          grep -hE '^(URIs|Suites|Enabled):|^deb ' /etc/apt/sources.list /etc/apt/sources.list.d/*.sources /etc/apt/sources.list.d/*.list 2>/dev/null || true
+      - run: |
+          output="$(./scripts/upgrade-to-sid.sh --dry-run)"
+          printf '%s\n' "$output"
+          if [ "${{ matrix.image }}" = "debian:sid" ]; then
+            printf '%s\n' "$output" | grep -q "Debian APT sources already target Sid"
+          else
+            printf '%s\n' "$output" | grep -q "would run: apt-get update"
+          fi
+      - run: apt-get update && apt-get install -y curl ca-certificates build-essential pkg-config git
+      - run: apt-cache show systemd-zram-generator flatpak fuse3 libfuse2t64 nix-bin nix-setup-systemd nodejs npm >/dev/null
+      - run: mkdir -p "$CARGO_HOME" "$RUSTUP_HOME" && curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | env HOME=/root CARGO_HOME="$CARGO_HOME" RUSTUP_HOME="$RUSTUP_HOME" sh -s -- -y --profile minimal
+      - run: echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
+      - run: cargo fmt --all -- --check && cargo check --all-targets && cargo clippy --all-targets -- -D warnings && cargo test --all && cargo build --release
+      - run: useradd -m ci && chown -R ci:ci . "$CARGO_HOME" "$RUSTUP_HOME"
+      - run: su ci -c 'cd "$GITHUB_WORKSPACE" && export PATH="/opt/cargo/bin:$PATH" CARGO_HOME=/opt/cargo RUSTUP_HOME=/opt/rustup && ./install.sh list-components && ./install.sh install --dry-run --greeter --latest && ./install.sh package-managers --dry-run'
