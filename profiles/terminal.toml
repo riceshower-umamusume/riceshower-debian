@@ -1,6 +1,6 @@
 schema = 1
 id = "terminal"
-name = "Zsh + Starship terminal"
+name = "Zsh + Starship + Neovim terminal"
 packages = [
   "zsh",
   "starship",
@@ -17,5 +17,11 @@ packages = [
   "rustc",
   "btop",
   "fastfetch",
+  "neovim",
+  "unzip",
+  "curl",
+  "python3",
+  "nodejs",
+  "npm",
 ]
 source_tools = ["starship"]
