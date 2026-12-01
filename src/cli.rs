@@ -32,13 +32,31 @@ pub struct Cli {
     )]
     pub yes: bool,
 
-    #[arg(long, global = true, default_value = "dotfiles", value_name = "DIR", help = "Directory containing the dotfiles manifest and files")]
+    #[arg(
+        long,
+        global = true,
+        default_value = "dotfiles",
+        value_name = "DIR",
+        help = "Directory containing the dotfiles manifest and files"
+    )]
     pub dotfiles_dir: PathBuf,
 
-    #[arg(long, global = true, default_value = "apps", value_name = "DIR", help = "Directory containing app catalog manifests")]
+    #[arg(
+        long,
+        global = true,
+        default_value = "apps",
+        value_name = "DIR",
+        help = "Directory containing app catalog manifests"
+    )]
     pub apps_dir: PathBuf,
 
-    #[arg(long, global = true, default_value = "profiles", value_name = "DIR", help = "Directory containing install profiles")]
+    #[arg(
+        long,
+        global = true,
+        default_value = "profiles",
+        value_name = "DIR",
+        help = "Directory containing install profiles"
+    )]
     pub profiles_dir: PathBuf,
 
     #[command(subcommand)]
