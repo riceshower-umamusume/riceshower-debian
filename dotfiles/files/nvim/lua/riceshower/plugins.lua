@@ -1,0 +1,149 @@
+return {
+  {
+    "folke/tokyonight.nvim",
+    lazy = false,
+    priority = 1000,
+    config = function()
+      vim.cmd.colorscheme("tokyonight-night")
+    end,
+  },
+  {
+    "nvim-treesitter/nvim-treesitter",
+    branch = "main",
+    build = ":TSUpdate",
+    config = function()
+      require("nvim-treesitter").setup({})
+      require("nvim-treesitter").install({
+        "bash",
+        "c",
+        "diff",
+        "html",
+        "json",
+        "lua",
+        "luadoc",
+        "markdown",
+        "markdown_inline",
+        "python",
+        "query",
+        "rust",
+        "toml",
+        "vim",
+        "vimdoc",
+        "yaml",
+      })
+      vim.api.nvim_create_autocmd({ "FileType", "BufEnter" }, {
+        callback = function(event)
+          local language = vim.treesitter.language.get_lang(vim.bo[event.buf].filetype)
+          if language and pcall(vim.treesitter.language.add, language) then
+            pcall(vim.treesitter.start, event.buf, language)
+          end
+        end,
+      })
+    end,
+  },
+  {
+    "neovim/nvim-lspconfig",
+    version = "1.*",
+    dependencies = {
+      { "williamboman/mason.nvim", version = "1.*" },
+      { "williamboman/mason-lspconfig.nvim", version = "1.*" },
+      "saghen/blink.cmp",
+    },
+    config = function()
+      require("riceshower.lsp").setup()
+    end,
+  },
+  {
+    "saghen/blink.cmp",
+    version = "1.*",
+    dependencies = { "rafamadriz/friendly-snippets" },
+    opts = {
+      keymap = { preset = "default" },
+      appearance = { nerd_font_variant = "mono" },
+      completion = {
+        documentation = { auto_show = true, auto_show_delay_ms = 400 },
+      },
+      sources = { default = { "lsp", "path", "snippets", "buffer" } },
+      signature = { enabled = true },
+      fuzzy = { implementation = "lua" },
+    },
+  },
+  {
+    "ibhagwan/fzf-lua",
+    dependencies = { "nvim-tree/nvim-web-devicons" },
+    opts = {
+      winopts = { border = "rounded" },
+      files = { fd_opts = "--color never --type f --hidden --follow --exclude .git" },
+    },
+  },
+  {
+    "lewis6991/gitsigns.nvim",
+    opts = {
+      signs = {
+        add = { text = "+" },
+        change = { text = "~" },
+        delete = { text = "_" },
+        topdelete = { text = "‾" },
+        changedelete = { text = "~" },
+      },
+      on_attach = function(buffer)
+        local gs = package.loaded.gitsigns
+        local map = function(lhs, rhs, description)
+          vim.keymap.set("n", lhs, rhs, { buffer = buffer, desc = description })
+        end
+        map("]c", gs.next_hunk, "Next Git hunk")
+        map("[c", gs.prev_hunk, "Previous Git hunk")
+        map("<leader>hs", gs.stage_hunk, "Stage hunk")
+        map("<leader>hr", gs.reset_hunk, "Reset hunk")
+        map("<leader>hp", gs.preview_hunk, "Preview hunk")
+        map("<leader>hb", gs.blame_line, "Blame line")
+      end,
+    },
+  },
+  {
+    "stevearc/conform.nvim",
+    opts = {
+      format_on_save = { timeout_ms = 1500, lsp_format = "fallback" },
+      formatters_by_ft = {
+        lua = { "stylua" },
+        python = { "black" },
+        sh = { "shfmt" },
+        bash = { "shfmt" },
+        json = { "prettier" },
+        yaml = { "prettier" },
+        javascript = { "prettier" },
+        javascriptreact = { "prettier" },
+        typescript = { "prettier" },
+        typescriptreact = { "prettier" },
+        html = { "prettier" },
+        css = { "prettier" },
+        markdown = { "prettier" },
+        rust = { "rustfmt" },
+      },
+    },
+  },
+  {
+    "stevearc/oil.nvim",
+    dependencies = { "nvim-tree/nvim-web-devicons" },
+    opts = { view_options = { show_hidden = true } },
+  },
+  {
+    "nvim-mini/mini.nvim",
+    version = false,
+    config = function()
+      require("mini.ai").setup()
+      require("mini.surround").setup()
+      require("mini.pairs").setup()
+      require("mini.icons").setup()
+    end,
+  },
+  {
+    "nvim-lualine/lualine.nvim",
+    dependencies = { "nvim-tree/nvim-web-devicons" },
+    opts = { options = { globalstatus = true, theme = "tokyonight" } },
+  },
+  {
+    "folke/which-key.nvim",
+    opts = {},
+  },
+}
