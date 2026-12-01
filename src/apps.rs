@@ -1243,14 +1243,14 @@ mod tests {
     }
     struct AptTransactionRunner {
         calls: std::cell::RefCell<Vec<String>>,
-        fail_update: bool,
+        fail_app_install: bool,
     }
 
     impl AptTransactionRunner {
-        fn new(fail_update: bool) -> Self {
+        fn new(fail_app_install: bool) -> Self {
             Self {
                 calls: std::cell::RefCell::new(Vec::new()),
-                fail_update,
+                fail_app_install,
             }
         }
     }
@@ -1263,8 +1263,8 @@ mod tests {
                     .collect::<Vec<_>>()
                     .join(" "),
             );
-            let is_update =
-                program == "sudo" && args.windows(2).any(|pair| pair == ["apt-get", "update"]);
+            let is_app_install = program == "sudo"
+                && args.iter().any(|arg| *arg == "--no-install-recommends");
             let output = if program == "dpkg-query" {
                 crate::process::CommandOutput {
                     success: false,
@@ -1282,19 +1282,20 @@ mod tests {
                     stdout: "/var/tmp/noctalia-app-demo.test\n".into(),
                     stderr: String::new(),
                 }
-            } else if program == "sudo" && args.first() == Some(&"--") && args.get(1) == Some(&"sh") {
+            } else if program == "sudo" && args.first() == Some(&"--") && args.get(1) == Some(&"sh")
+            {
                 crate::process::CommandOutput {
                     success: true,
                     code: Some(0),
                     stdout: String::new(),
                     stderr: String::new(),
                 }
-            } else if is_update && self.fail_update {
+            } else if is_app_install && self.fail_app_install {
                 crate::process::CommandOutput {
                     success: false,
                     code: Some(100),
                     stdout: String::new(),
-                    stderr: "simulated apt update failure".into(),
+                    stderr: "simulated apt package install failure".into(),
                 }
             } else {
                 crate::process::CommandOutput {
@@ -1375,20 +1376,20 @@ mod tests {
         )
         .unwrap_err();
 
-        assert!(format!("{error:#}").contains("simulated apt update failure"));
+        assert!(format!("{error:#}").contains("simulated apt package install failure"));
         let calls = runner.calls.borrow();
         assert!(calls
             .iter()
             .any(|call| { call == "sudo -- apt-get purge -y -- example-cli" }));
-        assert!(calls.iter().any(
-            |call| { call == "sudo -- rm -f -- /etc/apt/sources.list.d/noctalia-demo.list" }
-        ));
+        assert!(calls.iter().any(|call| {
+            call == "sudo -- rm -f -- /etc/apt/sources.list.d/noctalia-demo.list"
+        }));
         assert!(calls
             .iter()
             .any(|call| { call == "sudo -- rm -f -- /etc/apt/keyrings/demo.gpg" }));
-        assert!(calls.iter().any(
-            |call| { call == "sudo -- rm -rf -- /var/tmp/noctalia-app-demo.test" }
-        ));
+        assert!(calls.iter().any(|call| {
+            call == "sudo -- rm -rf -- /var/tmp/noctalia-app-demo.test"
+        }));
     }
 
     #[test]
@@ -1408,5 +1409,4 @@ mod tests {
         assert!(error.to_string().contains("APT key file does not exist"));
         assert!(runner.calls.borrow().is_empty());
     }
-
 }
