@@ -8,22 +8,22 @@ use std::path::PathBuf;
     about = "Unified installer and lifecycle manager for the Noctalia ecosystem"
 )]
 pub struct Cli {
-    #[arg(long, global = true, default_value = "manifest", value_name = "DIR")]
+    #[arg(long, global = true, default_value = "manifest", value_name = "DIR", help = "Directory containing ecosystem.toml, components/ and distros/")]
     pub manifest_dir: PathBuf,
 
-    #[arg(long, global = true)]
+    #[arg(long, global = true, help = "Print the plan without changing the system")]
     pub dry_run: bool,
 
-    #[arg(long, short = 'y', global = true)]
+    #[arg(long, short = 'y', global = true, help = "Assume yes for interactive prompts")]
     pub yes: bool,
 
-    #[arg(long, global = true, default_value = "dotfiles", value_name = "DIR")]
+    #[arg(long, global = true, default_value = "dotfiles", value_name = "DIR", help = "Directory containing the dotfiles manifest and files")]
     pub dotfiles_dir: PathBuf,
 
-    #[arg(long, global = true, default_value = "apps", value_name = "DIR")]
+    #[arg(long, global = true, default_value = "apps", value_name = "DIR", help = "Directory containing app catalog manifests")]
     pub apps_dir: PathBuf,
 
-    #[arg(long, global = true, default_value = "profiles", value_name = "DIR")]
+    #[arg(long, global = true, default_value = "profiles", value_name = "DIR", help = "Directory containing install profiles")]
     pub profiles_dir: PathBuf,
 
     #[command(subcommand)]
@@ -32,7 +32,9 @@ pub struct Cli {
 
 #[derive(Debug, Subcommand)]
 pub enum Command {
+    #[command(about = "Launch the interactive component/profile/app installation wizard")]
     Wizard,
+    #[command(about = "Install selected components for the detected distribution")]
     Install {
         #[arg(long, value_delimiter = ',')]
         components: Vec<String>,
@@ -40,48 +42,61 @@ pub enum Command {
         greeter: bool,
         #[arg(long)]
         latest: bool,
-        #[arg(long)]
+        #[arg(long, help = "Install and enable the optional Zapret2 DPI bypass")]
         zapret2: bool,
-        #[arg(long = "profile", value_delimiter = ',')]
+        #[arg(long = "profile", value_delimiter = ',', help = "Install profiles (default: all)")]
         profiles: Vec<String>,
     },
+    #[command(about = "Refresh pinned source commits; installed component deployment is not implemented")]
     Update {
         #[arg(long)]
         latest: bool,
-        #[arg(long = "profile", value_delimiter = ',')]
+        #[arg(long = "profile", value_delimiter = ',', help = "Install profiles (default: all)")]
         profiles: Vec<String>,
     },
+    #[command(about = "Configure greetd to use an already installed Noctalia Greeter")]
     ConfigureGreeter,
+    #[command(about = "Inspect the detected distro, manifest, lockfile and state")]
     Doctor,
+    #[command(about = "Reconcile the installation with the lockfile and state")]
     Repair,
+    #[command(about = "Remove files and services created by this installer")]
     Uninstall {
         #[arg(long)]
         purge: bool,
     },
+    #[command(about = "Build and stage one component or source tool")]
     Build {
         component: Option<String>,
         #[arg(long)]
         tool: Option<String>,
         #[arg(long)]
         commit: Option<String>,
-        #[arg(long)]
+        #[arg(long, help = "Deploy the staged tool to /usr/local after building")]
         deploy: bool,
     },
+    #[command(about = "Apply user dotfiles and detected display configuration")]
     Config,
+    #[command(about = "Print detected GPU/output/mode information")]
     Hardware,
+    #[command(about = "Install or verify the selected package manager integrations")]
     PackageManagers {
-        #[arg(long, value_delimiter = ',')]
+        #[arg(long, value_delimiter = ',', help = "Comma-separated IDs: apt,flatpak,appimage,nix,kiri")]
         managers: Vec<String>,
     },
+    #[command(about = "List the app catalog")]
     ListApps,
+    #[command(about = "Install one app from the catalog")]
     InstallApp {
         id: String,
     },
+    #[command(about = "List components from the manifest")]
     ListComponents,
+    #[command(about = "Install or repair GRUB on the root disk (BIOS or UEFI)")]
     Boot {
-        #[arg(long)]
+        #[arg(long, help = "Block device, e.g. /dev/nvme0n1 (default: detected root disk)")]
         disk: Option<PathBuf>,
-        #[arg(long, default_value = "/boot/efi")]
+        #[arg(long, default_value = "/boot/efi", help = "EFI System Partition mount point used on UEFI")]
         efi_dir: PathBuf,
     },
 }
