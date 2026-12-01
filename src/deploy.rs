@@ -157,10 +157,9 @@ impl DeployWriter for SudoWriter<'_> {
         let destination = path.to_str().context("non-UTF-8 deploy path")?;
         let parent = parent.to_str().context("non-UTF-8 deploy parent")?;
         let content = std::str::from_utf8(content).context("non-UTF-8 state content")?;
-        let output = self.runner.run(
-            "mktemp",
-            &["--tmpdir", parent, ".noctalia-state.XXXXXX"],
-        )?;
+        let output = self
+            .runner
+            .run("mktemp", &["--tmpdir", parent, ".noctalia-state.XXXXXX"])?;
         if !output.success {
             let details = if output.stderr.trim().is_empty() {
                 output.stdout.trim()
