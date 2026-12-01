@@ -105,11 +105,24 @@ return {
     },
   },
   {
-    "ibhagwan/fzf-lua",
-    dependencies = { "nvim-tree/nvim-web-devicons" },
+    "folke/snacks.nvim",
+    priority = 1000,
+    lazy = false,
     opts = {
-      winopts = { border = "rounded" },
-      files = { cmd = "fdfind --color never --type f --hidden --follow --exclude .git" },
+      bigfile = { enabled = true },
+      explorer = { enabled = true },
+      indent = { enabled = true },
+      input = { enabled = true },
+      notifier = { enabled = true },
+      picker = {
+        enabled = true,
+        sources = {
+          files = { cmd = "fdfind" },
+        },
+      },
+      quickfile = { enabled = true },
+      scope = { enabled = true },
+      words = { enabled = true },
     },
   },
   {
@@ -180,12 +193,9 @@ return {
       require("mini.surround").setup()
       require("mini.pairs").setup()
       require("mini.icons").setup()
+      require("mini.statusline").setup({ use_icons = false })
+      require("mini.indentscope").setup({ symbol = "│" })
     end,
-  },
-  {
-    "nvim-lualine/lualine.nvim",
-    dependencies = { "nvim-tree/nvim-web-devicons" },
-    opts = { options = { globalstatus = true, theme = "tokyonight" } },
   },
   {
     "folke/which-key.nvim",
