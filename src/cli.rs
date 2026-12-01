@@ -17,10 +17,19 @@ pub struct Cli {
     )]
     pub manifest_dir: PathBuf,
 
-    #[arg(long, global = true, help = "Print the plan without changing the system")]
+    #[arg(
+        long,
+        global = true,
+        help = "Print the plan without changing the system"
+    )]
     pub dry_run: bool,
 
-    #[arg(long, short = 'y', global = true, help = "Assume yes for interactive prompts")]
+    #[arg(
+        long,
+        short = 'y',
+        global = true,
+        help = "Assume yes for interactive prompts"
+    )]
     pub yes: bool,
 
     #[arg(long, global = true, default_value = "dotfiles", value_name = "DIR", help = "Directory containing the dotfiles manifest and files")]
@@ -57,11 +66,17 @@ pub enum Command {
         )]
         profiles: Vec<String>,
     },
-    #[command(about = "Refresh pinned source commits; installed component deployment is not implemented")]
+    #[command(
+        about = "Refresh pinned source commits; installed component deployment is not implemented"
+    )]
     Update {
         #[arg(long)]
         latest: bool,
-        #[arg(long = "profile", value_delimiter = ',', help = "Install profiles (default: all)")]
+        #[arg(
+            long = "profile",
+            value_delimiter = ',',
+            help = "Install profiles (default: all)"
+        )]
         profiles: Vec<String>,
     },
     #[command(about = "Configure greetd to use an already installed Noctalia Greeter")]
