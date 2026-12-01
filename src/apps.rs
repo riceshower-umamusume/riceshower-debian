@@ -43,6 +43,12 @@ pub struct AppManifest {
     #[serde(default)]
     pub appimage_sha256: Option<String>,
     #[serde(default)]
+    pub appimage_url_by_arch: BTreeMap<String, String>,
+    #[serde(default)]
+    pub installer_url: Option<String>,
+    #[serde(default)]
+    pub installer_args: Vec<String>,
+    #[serde(default)]
     pub deb_url_by_arch: BTreeMap<String, String>,
     #[serde(default)]
     pub npm_package: Option<String>,
@@ -197,6 +203,25 @@ pub fn load(directory: &Path) -> Result<Vec<AppManifest>> {
                 "npm app '{}' requires the official cf package and Node.js 22 minimum",
                 app.id
             );
+        }
+        if app.kind == "upstream_installer"
+            && (app.installer_url.as_deref()
+                != Some("https://raw.githubusercontent.com/can1357/oh-my-pi/main/scripts/install.sh")
+                || app.installer_args != ["--source", "--ref", "main"])
+        {
+            bail!("upstream installer '{}' must use the reviewed Oh My Pi source installer", app.id);
+        }
+        if app.kind == "appimage_latest"
+            && !["amd64", "arm64"].iter().all(|arch| {
+                app.appimage_url_by_arch.get(*arch).is_some_and(|url| {
+                    url == &format!(
+                        "https://github.com/stablyai/orca/releases/latest/download/orca-linux{}.AppImage",
+                        if *arch == "amd64" { "" } else { "-arm64" }
+                    )
+                })
+            })
+        {
+            bail!("latest AppImage '{}' requires official Orca x64 and arm64 release URLs", app.id);
         }
         if app.kind == "source"
             && (app.source_url.is_none()
@@ -403,6 +428,162 @@ fn install_appimage(
     let _ = arch;
     Ok(sha.into())
 }
+fn install_upstream_installer(
+    app: &AppManifest,
+    dry_run: bool,
+    runner: &dyn Runner,
+) -> Result<String> {
+    let url = app
+        .installer_url
+        .as_deref()
+        .context("upstream installer requires installer_url")?;
+    if dry_run {
+        println!("dry-run: download official Oh My Pi installer from {url} over HTTPS");
+        println!("dry-run: sh <downloaded-installer> --source --ref main");
+        println!("dry-run: upstream installer bootstraps Bun >= 1.4.4, builds native modules and installs omp");
+        return Ok("upstream-main-source".into());
+    }
+
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)?
+        .as_nanos();
+    let temp_dir = std::env::temp_dir().join(format!(
+        "riceshower-oh-my-pi-{}-{nonce}",
+        std::process::id()
+    ));
+    fs::create_dir(&temp_dir)?;
+    let result = (|| -> Result<String> {
+        let script = temp_dir.join("install.sh");
+        let script_path = script
+            .to_str()
+            .context("invalid Oh My Pi installer path")?;
+        run(
+            runner,
+            "curl",
+            &[
+                "-fL",
+                "--retry",
+                "3",
+                "--proto",
+                "=https",
+                "--tlsv1.2",
+                url,
+                "-o",
+                script_path,
+            ],
+            "downloading official Oh My Pi installer",
+        )?;
+        let mut args = vec!["-eu", script_path];
+        args.extend(app.installer_args.iter().map(String::as_str));
+        run(runner, "sh", &args, "installing Oh My Pi from upstream source")?;
+        Ok("upstream-main-source".into())
+    })();
+    let cleanup = fs::remove_dir_all(&temp_dir);
+    match (result, cleanup) {
+        (Ok(version), Ok(())) => Ok(version),
+        (Err(error), _) => Err(error),
+        (Ok(_), Err(error)) => Err(error.into()),
+    }
+}
+
+fn desktop_exec_path(path: &Path) -> Result<String> {
+    let value = path.to_str().context("non-UTF8 Orca AppImage path")?;
+    Ok(value.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+fn install_latest_appimage(
+    app: &AppManifest,
+    arch: &str,
+    dry_run: bool,
+    runner: &dyn Runner,
+) -> Result<String> {
+    let url = app
+        .appimage_url_by_arch
+        .get(arch)
+        .with_context(|| format!("{} has no official AppImage for {arch}", app.id))?;
+    let home = PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?);
+    let root = home.join(".local/opt/noctalia-apps");
+    let destination = root.join("orca.AppImage");
+    let desktop_dir = home.join(".local/share/applications");
+    let desktop_file = desktop_dir.join("orca.desktop");
+    if dry_run {
+        println!("dry-run: install libfuse2t64 for the Orca AppImage runtime");
+        println!("dry-run: download latest official Orca AppImage for {arch} from {url}");
+        println!("dry-run: validate ELF/AppImage payload, chmod 0755 and atomically install to {}", destination.display());
+        println!("dry-run: create user desktop entry at {}", desktop_file.display());
+        println!("dry-run: Orca AppImage self-updates; oh-my-pi is a supported built-in agent");
+        return Ok("latest-official-appimage".into());
+    }
+
+    run(
+        runner,
+        "sudo",
+        &[
+            "--",
+            "apt-get",
+            "install",
+            "-y",
+            "--no-install-recommends",
+            "libfuse2t64",
+        ],
+        "installing the AppImage FUSE runtime",
+    )?;
+    fs::create_dir_all(&root)?;
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)?
+        .as_nanos();
+    let temporary = root.join(format!("orca.AppImage.download.{}-{nonce}", std::process::id()));
+    let temporary_path = temporary
+        .to_str()
+        .context("invalid temporary Orca AppImage path")?;
+    let result = (|| -> Result<String> {
+        run(
+            runner,
+            "curl",
+            &[
+                "-fL",
+                "--retry",
+                "3",
+                "--proto",
+                "=https",
+                "--tlsv1.2",
+                url,
+                "-o",
+                temporary_path,
+            ],
+            "downloading official Orca AppImage",
+        )?;
+        let mut file = fs::File::open(&temporary)?;
+        let mut magic = [0_u8; 4];
+        use std::io::Read;
+        file.read_exact(&mut magic)
+            .context("downloaded Orca file is empty or truncated")?;
+        if &magic != b"\x7fELF" {
+            bail!("downloaded Orca AppImage is not an ELF executable");
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&temporary, fs::Permissions::from_mode(0o755))?;
+        }
+        fs::rename(&temporary, &destination)
+            .context("atomically replacing the Orca AppImage")?;
+        let executable = desktop_exec_path(&destination)?;
+        let entry = format!(
+            "[Desktop Entry]\nType=Application\nName=Orca\nComment=AI coding agent workspace\nExec=\"{executable}\" %U\nTryExec=\"{executable}\"\nIcon=applications-development\nTerminal=false\nCategories=Development;IDE;Utility;\nStartupWMClass=Orca\n"
+        );
+        crate::atomic_file::write(
+            desktop_file.to_str().context("invalid Orca desktop entry path")?,
+            entry.as_bytes(),
+        )?;
+        Ok("latest-official-appimage".into())
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&temporary);
+    }
+    result
+}
+
 fn install_desktop_deb(
     app: &AppManifest,
     arch: &str,
@@ -651,7 +832,9 @@ pub fn install(directory: &Path, id: &str, dry_run: bool, runner: &dyn Runner) -
         "cargo" => install_cargo(&app, dry_run, runner)?,
         "flatpak" => install_flatpak(&app, dry_run, runner)?,
         "appimage" => install_appimage(&app, &arch, dry_run, runner)?,
+        "appimage_latest" => install_latest_appimage(&app, &arch, dry_run, runner)?,
         "source" => install_source(&app, dry_run, runner)?,
+        "upstream_installer" => install_upstream_installer(&app, dry_run, runner)?,
         "desktop_deb" => install_desktop_deb(&app, &arch, dry_run, runner)?,
         "npm_global" => install_npm_global(
             &app,
