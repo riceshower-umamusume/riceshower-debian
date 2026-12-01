@@ -101,6 +101,16 @@ return {
     },
   },
   {
+    "WhoIsSethDaniel/mason-tool-installer.nvim",
+    version = "1.*",
+    dependencies = { { "williamboman/mason.nvim", version = "1.*" } },
+    opts = {
+      ensure_installed = { "stylua", "black", "prettier", "shfmt" },
+      auto_update = false,
+      run_on_start = true,
+    },
+  },
+  {
     "stevearc/conform.nvim",
     opts = {
       format_on_save = { timeout_ms = 1500, lsp_format = "fallback" },
