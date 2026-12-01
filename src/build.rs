@@ -83,9 +83,6 @@ pub fn build_component(
         .join(&component.id)
         .join(format!("{commit}.toml"));
 
-    // Reuse a completed build only when the cached inventory still exactly
-    // matches the staged files on disk. This prevents stale or partial cache
-    // entries from being deployed.
     if build_dir.is_dir() && staging_dir.is_dir() && inventory_path.is_file() {
         let cached_text = fs::read_to_string(&inventory_path)
             .with_context(|| format!("reading cached inventory {}", inventory_path.display()))?;

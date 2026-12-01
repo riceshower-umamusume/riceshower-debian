@@ -256,9 +256,6 @@ pub(super) fn install_plan(
     println!("installing host packages...");
     let newly_installed_packages = deploy::install_packages(distro, &packages, &sudo)?;
 
-    // Zram is a base-system feature, not an optional package-manager choice.
-    // Run the APT-only package plan for every normal install so both the
-    // interactive wizard and `install --yes` ensure zram is present.
     crate::package_managers::install(
         &[crate::package_managers::ManagerId::Apt],
         false,

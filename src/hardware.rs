@@ -115,11 +115,7 @@ pub fn detect(runner: &dyn Runner) -> Result<Hardware> {
     })
 }
 
-/// Compatibility helper returning the first recognized GPU vendor.
 pub fn detect_gpu(drm_root: &Path) -> GpuVendor {
-    // This compatibility helper intentionally tests the DRM-only path.
-    // Production detection uses detect_gpu_devices() with the real PCI sysfs
-    // root; using it here made synthetic DRM tests depend on the host machine.
     let no_pci_root = drm_root.join(".no-pci-sysfs");
     detect_gpu_devices(drm_root, &no_pci_root)
         .into_iter()
@@ -141,8 +137,6 @@ pub fn recommended_packages_for_devices(devices: &[GpuDevice]) -> Vec<&'static s
     packages
 }
 
-/// Detect display-class PCI devices first, even when no DRM card was created.
-/// DRM sysfs is used to enrich the PCI result and as a fallback on non-PCI systems.
 pub fn detect_gpu_devices(drm_root: &Path, pci_root: &Path) -> Vec<GpuDevice> {
     let drm_devices = drm_device_paths(drm_root);
     let mut devices = Vec::new();
@@ -180,7 +174,6 @@ pub fn detect_gpu_devices(drm_root: &Path, pci_root: &Path) -> Vec<GpuDevice> {
         }
     }
 
-    // Some environments expose DRM devices without a readable PCI device tree.
     if devices.is_empty() {
         if let Ok(entries) = std::fs::read_dir(drm_root) {
             for entry in entries.flatten() {

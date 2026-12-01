@@ -1,7 +1,0 @@
-/target
-*.log
-*.bak
-*.bak.*
-.DS_Store
-.codegraph/
-graphify-out/

@@ -25,9 +25,6 @@ impl RawTerminal {
         }
         let mut raw = original;
         unsafe { libc::cfmakeraw(&mut raw) };
-        // Keep output post-processing enabled so `\n` is rendered as CRLF.
-        // cfmakeraw disables OPOST, which otherwise makes each TUI line start
-        // where the previous line ended on terminals that require carriage return.
         raw.c_oflag |= libc::OPOST;
         if unsafe { libc::tcsetattr(fd, libc::TCSAFLUSH, &raw) } != 0 {
             return Err(io::Error::last_os_error()).context("enabling raw terminal mode");
@@ -479,8 +476,6 @@ pub(super) fn wizard(
                 })
             })
             .collect::<Vec<_>>();
-        // The complete Noctalia ecosystem, including its Greeter, is selected
-        // by default. Users can opt out of any component by unticking it.
         let component_defaults = vec![true; component_choices.len()];
         let selected = multi_select(
             "1/5 · Select Noctalia components",
@@ -688,9 +683,6 @@ pub(super) fn wizard(
     }
     println!("Starting installation. Privileged operations will be shown and require sudo authorization.");
 
-    // Optional applications are independent of the desktop component build.
-    // Attempt every selected app before a later Greeter integration error can
-    // abort the wizard and silently skip the app stage.
     let mut app_failures = Vec::new();
     for id in &selected_apps {
         if let Err(error) = apps::install(apps_dir, id, false, &SystemRunner) {

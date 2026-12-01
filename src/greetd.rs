@@ -204,8 +204,6 @@ fn find_program(name: &str) -> Result<Option<String>> {
         bail!("invalid executable name '{name}'");
     }
 
-    // Prefer our source-built installation prefix even when the caller's PATH
-    // was inherited from sudo, a non-login shell, or a service environment.
     let mut search_dirs = vec![std::path::PathBuf::from("/usr/local/bin")];
     if let Some(path) = std::env::var_os("PATH") {
         search_dirs.extend(std::env::split_paths(&path));

@@ -31,8 +31,6 @@ pub fn resolve_install_plan(
         }
     }
 
-    // A component may have a runtime relationship back to another component.
-    // Track visited IDs so the dependency closure remains finite.
     let mut selected = BTreeSet::new();
     while let Some(id) = pending.pop() {
         if no_greeter && id == "noctalia-greeter" {
@@ -48,7 +46,6 @@ pub fn resolve_install_plan(
         pending.extend(component.component_dependencies.iter().cloned());
     }
 
-    // Keep manifest order stable; dependencies do not imply build ordering.
     let components: Vec<String> = manifest
         .ecosystem
         .components
