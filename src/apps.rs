@@ -433,11 +433,23 @@ fn install_github_deb(
     )?;
     let parser = "import json,sys; r=json.load(sys.stdin); a=next((x for x in r.get('assets',[]) if x.get('name')==sys.argv[1]),None); sys.exit('release asset or SHA256 digest unavailable') if not a or not a.get('digest','').startswith('sha256:') or not a.get('browser_download_url','').startswith('https://github.com/anomalyco/opencode/releases/download/') else print(r.get('tag_name','')+'\\n'+a['browser_download_url']+'\\n'+a['digest'][7:])";
     let parsed = runner.run_with_stdin("python3", &["-c", parser, asset_name], &release)?;
-    let parsed = output_ok(parsed, "selecting and validating official OpenCode Desktop release asset")?;
+    let parsed = output_ok(
+        parsed,
+        "selecting and validating official OpenCode Desktop release asset",
+    )?;
     let mut fields = parsed.lines();
-    let version = fields.next().context("release metadata has no version")?.trim();
-    let url = fields.next().context("release metadata has no asset URL")?.trim();
-    let digest = fields.next().context("release metadata has no SHA256 digest")?.trim();
+    let version = fields
+        .next()
+        .context("release metadata has no version")?
+        .trim();
+    let url = fields
+        .next()
+        .context("release metadata has no asset URL")?
+        .trim();
+    let digest = fields
+        .next()
+        .context("release metadata has no SHA256 digest")?
+        .trim();
     if version.is_empty()
         || !version
             .bytes()
