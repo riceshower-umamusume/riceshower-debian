@@ -748,6 +748,107 @@ mod tests {
         install(&root, "opencode-desktop", true, &DesktopDryRunRunner).unwrap();
     }
 
+    struct CloudflareRunner {
+        node_version: &'static str,
+        executable: String,
+        commands: std::cell::RefCell<Vec<String>>,
+    }
+
+    impl Runner for CloudflareRunner {
+        fn run(&self, program: &str, args: &[&str]) -> Result<crate::process::CommandOutput> {
+            self.commands
+                .borrow_mut()
+                .push(std::iter::once(program).chain(args.iter().copied()).collect::<Vec<_>>().join(" "));
+            let stdout = if program == "node" && args == ["--version"] {
+                self.node_version
+            } else if program == "npm" && args == ["--version"] {
+                "10.9.0"
+            } else if program == "npm" && args.first() == Some(&"install") {
+                ""
+            } else if program == self.executable && args == ["--version"] {
+                "cf 1.0.0"
+            } else {
+                anyhow::bail!("unexpected command: {program} {args:?}");
+            };
+            Ok(crate::process::CommandOutput {
+                success: true,
+                code: Some(0),
+                stdout: format!("{stdout}\\n"),
+                stderr: String::new(),
+            })
+        }
+
+        fn run_with_stdin(
+            &self,
+            program: &str,
+            args: &[&str],
+            _input: &str,
+        ) -> Result<crate::process::CommandOutput> {
+            anyhow::bail!("unexpected stdin command: {program} {args:?}");
+        }
+    }
+
+    fn cloudflare_app() -> AppManifest {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps");
+        load(&root)
+            .unwrap()
+            .into_iter()
+            .find(|app| app.id == "cloudflare-cli")
+            .unwrap()
+    }
+
+    #[test]
+    fn cloudflare_cli_installs_in_user_prefix_and_verifies_the_binary() {
+        let home = tempfile::tempdir().unwrap();
+        let executable = home.path().join(".local/bin/cf").to_str().unwrap().to_string();
+        let runner = CloudflareRunner {
+            node_version: "v22.12.0",
+            executable: executable.clone(),
+            commands: std::cell::RefCell::new(Vec::new()),
+        };
+        let version = install_npm_global(&cloudflare_app(), false, home.path(), &runner).unwrap();
+        assert_eq!(version, "cf 1.0.0");
+        let commands = runner.commands.borrow();
+        assert!(commands.iter().any(|command| {
+            command == &format!(
+                "npm install --global --prefix {} --no-audit --no-fund cf",
+                home.path().join(".local").display()
+            )
+        }));
+        assert!(commands.iter().any(|command| command == &format!("{executable} --version")));
+        assert!(!commands.iter().any(|command| command.starts_with("sudo ")));
+    }
+
+    #[test]
+    fn cloudflare_cli_rejects_node_below_the_official_minimum_before_installing() {
+        let home = tempfile::tempdir().unwrap();
+        let executable = home.path().join(".local/bin/cf").to_str().unwrap().to_string();
+        let runner = CloudflareRunner {
+            node_version: "v20.19.0",
+            executable,
+            commands: std::cell::RefCell::new(Vec::new()),
+        };
+        let error = install_npm_global(&cloudflare_app(), false, home.path(), &runner).unwrap_err();
+        assert!(error.to_string().contains("Node.js >= 22"));
+        assert_eq!(&*runner.commands.borrow(), &["node --version"]);
+    }
+
+    #[test]
+    fn cloudflare_cli_dry_run_does_not_execute_external_commands() {
+        let home = tempfile::tempdir().unwrap();
+        let executable = home.path().join(".local/bin/cf").to_str().unwrap().to_string();
+        let runner = CloudflareRunner {
+            node_version: "v22.12.0",
+            executable,
+            commands: std::cell::RefCell::new(Vec::new()),
+        };
+        assert_eq!(
+            install_npm_global(&cloudflare_app(), true, home.path(), &runner).unwrap(),
+            "latest-official-npm-package"
+        );
+        assert!(runner.commands.borrow().is_empty());
+    }
+
     #[test]
     fn app_manifest_loads_legacy_apt_entries() {
         let dir = tempfile::tempdir().unwrap();
