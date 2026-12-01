@@ -188,11 +188,15 @@ pub fn write_display(
                 return Ok(());
             }
             if dry_run {
-                println!("  display would replace managed default -> {}", target.display());
+                println!(
+                    "  display would replace managed default -> {}",
+                    target.display()
+                );
                 return Ok(());
             }
-            atomic_file::write(&target, content.as_bytes())
-                .with_context(|| format!("replacing default display config {}", target.display()))?;
+            atomic_file::write(&target, content.as_bytes()).with_context(|| {
+                format!("replacing default display config {}", target.display())
+            })?;
             println!("  display applied -> {}", target.display());
             return Ok(());
         }
