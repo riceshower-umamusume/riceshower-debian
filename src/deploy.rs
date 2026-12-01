@@ -516,6 +516,7 @@ mod tests {
                 component: "umbriel".to_string(),
                 commit: "a".repeat(40),
                 prefix: "/usr/local".to_string(),
+                build_fingerprint: String::new(),
                 files: vec![file("usr/local/bin/tool")],
             },
         }
