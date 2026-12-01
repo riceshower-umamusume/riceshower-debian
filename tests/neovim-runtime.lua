@@ -11,7 +11,6 @@ for _, name in ipairs({
   "nvim-treesitter/nvim-treesitter",
   "neovim/nvim-lspconfig",
   "mason-org/mason.nvim",
-  "mason-org/mason-lspconfig.nvim",
   "saghen/blink.cmp",
   "folke/snacks.nvim",
   "stevearc/conform.nvim",
@@ -20,6 +19,10 @@ for _, name in ipairs({
 }) do
   assert(plugins[name], "missing plugin spec: " .. name)
 end
+
+assert(
+  plugins["neovim/nvim-lspconfig"].dependencies[2][1] == "mason-org/mason-lspconfig.nvim"
+)
 
 local modern_lsp = vim.fn.has("nvim-0.11") == 1
 local modern_treesitter = vim.fn.has("nvim-0.12") == 1
