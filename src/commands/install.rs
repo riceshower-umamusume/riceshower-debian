@@ -433,3 +433,36 @@ mod greeter_selection_tests {
         assert_eq!(selected, requested);
     }
 }
+
+#[cfg(test)]
+mod gpu_package_selection_tests {
+    use super::gpu_packages_for_devices;
+    use crate::hardware::{GpuDevice, GpuVendor};
+
+    #[test]
+    fn includes_driver_packages_for_every_detected_gpu() {
+        let devices = vec![
+            GpuDevice {
+                pci_address: "0000:00:02.0".into(),
+                vendor: GpuVendor::Intel,
+                vendor_id: "0x8086".into(),
+                device_id: None,
+                driver: None,
+                drm_available: true,
+            },
+            GpuDevice {
+                pci_address: "0000:01:00.0".into(),
+                vendor: GpuVendor::Nvidia,
+                vendor_id: "0x10de".into(),
+                device_id: None,
+                driver: None,
+                drm_available: true,
+            },
+        ];
+
+        let packages = gpu_packages_for_devices(&devices);
+        assert!(packages.contains(&"firmware-intel-graphics".to_string()));
+        assert!(packages.contains(&"nvidia-driver".to_string()));
+        assert!(packages.contains(&"nvidia-vulkan-icd".to_string()));
+    }
+}
