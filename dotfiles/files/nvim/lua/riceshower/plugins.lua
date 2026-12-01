@@ -57,7 +57,22 @@ return {
         require("nvim-treesitter").setup()
         require("nvim-treesitter").install(parsers)
         vim.api.nvim_create_autocmd("FileType", {
-          pattern = parsers,
+          pattern = {
+            "sh",
+            "c",
+            "diff",
+            "html",
+            "json",
+            "lua",
+            "markdown",
+            "python",
+            "query",
+            "rust",
+            "toml",
+            "vim",
+            "vimdoc",
+            "yaml",
+          },
           callback = function()
             pcall(vim.treesitter.start)
           end,
