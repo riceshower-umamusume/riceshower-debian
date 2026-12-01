@@ -508,3 +508,40 @@ mod tests {
         assert!(updated.contains("Suites: sid-updates\nComponents: main contrib"));
     }
 }
+
+    #[test]
+    fn apt_source_replacement_preserves_mode_and_replaces_complete_content() {
+        use crate::process::SystemRunner;
+        use std::os::unix::fs::PermissionsExt;
+
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("debian.sources");
+        let original = "Types: deb\nURIs: https://deb.debian.org/debian\nSuites: sid\nComponents: main\n";
+        let updated = "Types: deb\nURIs: https://deb.debian.org/debian\nSuites: sid\nComponents: main contrib\n";
+        fs::write(&path, original).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o640)).unwrap();
+
+        write_apt_source_atomically(&SystemRunner, &path, original, updated).unwrap();
+
+        assert_eq!(fs::read_to_string(&path).unwrap(), updated);
+        assert_eq!(
+            fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+            0o640
+        );
+    }
+
+    #[test]
+    fn refuses_to_replace_apt_source_symlinks() {
+        use crate::process::SystemRunner;
+        use std::os::unix::fs::symlink;
+
+        let directory = tempfile::tempdir().unwrap();
+        let target = directory.path().join("real.sources");
+        let link = directory.path().join("debian.sources");
+        let original = "Types: deb\nURIs: https://deb.debian.org/debian\nSuites: sid\nComponents: main\n";
+        fs::write(&target, original).unwrap();
+        symlink(&target, &link).unwrap();
+
+        assert!(write_apt_source_atomically(&SystemRunner, &link, original, "changed").is_err());
+        assert_eq!(fs::read_to_string(&target).unwrap(), original);
+    }
