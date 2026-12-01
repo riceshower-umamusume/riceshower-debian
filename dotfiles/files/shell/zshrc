@@ -1,4 +1,3 @@
-# riceshower-debian zsh
 export HISTFILE="$HOME/.zsh_history"
 export HISTSIZE=100000
 export SAVEHIST=100000
@@ -13,8 +12,6 @@ compinit
 [ -r /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ] && source /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
 [ -r /usr/share/doc/fzf/examples/key-bindings.zsh ] && source /usr/share/doc/fzf/examples/key-bindings.zsh
 
-# Emacs keymap; fzf keys: Ctrl-R history, Ctrl-T files, Alt-C cd.
-# zsh-autosuggestions: accept with Right arrow or End; Tab completes.
 bindkey -e
 if (( $+widgets[fzf-history-widget] )); then
   bindkey '^R' fzf-history-widget
