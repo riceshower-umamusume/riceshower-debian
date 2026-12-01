@@ -23,6 +23,8 @@ jobs:
           cp -r manifest dist/
           cp -r dotfiles dist/
           cp -r apps dist/
+          cp -r profiles dist/
+          cp -r scripts dist/
           tar -C dist -czf "riceshower-debian-${GITHUB_REF_NAME}-x86_64.tar.gz" .
           sha256sum "riceshower-debian-${GITHUB_REF_NAME}-x86_64.tar.gz" > SHA256SUMS
       - uses: actions/attest-build-provenance@v2
