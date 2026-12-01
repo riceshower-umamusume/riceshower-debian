@@ -651,7 +651,11 @@ mod tests {
                     let installed = args.last() == Some(&"nodejs");
                     (
                         installed,
-                        if installed { "ii ".into() } else { String::new() },
+                        if installed {
+                            "ii ".into()
+                        } else {
+                            String::new()
+                        },
                         "not installed".into(),
                     )
                 } else if program == "sudo"
@@ -701,9 +705,9 @@ mod tests {
 
         assert!(format!("{error:#}").contains("simulated partial apt install failure"));
         let calls = runner.calls.borrow();
-        assert!(calls.iter().any(|call| {
-            call == "sudo -- apt-get purge -y -- systemd-zram-generator npm"
-        }));
+        assert!(calls.iter().any(
+            |call| { call == "sudo -- apt-get purge -y -- systemd-zram-generator npm" }
+        ));
     }
 
 
@@ -771,19 +775,15 @@ mod tests {
         let recorded_callback = recorded.clone();
         let callback_events = events.clone();
 
-        let error = install_with_package_callback(
-            &[ManagerId::Apt],
-            false,
-            &runner,
-            move |packages| {
+        let error =
+            install_with_package_callback(&[ManagerId::Apt], false, &runner, move |packages| {
                 *recorded_callback.borrow_mut() = packages.to_vec();
                 callback_events
                     .borrow_mut()
                     .push("ownership-recorded".into());
                 Ok(())
-            },
-        )
-        .unwrap_err();
+            })
+            .unwrap_err();
 
         assert!(format!("{error:#}").contains("simulated zram setup failure"));
         assert_eq!(
