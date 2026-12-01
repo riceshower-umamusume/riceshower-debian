@@ -683,14 +683,6 @@ pub(super) fn wizard(
     }
     println!("Starting installation. Privileged operations will be shown and require sudo authorization.");
 
-    let mut app_failures = Vec::new();
-    for id in &selected_apps {
-        if let Err(error) = apps::install(apps_dir, id, false, &SystemRunner) {
-            eprintln!("application {id} failed: {error:#}");
-            app_failures.push(id.clone());
-        }
-    }
-
     super::install::install_plan(
         manifest,
         distro,
@@ -702,6 +694,14 @@ pub(super) fn wizard(
     )?;
 
     crate::package_managers::install(&package_managers, false, &SystemRunner)?;
+
+    let mut app_failures = Vec::new();
+    for id in &selected_apps {
+        if let Err(error) = apps::install(apps_dir, id, false, &SystemRunner) {
+            eprintln!("application {id} failed: {error:#}");
+            app_failures.push(id.clone());
+        }
+    }
 
     if !app_failures.is_empty() {
         bail!(
