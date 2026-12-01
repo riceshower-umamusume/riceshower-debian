@@ -26,5 +26,9 @@ grep -Fq 'gpu_packages_for_devices(&hardware.gpu_devices)' src/commands/install.
     fail "install must use driver packages from every detected GPU"
 grep -Fq 'grub_target_for(architecture.stdout.trim(), uefi)' src/boot.rs ||
     fail "GRUB target must be selected for the detected Debian architecture"
+if ! sed -n '/fn install_appimage(/,/^fn install_upstream_installer/p' src/apps.rs |
+    grep -Fq 'fs::rename(&temporary, &dest)'; then
+    fail "generic AppImage upgrades must verify a temporary download before replacing the working install"
+fi
 
 printf 'release and Debian profile regression checks passed\n'
