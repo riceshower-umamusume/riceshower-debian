@@ -15,7 +15,7 @@ RiceShower installs Neovim from Debian APT and applies a first-party modular con
 - `mini.nvim` supplies text objects, surround, pairs and icons.
 - Tokyo Night, lualine and which-key provide the theme, statusline and key discovery.
 
-Plugin releases are constrained where compatibility matters: the LSP/Mason family uses its 1.x line for Debian 13's Neovim 0.10, while Debian testing/Sid can use the newer Neovim package. Blink is kept on its 1.x line.
+Plugin releases are selected by the installed Neovim API: Neovim 0.10 uses the 1.x LSP/Mason family and legacy Treesitter branch; Neovim 0.11 uses the native LSP API and 2.x LSP/Mason family with legacy Treesitter; Neovim 0.12 uses the native LSP API and the rewritten Treesitter main branch. Blink stays on its 1.x line.
 
 ## Language servers
 
@@ -60,4 +60,4 @@ The dotfiles manager preserves an existing unmanaged `~/.config/nvim` rather tha
 
 ## Debian compatibility
 
-Neovim is installed from the distro package rather than compiled from source. Debian 13 provides Neovim 0.10, while Debian testing and Sid provide Neovim 0.12 at the time this integration was added. The plugin set is chosen to remain compatible with the Debian 13 version.
+Neovim is installed from the distro package rather than compiled from source. Debian 13 provides Neovim 0.10, while Debian testing and Sid provide newer releases. The plugin set detects Neovim 0.10, 0.11 and 0.12 and selects compatible LSP/Mason and Treesitter APIs.
