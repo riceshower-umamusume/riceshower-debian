@@ -22,7 +22,17 @@ manifest_file="manifest/distros/$distro_manifest.toml"
     done
     awk '
         /^private_build_packages = \[/ {
-            in_packages = ($0 !~ /\[[[:space:]]*\]/)
+            sub(/^[^=]*=/, "")
+            if ($0 ~ /\]/) {
+                gsub(/[\[\]",]/, "")
+                count = split($0, values, /[[:space:]]+/)
+                for (i = 1; i <= count; i++) {
+                    if (values[i] != "") print values[i]
+                }
+                in_packages = 0
+            } else {
+                in_packages = 1
+            }
             next
         }
         in_packages && /^\]/ { in_packages = 0; next }
