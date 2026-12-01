@@ -172,6 +172,20 @@ struct Applied {
     directory: bool,
 }
 
+pub fn save_install_profiles(
+    state_path: &Path,
+    profiles: &[String],
+    writer: &dyn DeployWriter,
+) -> Result<()> {
+    let mut state = state::load(state_path)?.unwrap_or_default();
+    state.profiles.extend(profiles.iter().cloned());
+    state.profiles.sort();
+    state.profiles.dedup();
+    let content = toml::to_string_pretty(&state).context("serializing install selection state")?;
+    writer.write_file(state_path, content.as_bytes(), 0o644)
+        .with_context(|| format!("saving selected profiles to {}", state_path.display()))
+}
+
 pub fn deploy_components(
     root: &Path,
     components: &[DeployComponent],
