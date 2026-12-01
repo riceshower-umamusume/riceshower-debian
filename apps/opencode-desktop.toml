@@ -2,6 +2,6 @@ id = "opencode-desktop"
 name = "OpenCode Desktop"
 kind = "github-deb"
 repo = "https://github.com/anomalyco/opencode"
-github_release_api = "https://api.github.com/repos/anomalyco/opencode/releases?per_page=30"
+github_release_api = "https://api.github.com/repos/anomalyco/opencode/releases?per_page=100"
 github_deb_assets = { amd64 = "opencode-desktop-linux-amd64.deb", arm64 = "opencode-desktop-linux-arm64.deb" }
 notes = "Official OpenCode Desktop GUI for Linux; downloads the matching .deb from GitHub Releases and verifies the release SHA256 digest. This is not the terminal CLI."
