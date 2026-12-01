@@ -25,7 +25,10 @@ pub fn boot(
     let uefi = Path::new("/sys/firmware/efi").is_dir();
     let architecture = runner.run("dpkg", &["--print-architecture"])?;
     if !architecture.success {
-        bail!("could not detect Debian architecture: {}", architecture.stderr.trim());
+        bail!(
+            "could not detect Debian architecture: {}",
+            architecture.stderr.trim()
+        );
     }
     let (grub_target, grub_package, efi_loader) =
         grub_target_for(architecture.stdout.trim(), uefi)?;
@@ -320,14 +323,21 @@ fn configure_grub_wallpaper(
     }))
 }
 
-fn grub_target_for(architecture: &str, uefi: bool) -> Result<(&'static str, &'static str, &'static str)> {
+fn grub_target_for(
+    architecture: &str,
+    uefi: bool,
+) -> Result<(&'static str, &'static str, &'static str)> {
     match (architecture, uefi) {
         ("amd64", true) => Ok(("x86_64-efi", "grub-efi-amd64", "\\EFI\\debian\\grubx64.efi")),
         ("arm64", true) => Ok(("arm64-efi", "grub-efi-arm64", "\\EFI\\debian\\grubaa64.efi")),
         ("amd64", false) => Ok(("i386-pc", "grub-pc", "")),
         ("arm64", false) => bail!("GRUB BIOS installation is not supported on arm64"),
-        (other, true) => bail!("GRUB UEFI installation is not supported on Debian architecture '{other}'"),
-        (other, false) => bail!("GRUB BIOS installation is not supported on Debian architecture '{other}'"),
+        (other, true) => {
+            bail!("GRUB UEFI installation is not supported on Debian architecture '{other}'")
+        }
+        (other, false) => {
+            bail!("GRUB BIOS installation is not supported on Debian architecture '{other}'")
+        }
     }
 }
 
@@ -459,15 +469,7 @@ fn ensure_efi_entry(
     let output = sudo.run(
         "efibootmgr",
         &[
-            "--create",
-            "--disk",
-            &disk,
-            "--part",
-            &part,
-            "--label",
-            "Debian",
-            "--loader",
-            loader,
+            "--create", "--disk", &disk, "--part", &part, "--label", "Debian", "--loader", loader,
         ],
     )?;
     if !output.success {
@@ -672,11 +674,7 @@ mod architecture_tests {
     fn selects_the_native_arm64_efi_target_and_loader() {
         assert_eq!(
             grub_target_for("arm64", true).unwrap(),
-            (
-                "arm64-efi",
-                "grub-efi-arm64",
-                "\\EFI\\debian\\grubaa64.efi"
-            )
+            ("arm64-efi", "grub-efi-arm64", "\\EFI\\debian\\grubaa64.efi")
         );
     }
 
