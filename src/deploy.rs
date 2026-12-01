@@ -459,16 +459,42 @@ pub fn install_packages(
         "--no-install-recommends",
     ];
     args.extend(packages.iter().map(String::as_str));
-    let output = runner.run("env", &args)?;
-    if !output.success {
-        let details = if output.stderr.trim().is_empty() {
-            output.stdout.trim()
-        } else {
-            output.stderr.trim()
-        };
-        bail!("package installation failed: {details}");
+    let install_result = runner.run("env", &args);
+    let install_error = match install_result {
+        Ok(output) if output.success => return Ok(newly_installed),
+        Ok(output) => {
+            let details = if output.stderr.trim().is_empty() {
+                output.stdout.trim()
+            } else {
+                output.stderr.trim()
+            };
+            format!("package installation failed: {details}")
+        }
+        Err(error) => format!("package installation command could not run: {error:#}"),
+    };
+
+    if newly_installed.is_empty() {
+        bail!("{install_error}; no newly installed requested packages were identified for rollback");
     }
-    Ok(newly_installed)
+
+    let mut rollback_args = vec!["purge", "-y", "--"];
+    rollback_args.extend(newly_installed.iter().map(String::as_str));
+    match runner.run("apt-get", &rollback_args) {
+        Ok(output) if output.success => {
+            bail!("{install_error}; rolled back newly installed requested packages: {}", newly_installed.join(", "));
+        }
+        Ok(output) => {
+            let details = if output.stderr.trim().is_empty() {
+                output.stdout.trim()
+            } else {
+                output.stderr.trim()
+            };
+            bail!("{install_error}; package rollback also failed: {details}. Manually inspect dpkg/apt state and packages: {}", newly_installed.join(", "));
+        }
+        Err(error) => {
+            bail!("{install_error}; package rollback command could not run: {error:#}. Manually inspect dpkg/apt state and packages: {}", newly_installed.join(", "));
+        }
+    }
 }
 
 #[cfg(test)]
