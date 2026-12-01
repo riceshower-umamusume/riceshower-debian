@@ -26,7 +26,6 @@ end
 
 local function setup()
   local modern_lsp = vim.fn.has("nvim-0.11") == 1
-  require("mason").setup()
   local mason_options = { ensure_installed = servers }
   if modern_lsp then
     mason_options.automatic_enable = false
