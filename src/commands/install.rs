@@ -59,6 +59,13 @@ fn requested_components(requested: &[String], no_greeter: bool) -> Vec<String> {
     selected
 }
 
+fn gpu_packages_for_devices(devices: &[crate::hardware::GpuDevice]) -> Vec<String> {
+    crate::hardware::recommended_packages_for_devices(devices)
+        .into_iter()
+        .map(str::to_string)
+        .collect()
+}
+
 pub(super) fn install_plan(
     manifest: &Manifest,
     distro: &DistroManifest,
@@ -143,11 +150,7 @@ pub(super) fn install_plan(
         );
     }
     let detected_hardware = crate::hardware::detect(&SystemRunner)?;
-    declared.extend(
-        crate::hardware::recommended_packages_for_devices(&detected_hardware.gpu_devices)
-            .into_iter()
-            .map(str::to_string),
-    );
+    declared.extend(gpu_packages_for_devices(&detected_hardware.gpu_devices));
     declared.sort();
     declared.dedup();
     println!(
@@ -227,13 +230,7 @@ pub(super) fn install_plan(
         );
     }
     let hardware = crate::hardware::detect(&SystemRunner)?;
-    packages.extend(
-        hardware
-            .gpu
-            .recommended_packages()
-            .iter()
-            .map(|package| (*package).to_string()),
-    );
+    packages.extend(gpu_packages_for_devices(&hardware.gpu_devices));
     packages.sort();
     packages.dedup();
     let preserve_default_dnscrypt =
