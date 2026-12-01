@@ -137,9 +137,12 @@ fn contains_debian_archive_source(content: &str) -> bool {
             .split_once(':')
             .is_some_and(|(field, _)| field.eq_ignore_ascii_case("URIs"))
     }) {
-        return deb822_uris(content)
-            .iter()
-            .any(|uri| is_debian_archive_uri(uri));
+        return deb822_stanzas(content).iter().any(|stanza| {
+            deb822_stanza_enabled(stanza)
+                && deb822_uris(stanza)
+                    .iter()
+                    .any(|uri| is_debian_archive_uri(uri))
+        });
     }
 
     content.lines().any(|line| {
@@ -265,6 +268,38 @@ fn add_traditional_components(content: &str, sources: &[String]) -> Option<Strin
     })
 }
 
+fn deb822_stanzas(content: &str) -> Vec<String> {
+    let mut stanzas = Vec::new();
+    let mut current = Vec::new();
+    for line in content.lines() {
+        if line.trim().is_empty() {
+            if !current.is_empty() {
+                stanzas.push(current.join("\n"));
+                current.clear();
+            }
+        } else {
+            current.push(line.to_string());
+        }
+    }
+    if !current.is_empty() {
+        stanzas.push(current.join("\n"));
+    }
+    stanzas
+}
+
+fn deb822_stanza_enabled(stanza: &str) -> bool {
+    for line in stanza.lines() {
+        let Some((field, value)) = line.split_once(':') else {
+            continue;
+        };
+        if field.trim().eq_ignore_ascii_case("Enabled") {
+            let value = value.split('#').next().unwrap_or_default().trim();
+            return !value.eq_ignore_ascii_case("no");
+        }
+    }
+    true
+}
+
 fn deb822_uris(stanza: &str) -> Vec<String> {
     let mut uris = Vec::new();
     let mut in_uris = false;
@@ -321,7 +356,11 @@ fn add_deb822_components(content: &str, sources: &[String]) -> Option<String> {
 }
 
 fn update_deb822_stanza(lines: &mut Vec<String>, sources: &[String]) -> bool {
-    let uris: Vec<String> = deb822_uris(&lines.join("\n"));
+    let stanza = lines.join("\n");
+    if !deb822_stanza_enabled(&stanza) {
+        return false;
+    }
+    let uris: Vec<String> = deb822_uris(&stanza);
     if !uris.iter().any(|uri| is_debian_archive_uri(uri)) {
         return false;
     }
