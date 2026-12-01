@@ -244,16 +244,28 @@ pub fn unconfigure(runner: &dyn Runner) -> Result<bool> {
     };
 
     let mut failures = Vec::new();
-    if is_greetd_display_manager(display_manager_unit(runner)?.as_deref()) {
+    let selected_greetd =
+        is_greetd_display_manager(display_manager_unit(runner)?.as_deref());
+    let greetd_enabled = runner
+        .run("systemctl", &["is-enabled", "greetd.service"])
+        .is_ok_and(|output| output.success && output.stdout.trim() == "enabled");
+    if selected_greetd || greetd_enabled {
         if let Err(error) = checked(runner, "systemctl", &["disable", "greetd.service"]) {
             failures.push(format!("disabling greetd: {error:#}"));
         }
+    }
+    if selected_greetd {
         if let Some(unit) = &saved.previous_display_manager {
             if let Err(error) = checked(runner, "systemctl", &["enable", unit]) {
                 failures.push(format!("restoring display manager {unit}: {error:#}"));
             }
         }
-        if !saved.previous_default_target.is_empty() {
+        let current_target =
+            command_output(runner, "systemctl", &["get-default"]).unwrap_or_default();
+        if current_target == "graphical.target"
+            && !saved.previous_default_target.is_empty()
+            && saved.previous_default_target != current_target
+        {
             if let Err(error) = checked(
                 runner,
                 "systemctl",
@@ -262,6 +274,9 @@ pub fn unconfigure(runner: &dyn Runner) -> Result<bool> {
                 failures.push(format!("restoring default target: {error:#}"));
             }
         }
+    }
+    if let Err(error) = checked(runner, "systemctl", &["daemon-reload"]) {
+        failures.push(format!("reloading systemd units: {error:#}"));
     }
 
     let mut preserved = restore_managed_file(
