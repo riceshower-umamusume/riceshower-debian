@@ -58,14 +58,22 @@ fn load_install_state(runner: &dyn Runner) -> Result<Option<GreeterInstallState>
     let state: GreeterInstallState = toml::from_str(&content)
         .with_context(|| format!("parsing Noctalia Greeter rollback state {INSTALL_STATE}"))?;
     if state.schema != 1 {
-        bail!("unsupported Noctalia Greeter rollback state schema {}", state.schema);
+        bail!(
+            "unsupported Noctalia Greeter rollback state schema {}",
+            state.schema
+        );
     }
     Ok(Some(state))
 }
 
 fn save_install_state(runner: &dyn Runner, state: &GreeterInstallState) -> Result<()> {
-    checked(runner, "install", &["-d", "-m", "0755", "--", "/var/lib/noctalia-setup"])?;
-    let content = toml::to_string_pretty(state).context("serializing Noctalia Greeter rollback state")?;
+    checked(
+        runner,
+        "install",
+        &["-d", "-m", "0755", "--", "/var/lib/noctalia-setup"],
+    )?;
+    let content =
+        toml::to_string_pretty(state).context("serializing Noctalia Greeter rollback state")?;
     let output = runner.run_with_stdin("tee", &[INSTALL_STATE], &content)?;
     if !output.success {
         bail!("writing {INSTALL_STATE} failed: {}", output.stderr.trim());
@@ -234,7 +242,6 @@ pub fn configure(runner: &dyn Runner, dry_run: bool) -> Result<()> {
     Ok(())
 }
 
-
 pub fn has_install_state() -> bool {
     Path::new(INSTALL_STATE).is_file()
 }
@@ -248,8 +255,7 @@ pub fn unconfigure(runner: &dyn Runner) -> Result<bool> {
     };
 
     let mut failures = Vec::new();
-    let selected_greetd =
-        is_greetd_display_manager(display_manager_unit(runner)?.as_deref());
+    let selected_greetd = is_greetd_display_manager(display_manager_unit(runner)?.as_deref());
     let greetd_enabled = runner
         .run("systemctl", &["is-enabled", "greetd.service"])
         .is_ok_and(|output| output.success && output.stdout.trim() == "enabled");
@@ -297,7 +303,10 @@ pub fn unconfigure(runner: &dyn Runner) -> Result<bool> {
     )?;
 
     if !failures.is_empty() {
-        bail!("Noctalia Greeter rollback incomplete: {}", failures.join("; "));
+        bail!(
+            "Noctalia Greeter rollback incomplete: {}",
+            failures.join("; ")
+        );
     }
     if preserved {
         println!("greeter rollback: user-modified configuration was preserved; rollback metadata retained");
@@ -700,7 +709,9 @@ mod tests {
     fn greeter_rollback_state_round_trips() {
         let state = GreeterInstallState {
             schema: 1,
-            config_backup: Some("/var/lib/noctalia-setup/greeter-backups/greetd-config.original".to_string()),
+            config_backup: Some(
+                "/var/lib/noctalia-setup/greeter-backups/greetd-config.original".to_string(),
+            ),
             config_sha256: content_hash(b"managed config"),
             tmpfiles_backup: None,
             tmpfiles_sha256: content_hash(b"managed tmpfiles"),
@@ -710,8 +721,10 @@ mod tests {
         let serialized = toml::to_string(&state).unwrap();
         let restored: GreeterInstallState = toml::from_str(&serialized).unwrap();
         assert_eq!(restored.previous_default_target, "multi-user.target");
-        assert_eq!(restored.previous_display_manager.as_deref(), Some("lightdm.service"));
+        assert_eq!(
+            restored.previous_display_manager.as_deref(),
+            Some("lightdm.service")
+        );
         assert_eq!(restored.config_sha256, state.config_sha256);
     }
-
 }
