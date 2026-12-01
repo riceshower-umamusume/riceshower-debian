@@ -34,12 +34,10 @@ pub trait Runner {
         let mut child = command
             .spawn()
             .with_context(|| format!("starting {program}"))?;
-        let stdout_reader = spawn_pipe_reader(
-            child.stdout.take().context("capturing subprocess stdout")?,
-        );
-        let stderr_reader = spawn_pipe_reader(
-            child.stderr.take().context("capturing subprocess stderr")?,
-        );
+        let stdout_reader =
+            spawn_pipe_reader(child.stdout.take().context("capturing subprocess stdout")?);
+        let stderr_reader =
+            spawn_pipe_reader(child.stderr.take().context("capturing subprocess stderr")?);
         let started = Instant::now();
         loop {
             if let Some(status) = child.try_wait()? {
