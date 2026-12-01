@@ -222,9 +222,18 @@ Các dependency riêng không được cài đè vào `/usr`. Debian testing và
 | `fcitx5-lotus` | Fcitx5 Lotus | APT repository của Fcitx5 Lotus |
 | `opencode-desktop` | OpenCode Desktop (GUI, không phải CLI) | GitHub Releases chính thức, tải `.deb` đúng kiến trúc và xác minh SHA256 từ release metadata |
 
-Hai ứng dụng này chỉ được cài khi gọi `install-app`. Cài chúng sẽ thêm APT source và keyring tương ứng; đây là repository bên thứ ba, khác với APT source Debian được dùng cho cài đặt mặc định.
+Cài OpenCode Desktop riêng sau khi clone repo:
 
-App catalog engine hiện hỗ trợ các backend APT, Git/source build, Cargo, Flatpak per-user và AppImage có kiểm tra SHA-256. Catalog hiện tại chỉ khai báo hai ứng dụng APT ở bảng trên.
+```bash
+./scripts/install-opencode-desktop.sh --dry-run
+./scripts/install-opencode-desktop.sh
+```
+
+Hoặc chọn **OpenCode Desktop** trong bước Optional applications của Wizard. Bản cài dùng release Desktop mới nhất có asset `.deb` phù hợp, xác minh SHA256 do GitHub công bố, rồi dùng APT để xử lý dependencies. Desktop hiện là bản beta theo trang phát hành chính thức.
+
+Các ứng dụng này chỉ được cài khi chọn trong Wizard hoặc gọi `install-app`. OpenCode Desktop tải gói `.deb` chính thức theo kiến trúc amd64/arm64, xác minh SHA256 từ GitHub release metadata rồi cài bằng APT; không cài OpenCode CLI.
+
+App catalog engine hiện hỗ trợ các backend APT, Git/source build, Cargo, Flatpak per-user, AppImage có kiểm tra SHA-256 và GitHub release `.deb` có kiểm tra SHA-256.
 
 ## Cấu hình hệ thống được thay đổi
 
