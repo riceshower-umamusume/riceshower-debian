@@ -725,7 +725,10 @@ mod tests {
         assert_eq!(progress_label("1/5 · Components"), "[x----] STEP 1 OF 5");
         assert_eq!(progress_label("2/5 · Profiles"), "[xx---] STEP 2 OF 5");
         assert_eq!(progress_label("3/5 · Applications"), "[xxx--] STEP 3 OF 5");
-        assert_eq!(progress_label("4/5 · Package managers"), "[xxxx-] STEP 4 OF 5");
+        assert_eq!(
+            progress_label("4/5 · Package managers"),
+            "[xxxx-] STEP 4 OF 5"
+        );
         assert_eq!(progress_label("5/5 · Network"), "[xxxxx] STEP 5 OF 5");
     }
 
