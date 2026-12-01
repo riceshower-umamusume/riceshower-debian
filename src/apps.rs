@@ -776,10 +776,7 @@ mod tests {
         let invalid = "id='opencode-desktop'\nname='OpenCode Desktop'\nkind='github-deb'\ngithub_release_api='https://api.github.com/repos/anomalyco/opencode/releases/latest'\ngithub_deb_assets={amd64='opencode-desktop-linux-amd64.deb',arm64='opencode-desktop-linux-arm64.deb'}\n";
         fs::write(dir.path().join("desktop.toml"), invalid).unwrap();
         assert!(load(dir.path()).is_err());
-        let valid = invalid.replace(
-            "releases/latest",
-            "releases?per_page=20",
-        );
+        let valid = invalid.replace("releases/latest", "releases?per_page=20");
         fs::write(dir.path().join("desktop.toml"), valid).unwrap();
         let apps = load(dir.path()).unwrap();
         assert_eq!(apps[0].kind, "github-deb");
