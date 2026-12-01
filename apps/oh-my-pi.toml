@@ -4,4 +4,5 @@ kind = "upstream_installer"
 repo = "https://github.com/can1357/oh-my-pi"
 installer_url = "https://raw.githubusercontent.com/can1357/oh-my-pi/main/scripts/install.sh"
 installer_args = ["--source", "--ref", "main"]
+verify_command = ["omp", "--version"]
 notes = "Installs the upstream Oh My Pi coding agent from the main branch using its official source installer. The installer bootstraps Bun >=1.4.4 when needed, builds the native package and installs the omp command user-locally. Orca supports oh-my-pi as an agent; select it in Orca after installing both apps."
