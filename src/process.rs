@@ -240,3 +240,42 @@ impl<R: Runner> Runner for SudoRunner<R> {
         self.inner.run_streaming(full[0], &full[1..], timeout)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{Runner, SystemRunner};
+    use std::sync::mpsc;
+    use std::thread;
+    use std::time::Duration;
+
+    #[test]
+    fn stdin_runner_drains_child_output_while_writing_large_input() {
+        let input = "x".repeat(1024 * 1024);
+        let (sender, receiver) = mpsc::channel();
+        thread::spawn(move || {
+            let result = SystemRunner.run_with_stdin("cat", &[], &input);
+            let _ = sender.send(result);
+        });
+
+        let output = receiver
+            .recv_timeout(Duration::from_secs(5))
+            .expect("run_with_stdin deadlocked while the child filled its stdout pipe")
+            .unwrap();
+        assert!(output.success);
+        assert_eq!(output.stdout.len(), 1024 * 1024);
+    }
+
+    #[test]
+    fn timeout_runner_drains_large_output_without_false_timeout() {
+        let output = SystemRunner
+            .run_with_timeout(
+                "sh",
+                &["-c", "head -c 1048576 /dev/zero"],
+                Duration::from_secs(5),
+            )
+            .unwrap();
+
+        assert!(output.success, "large-output command was reported as timed out");
+        assert_eq!(output.stdout.len(), 1024 * 1024);
+    }
+}
