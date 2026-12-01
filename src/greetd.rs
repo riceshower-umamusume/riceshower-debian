@@ -69,7 +69,10 @@ fn save_install_state(runner: &dyn Runner, state: &GreeterInstallState) -> Resul
 pub fn configure(runner: &dyn Runner, dry_run: bool) -> Result<()> {
     let session = find_program("noctalia-greeter-session")?
         .context("noctalia-greeter-session was not found after deploying Noctalia Greeter")?;
+    ensure_not_symlink(GREETD_CONFIG)?;
+    ensure_not_symlink(TMPFILES_CONFIG)?;
     let current = read_optional(runner, GREETD_CONFIG)?;
+    let current_tmpfiles = read_optional(runner, TMPFILES_CONFIG)?;
     let greeter_user = configured_user(&current)?.unwrap_or(detect_greeter_user()?);
     let greeter_group = primary_group(&greeter_user)?;
     let updated = merge_default_session(&current, &session, &greeter_user)?;
@@ -92,10 +95,42 @@ pub fn configure(runner: &dyn Runner, dry_run: bool) -> Result<()> {
         bail!("greetd PAM configuration /etc/pam.d/greetd is missing; refusing to enable an incomplete login service");
     }
 
-    if current != updated {
-        if Path::new(GREETD_CONFIG).exists() {
-            backup_file(runner, GREETD_CONFIG)?;
+    let old_target = command_output(runner, "systemctl", &["get-default"])?;
+    let old_dm = display_manager_unit(runner)?.filter(|unit| unit != "greetd.service");
+    let mut install_state = if let Some(saved) = load_install_state(runner)? {
+        saved
+    } else {
+        checked(runner, "install", &["-d", "-m", "0700", "--", BACKUP_DIR])?;
+        let config_backup = if Path::new(GREETD_CONFIG).exists() {
+            let backup = format!("{BACKUP_DIR}/greetd-config.original");
+            checked(runner, "cp", &["-a", "--", GREETD_CONFIG, &backup])?;
+            Some(backup)
         } else {
+            None
+        };
+        let tmpfiles_backup = if Path::new(TMPFILES_CONFIG).exists() {
+            let backup = format!("{BACKUP_DIR}/tmpfiles.original");
+            checked(runner, "cp", &["-a", "--", TMPFILES_CONFIG, &backup])?;
+            Some(backup)
+        } else {
+            None
+        };
+        GreeterInstallState {
+            schema: 1,
+            config_backup,
+            config_sha256: String::new(),
+            tmpfiles_backup,
+            tmpfiles_sha256: String::new(),
+            previous_default_target: old_target.clone(),
+            previous_display_manager: old_dm.clone(),
+        }
+    };
+    install_state.config_sha256 = content_hash(updated.as_bytes());
+    install_state.tmpfiles_sha256 = content_hash(tmpfiles.as_bytes());
+    save_install_state(runner, &install_state)?;
+
+    if current != updated {
+        if !Path::new(GREETD_CONFIG).exists() {
             checked(
                 runner,
                 "install",
@@ -105,10 +140,7 @@ pub fn configure(runner: &dyn Runner, dry_run: bool) -> Result<()> {
         write_file(runner, GREETD_CONFIG, &updated)?;
     }
 
-    if read_optional(runner, TMPFILES_CONFIG)?.as_str() != tmpfiles {
-        if Path::new(TMPFILES_CONFIG).exists() {
-            backup_file(runner, TMPFILES_CONFIG)?;
-        }
+    if current_tmpfiles != tmpfiles {
         checked(
             runner,
             "install",
@@ -116,7 +148,6 @@ pub fn configure(runner: &dyn Runner, dry_run: bool) -> Result<()> {
         )?;
         write_file(runner, TMPFILES_CONFIG, &tmpfiles)?;
     }
-
     checked(
         runner,
         "install",
@@ -147,9 +178,6 @@ pub fn configure(runner: &dyn Runner, dry_run: bool) -> Result<()> {
         .context("initializing Noctalia Greeter system state")?;
     }
 
-    let old_target = command_output(runner, "systemctl", &["get-default"])?;
-    let old_dm = display_manager_unit(runner)?;
-    let old_dm = old_dm.filter(|unit| unit != "greetd.service");
     if let Some(unit) = &old_dm {
         println!("  replacing display manager: {unit}");
         checked(runner, "systemctl", &["disable", unit])
