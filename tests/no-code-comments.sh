@@ -8,7 +8,7 @@ check_file() {
     file="$1"
     case "$file" in
         *.rs)
-            pattern='^[[:space:]]*(//|/\*|\*/|\*[[:space:]])'
+            pattern='(^|[[:space:]])//|/\*|\*/'
             ;;
         *.sh|install.sh|scripts/riceshower-dns-egress|scripts/riceshower-dns-monitor|dotfiles/files/shell/*)
             pattern='(^|[[:space:]])#[^!]'
