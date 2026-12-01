@@ -140,15 +140,7 @@ pub fn run(cli: Cli) -> Result<()> {
             }
             let update_profiles = update::selected_profiles(&saved.profiles, &profiles);
             let no_greeter = !requested.iter().any(|id| id == "noctalia-greeter");
-            update_plan(
-                &manifest,
-                distro,
-                &os,
-                &requested,
-                dry_run,
-                latest,
-                no_greeter,
-            )?;
+            update_plan(&manifest, distro, &os, &requested, dry_run, latest, no_greeter)?;
             install_plan(
                 &manifest,
                 distro,
