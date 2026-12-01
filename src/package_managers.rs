@@ -705,11 +705,10 @@ mod tests {
 
         assert!(format!("{error:#}").contains("simulated partial apt install failure"));
         let calls = runner.calls.borrow();
-        assert!(calls.iter().any(
-            |call| { call == "sudo -- apt-get purge -y -- systemd-zram-generator npm" }
-        ));
+        assert!(calls
+            .iter()
+            .any(|call| { call == "sudo -- apt-get purge -y -- systemd-zram-generator npm" }));
     }
-
 
     #[test]
     fn package_ownership_callback_runs_before_zram_configuration() {
@@ -741,11 +740,7 @@ mod tests {
                     && args.get(1) == Some(&"systemctl")
                     && args.get(2) == Some(&"daemon-reload")
                 {
-                    (
-                        false,
-                        String::new(),
-                        "simulated zram setup failure".into(),
-                    )
+                    (false, String::new(), "simulated zram setup failure".into())
                 } else {
                     (true, String::new(), String::new())
                 };
