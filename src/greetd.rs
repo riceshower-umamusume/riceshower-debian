@@ -227,6 +227,94 @@ pub fn configure(runner: &dyn Runner, dry_run: bool) -> Result<()> {
     Ok(())
 }
 
+
+pub fn unconfigure(runner: &dyn Runner) -> Result<bool> {
+    let Some(saved) = load_install_state(runner)? else {
+        if is_greetd_display_manager(display_manager_unit(runner)?.as_deref()) {
+            bail!("greetd is the selected display manager, but no Noctalia rollback record exists; refusing to remove its session files. Restore the previous display manager manually first");
+        }
+        return Ok(false);
+    };
+
+    let mut failures = Vec::new();
+    if is_greetd_display_manager(display_manager_unit(runner)?.as_deref()) {
+        if let Err(error) = checked(runner, "systemctl", &["disable", "greetd.service"]) {
+            failures.push(format!("disabling greetd: {error:#}"));
+        }
+        if let Some(unit) = &saved.previous_display_manager {
+            if let Err(error) = checked(runner, "systemctl", &["enable", unit]) {
+                failures.push(format!("restoring display manager {unit}: {error:#}"));
+            }
+        }
+        if !saved.previous_default_target.is_empty() {
+            if let Err(error) = checked(
+                runner,
+                "systemctl",
+                &["set-default", &saved.previous_default_target],
+            ) {
+                failures.push(format!("restoring default target: {error:#}"));
+            }
+        }
+    }
+
+    let mut preserved = restore_managed_file(
+        runner,
+        GREETD_CONFIG,
+        saved.config_backup.as_deref(),
+        &saved.config_sha256,
+    )?;
+    preserved |= restore_managed_file(
+        runner,
+        TMPFILES_CONFIG,
+        saved.tmpfiles_backup.as_deref(),
+        &saved.tmpfiles_sha256,
+    )?;
+
+    if !failures.is_empty() {
+        bail!("Noctalia Greeter rollback incomplete: {}", failures.join("; "));
+    }
+    if preserved {
+        println!("greeter rollback: user-modified configuration was preserved; rollback metadata retained");
+        return Ok(true);
+    }
+
+    checked(runner, "rm", &["-f", "--", INSTALL_STATE])?;
+    checked(
+        runner,
+        "rm",
+        &[
+            "-f",
+            "--",
+            &format!("{BACKUP_DIR}/greetd-config.original"),
+            &format!("{BACKUP_DIR}/tmpfiles.original"),
+        ],
+    )?;
+    let _ = runner.run("rmdir", &["--", BACKUP_DIR]);
+    println!("greeter rollback: restored previous display manager and configuration");
+    Ok(false)
+}
+
+fn restore_managed_file(
+    runner: &dyn Runner,
+    path: &str,
+    backup: Option<&str>,
+    expected_hash: &str,
+) -> Result<bool> {
+    let Some(actual_hash) = path_hash(path)? else {
+        return Ok(false);
+    };
+    if actual_hash != expected_hash {
+        println!("greeter rollback: preserving user-modified {path}");
+        return Ok(true);
+    }
+    if let Some(backup) = backup {
+        checked(runner, "cp", &["-a", "--", backup, path])?;
+    } else {
+        checked(runner, "rm", &["-f", "--", path])?;
+    }
+    Ok(false)
+}
+
 pub fn doctor(runner: &dyn Runner) -> Result<()> {
     let config = match std::fs::read_to_string(GREETD_CONFIG) {
         Ok(config) => config,
