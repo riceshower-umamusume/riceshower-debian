@@ -615,7 +615,8 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let target = directory.path().join("real.sources");
         let link = directory.path().join("debian.sources");
-        let original = "Types: deb\nURIs: https://deb.debian.org/debian\nSuites: sid\nComponents: main\n";
+        let original =
+            "Types: deb\nURIs: https://deb.debian.org/debian\nSuites: sid\nComponents: main\n";
         fs::write(&target, original).unwrap();
         symlink(&target, &link).unwrap();
 
