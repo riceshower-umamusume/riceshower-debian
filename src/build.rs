@@ -37,6 +37,7 @@ pub struct StagingInventory {
     pub component: String,
     pub commit: String,
     pub prefix: String,
+    pub build_fingerprint: String,
     pub files: Vec<StagedFile>,
 }
 
@@ -76,18 +77,27 @@ pub fn build_component(
         bail!("source directory {} does not exist", source_dir.display());
     }
 
-    let build_dir = cache_root.join("build").join(&component.id).join(commit);
-    let staging_dir = cache_root.join("staging").join(&component.id).join(commit);
+    let fingerprint = build_fingerprint(component, prefix, env);
+    let cache_key = format!("{commit}-{fingerprint}");
+    let build_dir = cache_root
+        .join("build")
+        .join(&component.id)
+        .join(&cache_key);
+    let staging_dir = cache_root
+        .join("staging")
+        .join(&component.id)
+        .join(&cache_key);
     let inventory_path = cache_root
         .join("inventory")
         .join(&component.id)
-        .join(format!("{commit}.toml"));
+        .join(format!("{cache_key}.toml"));
 
     if build_dir.is_dir() && staging_dir.is_dir() && inventory_path.is_file() {
         let cached_text = fs::read_to_string(&inventory_path)
             .with_context(|| format!("reading cached inventory {}", inventory_path.display()))?;
         if let Ok(cached) = toml::from_str::<StagingInventory>(&cached_text) {
-            if let Ok(current) = inventory_for(&component.id, commit, &staging_dir, prefix) {
+            if let Ok(mut current) = inventory_for(&component.id, commit, &staging_dir, prefix) {
+                current.build_fingerprint = fingerprint.clone();
                 if cached == current {
                     return Ok(BuildOutcome {
                         component: component.id.clone(),
@@ -190,7 +200,8 @@ pub fn build_component(
     }
 
     validate_declared_artifacts(component, &staging_dir, prefix)?;
-    let inventory = inventory_for(&component.id, commit, &staging_dir, prefix)?;
+    let mut inventory = inventory_for(&component.id, commit, &staging_dir, prefix)?;
+    inventory.build_fingerprint = fingerprint;
     write_inventory(&inventory_path, &inventory)?;
 
     Ok(BuildOutcome {
@@ -202,6 +213,17 @@ pub fn build_component(
         inventory,
         inventory_path,
     })
+}
+
+fn build_fingerprint(
+    component: &ComponentManifest,
+    prefix: &str,
+    env: &[(String, String)],
+) -> String {
+    let mut environment = env.to_vec();
+    environment.sort();
+    let material = format!("component={component:?}\nprefix={prefix}\nenvironment={environment:?}");
+    format!("{:x}", Sha256::digest(material.as_bytes()))
 }
 
 pub fn build_order(manifest: &Manifest, selected: &[String]) -> Result<Vec<String>> {
@@ -337,6 +359,7 @@ pub fn inventory_for(
         component: component.to_string(),
         commit: commit.to_string(),
         prefix: prefix.to_string(),
+        build_fingerprint: String::new(),
         files,
     })
 }
