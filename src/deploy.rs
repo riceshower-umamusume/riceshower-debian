@@ -481,7 +481,10 @@ pub fn install_packages(
     rollback_args.extend(newly_installed.iter().map(String::as_str));
     match runner.run("apt-get", &rollback_args) {
         Ok(output) if output.success => {
-            bail!("{install_error}; rolled back newly installed requested packages: {}", newly_installed.join(", "));
+            bail!(
+                "{install_error}; rolled back newly installed requested packages: {}",
+                newly_installed.join(", ")
+            );
         }
         Ok(output) => {
             let details = if output.stderr.trim().is_empty() {
@@ -859,7 +862,11 @@ mod tests {
                 success,
                 code: Some(if success { 0 } else { 100 }),
                 stdout: String::new(),
-                stderr: if success { String::new() } else { "simulated apt failure".to_string() },
+                stderr: if success {
+                    String::new()
+                } else {
+                    "simulated apt failure".to_string()
+                },
             })
         }
 
@@ -890,9 +897,11 @@ mod tests {
 
         assert!(install_packages(&distro, &["pkg".to_string()], &runner).is_err());
         let calls = runner.calls.lock().unwrap();
-        assert!(calls.iter().any(|call| call.first().map(String::as_str) == Some("apt-get")
-            && call.get(1).map(String::as_str) == Some("purge")
-            && call.iter().any(|arg| arg == "pkg")));
+        assert!(calls
+            .iter()
+            .any(|call| call.first().map(String::as_str) == Some("apt-get")
+                && call.get(1).map(String::as_str) == Some("purge")
+                && call.iter().any(|arg| arg == "pkg")));
     }
 
     #[test]
