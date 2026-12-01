@@ -206,10 +206,15 @@ pub fn load(directory: &Path) -> Result<Vec<AppManifest>> {
         }
         if app.kind == "upstream_installer"
             && (app.installer_url.as_deref()
-                != Some("https://raw.githubusercontent.com/can1357/oh-my-pi/main/scripts/install.sh")
+                != Some(
+                    "https://raw.githubusercontent.com/can1357/oh-my-pi/main/scripts/install.sh",
+                )
                 || app.installer_args != ["--source", "--ref", "main"])
         {
-            bail!("upstream installer '{}' must use the reviewed Oh My Pi source installer", app.id);
+            bail!(
+                "upstream installer '{}' must use the reviewed Oh My Pi source installer",
+                app.id
+            );
         }
         if app.kind == "appimage_latest"
             && !["amd64", "arm64"].iter().all(|arch| {
@@ -454,9 +459,7 @@ fn install_upstream_installer(
     fs::create_dir(&temp_dir)?;
     let result = (|| -> Result<String> {
         let script = temp_dir.join("install.sh");
-        let script_path = script
-            .to_str()
-            .context("invalid Oh My Pi installer path")?;
+        let script_path = script.to_str().context("invalid Oh My Pi installer path")?;
         run(
             runner,
             "curl",
@@ -595,8 +598,7 @@ fn install_latest_appimage(
             use std::os::unix::fs::PermissionsExt;
             fs::set_permissions(&temporary, fs::Permissions::from_mode(0o755))?;
         }
-        fs::rename(&temporary, &destination)
-            .context("atomically replacing the Orca AppImage")?;
+        fs::rename(&temporary, &destination).context("atomically replacing the Orca AppImage")?;
         let executable = desktop_exec_path(&destination)?;
         let entry = format!(
             "[Desktop Entry]\nType=Application\nName=Orca\nComment=AI coding agent workspace\nExec=\"{executable}\" %U\nTryExec=\"{executable}\"\nIcon=applications-development\nTerminal=false\nCategories=Development;IDE;Utility;\nStartupWMClass=Orca\n"
