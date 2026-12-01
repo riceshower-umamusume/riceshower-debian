@@ -578,7 +578,7 @@ Tất cả lệnh đều có thể nhận `--dry-run` ở cấp global để xem
 | `./install.sh doctor` | Kiểm tra service DNS, timer health monitor và upstream đang chọn |
 | `./install.sh install-app <id>` | Cài app catalog theo ID |
 | `./install.sh update` | Dùng commit pin hiện tại và cài/deploy lại |
-| `./install.sh update --latest --yes` | Resolve upstream ref mới, cập nhật lockfile rồi cài/deploy |
+| `./install.sh update --latest --yes` | Resolve upstream ref mới, build/deploy rồi mới lưu lockfile |
 | `./install.sh repair` | Chạy lại install plan theo lockfile hiện tại |
 | `./install.sh uninstall --dry-run` | Xem trước file/package được gỡ |
 | `./install.sh uninstall` | Gỡ file component được ghi nhận trong state |
@@ -602,7 +602,7 @@ Lưu ý: profile chỉ chọn nhóm package/source tools; component Noctalia đ�
 ### Update
 
 - `update`: sử dụng commit SHA đang có trong lockfile, sau đó chạy lại install/deploy.
-- `update --latest`: resolve commit mới từ upstream ref, cập nhật lockfile nếu có thay đổi rồi cài/deploy theo lockfile mới.
+- `update --latest`: resolve commit mới từ upstream ref, build và deploy thành công rồi mới ghi lockfile tương ứng.
 - `update --latest --dry-run`: xem commit mới có thể dùng, không ghi lockfile và không cài đặt.
 
 ### Repair
