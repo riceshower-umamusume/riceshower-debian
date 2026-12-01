@@ -43,6 +43,10 @@ pub struct AppManifest {
     #[serde(default)]
     pub appimage_sha256: Option<String>,
     #[serde(default)]
+    pub github_release_api: Option<String>,
+    #[serde(default)]
+    pub github_deb_assets: BTreeMap<String, String>,
+    #[serde(default)]
     pub notes: Option<String>,
 }
 
@@ -172,6 +176,24 @@ pub fn load(directory: &Path) -> Result<Vec<AppManifest>> {
         {
             bail!(
                 "source app '{}' requires source_url and a full 40-character git_commit pin",
+                app.id
+            );
+        }
+        if app.kind == "github-deb"
+            && (app.github_release_api.as_deref()
+                != Some("https://api.github.com/repos/anomalyco/opencode/releases/latest")
+                || !["amd64", "arm64"].iter().all(|arch| {
+                    app.github_deb_assets
+                        .get(*arch)
+                        .is_some_and(|name| {
+                            name.starts_with("opencode-desktop-linux-")
+                                && name.ends_with(".deb")
+                                && !name.contains('/')
+                        })
+                }))
+        {
+            bail!(
+                "GitHub Desktop app '{}' requires the official OpenCode release API and amd64/arm64 .deb assets",
                 app.id
             );
         }
@@ -366,6 +388,119 @@ fn install_appimage(
     }
     let _ = arch;
     Ok(sha.into())
+}
+fn install_github_deb(
+    app: &AppManifest,
+    arch: &str,
+    dry_run: bool,
+    runner: &dyn Runner,
+) -> Result<String> {
+    let api = app
+        .github_release_api
+        .as_deref()
+        .context("GitHub Desktop app requires github_release_api")?;
+    let asset_name = app
+        .github_deb_assets
+        .get(arch)
+        .with_context(|| format!("{} has no official .deb asset for {arch}", app.id))?;
+    if dry_run {
+        println!(
+            "dry-run: query {api}; download {asset_name}; verify GitHub SHA256 digest; install with APT"
+        );
+        return Ok("latest".into());
+    }
+
+    let release = run(
+        runner,
+        "curl",
+        &["-fsSL", "--retry", "3", "--proto", "=https", "--tlsv1.2", api],
+        "fetching latest OpenCode Desktop release metadata",
+    )?;
+    let parser = "import json,sys; r=json.load(sys.stdin); a=next((x for x in r.get('assets',[]) if x.get('name')==sys.argv[1]),None); sys.exit('release asset or SHA256 digest unavailable') if not a or not a.get('digest','').startswith('sha256:') or not a.get('browser_download_url','').startswith('https://github.com/anomalyco/opencode/releases/download/') else print(r.get('tag_name','')+'\\n'+a['browser_download_url']+'\\n'+a['digest'][7:])";
+    let parsed = runner.run_with_stdin("python3", &["-c", parser, asset_name], &release)?;
+    let parsed = output_ok(parsed, "selecting and validating official OpenCode Desktop release asset")?;
+    let mut fields = parsed.lines();
+    let version = fields.next().context("release metadata has no version")?.trim();
+    let url = fields.next().context("release metadata has no asset URL")?.trim();
+    let digest = fields.next().context("release metadata has no SHA256 digest")?.trim();
+    if version.is_empty()
+        || !version
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'))
+        || !url.starts_with("https://github.com/anomalyco/opencode/releases/download/")
+        || digest.len() != 64
+        || !digest.bytes().all(|byte| byte.is_ascii_hexdigit())
+    {
+        bail!("OpenCode Desktop release metadata failed validation");
+    }
+
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)?
+        .as_nanos();
+    let temp_dir = std::env::temp_dir().join(format!(
+        "riceshower-opencode-desktop-{}-{nonce}",
+        std::process::id()
+    ));
+    fs::create_dir(&temp_dir)?;
+    let result = (|| -> Result<String> {
+        let package = temp_dir.join(asset_name);
+        let package_path = package.to_str().context("invalid temporary .deb path")?;
+        run(
+            runner,
+            "curl",
+            &[
+                "-fL",
+                "--retry",
+                "3",
+                "--proto",
+                "=https",
+                "--tlsv1.2",
+                url,
+                "-o",
+                package_path,
+            ],
+            "downloading OpenCode Desktop .deb",
+        )?;
+        let check = runner.run_with_stdin(
+            "sha256sum",
+            &["-c", "-"],
+            &format!("{digest}  {package_path}\\n"),
+        )?;
+        output_ok(check, "verifying OpenCode Desktop SHA256")?;
+        let package_name = run(
+            runner,
+            "dpkg-deb",
+            &["-f", package_path, "Package"],
+            "reading OpenCode Desktop package metadata",
+        )?;
+        let package_name = package_name.trim();
+        if package_name != "opencode-desktop" {
+            bail!("unexpected Debian package name '{package_name}'");
+        }
+        let package_version = run(
+            runner,
+            "dpkg-deb",
+            &["-f", package_path, "Version"],
+            "reading OpenCode Desktop package version",
+        )?;
+        let package_version = package_version.trim();
+        if package_version.is_empty() {
+            bail!("OpenCode Desktop package has no version");
+        }
+        run(
+            runner,
+            "sudo",
+            &["--", "apt-get", "install", "-y", package_path],
+            "installing OpenCode Desktop and its Debian dependencies",
+        )?;
+        Ok(format!("{version} ({package_version})"))
+    })();
+    let cleanup = fs::remove_dir_all(&temp_dir);
+    match (result, cleanup) {
+        (Ok(version), Ok(())) => Ok(version),
+        (Err(error), _) => Err(error),
+        (Ok(_), Err(error)) => Err(error).context("removing temporary OpenCode Desktop package"),
+    }
 }
 fn install_source(app: &AppManifest, dry_run: bool, runner: &dyn Runner) -> Result<String> {
     let url = app
