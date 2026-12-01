@@ -1043,7 +1043,6 @@ mod install_profile_state_tests {
     }
 }
 
-
 #[cfg(test)]
 mod sudo_writer_tests {
     use super::{DeployWriter, SudoWriter};
