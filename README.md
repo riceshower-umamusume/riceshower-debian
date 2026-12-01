@@ -223,6 +223,8 @@ Các dependency riêng không được cài đè vào `/usr`. Debian testing và
 | `gh-cli` | GitHub CLI (`gh`) | Package `gh` từ Debian APT, không thêm repository bên thứ ba |
 | `cloudflare-cli` | Cloudflare CLI (`cf`) | npm package chính thức `cf`, cần Node.js ≥22, cài trong `~/.local` |
 | `opencode-desktop` | OpenCode Desktop (GUI, không phải CLI) | Kênh tải Desktop chính thức opencode.ai, `.deb` theo kiến trúc |
+| `oh-my-pi` | Oh My Pi (omp) | Installer chính thức, build source từ nhánh upstream main, Bun ≥1.4.4 |
+| `orca` | Orca Desktop | AppImage Linux chính thức x64/ARM64, tự cập nhật, cài user-local |
 
 Cài OpenCode Desktop riêng sau khi clone repo:
 
@@ -236,6 +238,25 @@ Hoặc chọn **OpenCode Desktop** trong bước Optional applications của Wiz
 Có thể cài riêng hai developer CLI bằng `./install.sh install-app gh-cli` và `./install.sh install-app cloudflare-cli`, hoặc chọn trong bước Optional applications của Wizard. `gh` dùng package Debian; Cloudflare `cf` dùng Node.js ≥22 và cài user-local, không chạy lệnh đăng nhập hay ghi token.
 
 App catalog engine hiện hỗ trợ các backend APT, Git/source build, Cargo, Flatpak per-user, AppImage có kiểm tra SHA-256 và desktop `.deb` tải từ endpoint HTTPS chính thức với kiểm tra package identity. Backend npm global cài package trong `~/.local` và xác minh executable sau cài đặt.
+
+### Oh My Pi + Orca
+
+Chọn cả **Oh My Pi** và **Orca Desktop** trong bước Optional applications để dùng cùng nhau:
+
+- Oh My Pi được cài từ source upstream can1357/oh-my-pi nhánh main qua installer chính thức. Installer tự bootstrap Bun nếu thiếu, yêu cầu Bun ≥1.4.4, build native modules và cài lệnh omp trong user space. Sau cài đặt, installer xác minh bằng omp --version.
+- Orca được cài dưới dạng AppImage chính thức vào ~/.local/opt/noctalia-apps/orca.AppImage; installer xác minh ELF payload, đặt quyền thực thi và tạo desktop entry tại ~/.local/share/applications/orca.desktop. AppImage được chọn vì Orca tự cập nhật trên Linux; gói .deb không tự cập nhật.
+- Orca chính thức liệt kê Oh My Pi là một agent được hỗ trợ. Sau khi cả hai cài xong, mở Orca và chọn **oh-my-pi** trong agent picker. Không cần cài thêm adapter hoặc sửa cấu hình agent nội bộ của Orca.
+- Orca dùng tên lệnh orca-ide cho CLI trên Linux để tránh xung đột với GNOME Orca screen reader. Installer chỉ thêm desktop app, không chiếm lệnh orca.
+- Cài riêng hoặc xem trước:
+
+  ```bash
+  ./install.sh install-app oh-my-pi --dry-run
+  ./install.sh install-app orca --dry-run
+  ./install.sh install-app oh-my-pi
+  ./install.sh install-app orca
+  ```
+
+  Cả hai vẫn là app tùy chọn và không được cài mặc định trong profile hệ thống.
 
 ## Cấu hình hệ thống được thay đổi
 
