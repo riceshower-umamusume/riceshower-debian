@@ -39,6 +39,10 @@ fn path_hash(path: &str) -> Result<Option<String>> {
     Ok(Some(content_hash(&fs::read(path)?)))
 }
 
+fn managed_hash_matches(actual: Option<&String>, expected: &str) -> bool {
+    actual.is_some_and(|actual| actual == expected)
+}
+
 fn ensure_not_symlink(path: &str) -> Result<()> {
     if fs::symlink_metadata(path).is_ok_and(|metadata| metadata.file_type().is_symlink()) {
         bail!("refusing to modify symlink at {path}");
@@ -325,7 +329,7 @@ fn restore_managed_file(
     let Some(actual_hash) = path_hash(path)? else {
         return Ok(false);
     };
-    if actual_hash != expected_hash {
+    if !managed_hash_matches(Some(&actual_hash), expected_hash) {
         println!("greeter rollback: preserving user-modified {path}");
         return Ok(true);
     }
@@ -683,4 +687,31 @@ mod tests {
         let parsed: toml::Value = toml::from_str(&result).unwrap();
         assert_eq!(parsed["default_session"]["user"].as_str(), Some("greeter"));
     }
+    #[test]
+    fn rollback_only_restores_files_that_still_match_the_installed_hash() {
+        let managed = content_hash(b"installer-managed");
+        let edited = content_hash(b"user-edited");
+        assert!(managed_hash_matches(Some(&managed), &managed));
+        assert!(!managed_hash_matches(Some(&edited), &managed));
+        assert!(!managed_hash_matches(None, &managed));
+    }
+
+    #[test]
+    fn greeter_rollback_state_round_trips() {
+        let state = GreeterInstallState {
+            schema: 1,
+            config_backup: Some("/var/lib/noctalia-setup/greeter-backups/greetd-config.original".to_string()),
+            config_sha256: content_hash(b"managed config"),
+            tmpfiles_backup: None,
+            tmpfiles_sha256: content_hash(b"managed tmpfiles"),
+            previous_default_target: "multi-user.target".to_string(),
+            previous_display_manager: Some("lightdm.service".to_string()),
+        };
+        let serialized = toml::to_string(&state).unwrap();
+        let restored: GreeterInstallState = toml::from_str(&serialized).unwrap();
+        assert_eq!(restored.previous_default_target, "multi-user.target");
+        assert_eq!(restored.previous_display_manager.as_deref(), Some("lightdm.service"));
+        assert_eq!(restored.config_sha256, state.config_sha256);
+    }
+
 }
