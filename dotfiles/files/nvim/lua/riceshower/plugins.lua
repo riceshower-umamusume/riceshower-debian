@@ -56,6 +56,11 @@ return {
     end,
   },
   {
+    "williamboman/mason.nvim",
+    version = "1.*",
+    opts = {},
+  },
+  {
     "neovim/nvim-lspconfig",
     version = lsp_version,
     dependencies = {
