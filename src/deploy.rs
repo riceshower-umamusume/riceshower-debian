@@ -831,3 +831,26 @@ mod tests {
         assert_eq!(newly_installed, vec!["pkg".to_string()]);
     }
 }
+
+#[cfg(test)]
+mod install_profile_state_tests {
+    use super::{save_install_profiles, DirectWriter};
+    use crate::state::{self, State};
+    use std::fs;
+
+    #[test]
+    fn merges_newly_selected_profiles_without_losing_previous_selection() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("state.toml");
+        let state = State {
+            profiles: vec!["base".to_string()],
+            ..State::default()
+        };
+        fs::write(&path, toml::to_string_pretty(&state).unwrap()).unwrap();
+
+        save_install_profiles(&path, &["gaming".to_string()], &DirectWriter).unwrap();
+
+        let saved = state::load(&path).unwrap().unwrap();
+        assert_eq!(saved.profiles, vec!["base", "gaming"]);
+    }
+}
