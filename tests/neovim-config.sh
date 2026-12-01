@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 profile="$root/profiles/terminal.toml"
 manifest="$root/dotfiles/manifest.toml"
 config="$root/dotfiles/files/nvim/init.lua"
