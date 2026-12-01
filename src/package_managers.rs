@@ -580,7 +580,6 @@ mod tests {
         assert!(!zram_already_present(&absent).unwrap());
     }
 
-
     #[test]
     fn failed_package_manager_apt_install_purges_only_new_dependencies() {
         use std::cell::RefCell;
@@ -597,17 +596,31 @@ mod tests {
                         .collect::<Vec<_>>()
                         .join(" "),
                 );
-                let (success, stdout, stderr) = match (program, args.get(1).copied()) {
-                    ("swapon", _) => (true, String::new(), String::new()),
-                    ("dpkg-query", _) => (false, String::new(), "not installed".into()),
-                    ("sudo", Some("update")) => (true, String::new(), String::new()),
-                    ("sudo", Some("install")) => (
+                let (success, stdout, stderr) = if program == "swapon" {
+                    (true, String::new(), String::new())
+                } else if program == "dpkg-query" {
+                    (false, String::new(), "not installed".into())
+                } else if program == "sudo"
+                    && args.get(1) == Some(&"apt-get")
+                    && args.get(2) == Some(&"update")
+                {
+                    (true, String::new(), String::new())
+                } else if program == "sudo"
+                    && args.get(1) == Some(&"apt-get")
+                    && args.get(2) == Some(&"install")
+                {
+                    (
                         false,
                         String::new(),
                         "simulated partial apt install failure".into(),
-                    ),
-                    ("sudo", Some("purge")) => (true, String::new(), String::new()),
-                    _ => (false, String::new(), "unexpected command".into()),
+                    )
+                } else if program == "sudo"
+                    && args.get(1) == Some(&"apt-get")
+                    && args.get(2) == Some(&"purge")
+                {
+                    (true, String::new(), String::new())
+                } else {
+                    (false, String::new(), "unexpected command".into())
                 };
                 Ok(CommandOutput {
                     success,
@@ -635,7 +648,7 @@ mod tests {
         assert!(format!("{error:#}").contains("simulated partial apt install failure"));
         let calls = runner.calls.borrow();
         assert!(calls.iter().any(|call| {
-            call == "sudo -- purge -y -- systemd-zram-generator nodejs npm"
+            call == "sudo -- apt-get purge -y -- systemd-zram-generator nodejs npm"
         }));
     }
 
