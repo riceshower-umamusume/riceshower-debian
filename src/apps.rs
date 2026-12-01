@@ -1263,8 +1263,8 @@ mod tests {
                     .collect::<Vec<_>>()
                     .join(" "),
             );
-            let is_update = program == "sudo"
-                && args.windows(2).any(|pair| pair == ["apt-get", "update"]);
+            let is_update =
+                program == "sudo" && args.windows(2).any(|pair| pair == ["apt-get", "update"]);
             let output = if program == "dpkg-query" {
                 crate::process::CommandOutput {
                     success: false,
@@ -1282,10 +1282,7 @@ mod tests {
                     stdout: "/var/tmp/noctalia-app-demo.test\n".into(),
                     stderr: String::new(),
                 }
-            } else if program == "sudo"
-                && args.first() == Some(&"--")
-                && args.get(1) == Some(&"sh")
-            {
+            } else if program == "sudo" && args.first() == Some(&"--") && args.get(1) == Some(&"sh") {
                 crate::process::CommandOutput {
                     success: true,
                     code: Some(0),
@@ -1380,18 +1377,18 @@ mod tests {
 
         assert!(format!("{error:#}").contains("simulated apt update failure"));
         let calls = runner.calls.borrow();
-        assert!(calls.iter().any(|call| {
-            call == "sudo -- apt-get purge -y -- example-cli"
-        }));
-        assert!(calls.iter().any(|call| {
-            call == "sudo -- rm -f -- /etc/apt/sources.list.d/noctalia-demo.list"
-        }));
-        assert!(calls.iter().any(|call| {
-            call == "sudo -- rm -f -- /etc/apt/keyrings/demo.gpg"
-        }));
-        assert!(calls.iter().any(|call| {
-            call == "sudo -- rm -rf -- /var/tmp/noctalia-app-demo.test"
-        }));
+        assert!(calls
+            .iter()
+            .any(|call| { call == "sudo -- apt-get purge -y -- example-cli" }));
+        assert!(calls.iter().any(
+            |call| { call == "sudo -- rm -f -- /etc/apt/sources.list.d/noctalia-demo.list" }
+        ));
+        assert!(calls
+            .iter()
+            .any(|call| { call == "sudo -- rm -f -- /etc/apt/keyrings/demo.gpg" }));
+        assert!(calls.iter().any(
+            |call| { call == "sudo -- rm -rf -- /var/tmp/noctalia-app-demo.test" }
+        ));
     }
 
     #[test]
