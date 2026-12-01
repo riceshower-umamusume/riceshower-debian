@@ -684,6 +684,40 @@ mod tests {
         assert!(!state_parent.exists());
     }
 
+    #[test]
+    fn rollback_restores_existing_state_after_a_partial_state_write() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().join("root");
+        let staging = directory.path().join("staging");
+        let state_parent = directory.path().join("state");
+        let state_path = state_parent.join("state.toml");
+        fs::create_dir_all(staging.join("usr/local/bin")).unwrap();
+        fs::write(staging.join("usr/local/bin/tool"), "ok").unwrap();
+
+        let original_state = state::State {
+            schema: 1,
+            distro: "previous-distro".to_string(),
+            packages: vec!["keep-me".to_string()],
+            ..state::State::default()
+        };
+        state::save(&state_path, &original_state).unwrap();
+        let original_content = fs::read_to_string(&state_path).unwrap();
+
+        let result = deploy_components(
+            &root,
+            &[component(&staging)],
+            &[],
+            "debian-sid",
+            &state_path,
+            &FailingStateWriter,
+            false,
+        );
+
+        assert!(result.is_err());
+        assert!(!root.exists());
+        assert_eq!(fs::read_to_string(&state_path).unwrap(), original_content);
+    }
+
     struct FakePackages;
 
     impl Runner for FakePackages {
