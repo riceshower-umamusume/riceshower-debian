@@ -335,7 +335,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod display_preservation_tests {
     use super::*;
