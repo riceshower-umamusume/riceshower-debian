@@ -30,7 +30,6 @@ local function setup()
   if modern_lsp then
     mason_options.automatic_enable = false
   end
-  require("mason").setup()
   require("mason-lspconfig").setup(mason_options)
 
   local capabilities = require("blink.cmp").get_lsp_capabilities()
