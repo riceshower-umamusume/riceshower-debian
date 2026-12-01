@@ -474,7 +474,9 @@ pub fn install_packages(
     };
 
     if newly_installed.is_empty() {
-        bail!("{install_error}; no newly installed requested packages were identified for rollback");
+        bail!(
+            "{install_error}; no newly installed requested packages were identified for rollback"
+        );
     }
 
     let mut rollback_args = vec!["purge", "-y", "--"];
