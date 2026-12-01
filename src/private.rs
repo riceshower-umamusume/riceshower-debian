@@ -81,3 +81,30 @@ pub fn build_all(manifest: &Manifest, cache: &Path, sudo: &SudoRunner<SystemRunn
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod environment_tests {
+    use super::{environment, PREFIX};
+
+    #[test]
+    fn private_multiarch_libraries_are_available_to_pkg_config_and_runtime_linkers() {
+        let multiarch = match std::env::consts::ARCH {
+            "x86_64" => "x86_64-linux-gnu",
+            "aarch64" => "aarch64-linux-gnu",
+            other => panic!("test needs an explicit Debian multiarch mapping for {other}"),
+        };
+        let library_dir = format!("{PREFIX}/lib/{multiarch}");
+        let values = environment();
+        let value = |key: &str| {
+            values
+                .iter()
+                .find(|(name, _)| name == key)
+                .map(|(_, value)| value.as_str())
+                .unwrap()
+        };
+
+        assert!(value("PKG_CONFIG_PATH").contains(&format!("{library_dir}/pkgconfig")));
+        assert!(value("LD_LIBRARY_PATH").contains(&library_dir));
+        assert!(value("LDFLAGS").contains(&format!("-Wl,-rpath,{library_dir}")));
+    }
+}
