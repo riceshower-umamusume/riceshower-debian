@@ -140,7 +140,9 @@ mod selection_tests {
             vec!["gaming".to_string()]
         );
     }
-}pub(super) fn installed_ecosystem_components(state: &State, manifest: &Manifest) -> Vec<String> {
+}
+
+pub(super) fn installed_ecosystem_components(state: &State, manifest: &Manifest) -> Vec<String> {
     state
         .components
         .keys()
@@ -158,5 +160,3 @@ pub(super) fn selected_profiles(saved: &[String], requested: &[String]) -> Vec<S
         vec!["all".to_string()]
     }
 }
-
-
