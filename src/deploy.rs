@@ -455,7 +455,12 @@ pub fn record_new_packages(
     let content = toml::to_string_pretty(&saved).context("serializing package ownership state")?;
     writer
         .write_file(state_path, content.as_bytes(), 0o644)
-        .with_context(|| format!("recording new package ownership in {}", state_path.display()))
+        .with_context(|| {
+            format!(
+                "recording new package ownership in {}",
+                state_path.display()
+            )
+        })
 }
 
 pub fn mark_package_ownership_tracked(state_path: &Path, runner: &dyn Runner) -> Result<()> {
