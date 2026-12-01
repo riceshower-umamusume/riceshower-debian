@@ -20,7 +20,15 @@ grep -q 'nvim-lspconfig' "$plugins"
 grep -q 'conform.nvim' "$plugins"
 grep -q 'nvim-treesitter' "$plugins"
 grep -q 'mini.nvim' "$plugins"
-grep -q 'fzf-lua' "$plugins"
+grep -q 'folke/snacks.nvim' "$plugins"
+grep -q 'mason-org/mason.nvim' "$plugins"
+grep -q 'mini.statusline' "$plugins"
+grep -q 'mini.indentscope' "$plugins"
+grep -q 'Snacks.picker.files' "$keymaps"
+if grep -q 'ibhagwan/fzf-lua\|nvim-lualine/lualine.nvim' "$plugins"; then
+  printf '%s\\n' "Neovim config must not install duplicate picker or statusline plugins" >&2
+  exit 1
+fi
 grep -q 'folke/lazy.nvim.git' "$config"
 if grep -qi 'LazyVim' "$config" "$plugins" "$lsp" "$keymaps"; then
   printf '%s\n' "Neovim config must not depend on LazyVim" >&2
