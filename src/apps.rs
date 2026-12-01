@@ -603,7 +603,10 @@ fn install_latest_appimage(
     let nonce = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)?
         .as_nanos();
-    let temporary = root.join(format!("orca.AppImage.download.{}-{nonce}", std::process::id()));
+    let temporary = root.join(format!(
+        "orca.AppImage.download.{}-{nonce}",
+        std::process::id()
+    ));
     let temporary_path = temporary
         .to_str()
         .context("invalid temporary Orca AppImage path")?;
