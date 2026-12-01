@@ -861,7 +861,12 @@ mod tests {
     #[test]
     fn cloudflare_cli_dry_run_does_not_execute_external_commands() {
         let home = tempfile::tempdir().unwrap();
-        let executable = home.path().join(".local/bin/cf").to_str().unwrap().to_string();
+        let executable = home
+            .path()
+            .join(".local/bin/cf")
+            .to_str()
+            .unwrap()
+            .to_string();
         let runner = CloudflareRunner {
             node_version: "v22.12.0",
             executable,
