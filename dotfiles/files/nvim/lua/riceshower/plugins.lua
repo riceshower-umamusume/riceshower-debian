@@ -95,6 +95,7 @@ return {
     "neovim/nvim-lspconfig",
     version = lsp_version,
     dependencies = {
+      { "mason-org/mason.nvim", version = mason_version },
       { "mason-org/mason-lspconfig.nvim", version = lsp_version },
       "saghen/blink.cmp",
     },
