@@ -56,8 +56,8 @@ return {
     end,
   },
   {
-    "williamboman/mason.nvim",
-    version = "1.*",
+    "mason-org/mason.nvim",
+    version = lsp_version,
     opts = {},
   },
   {
