@@ -45,6 +45,12 @@ pub struct AppManifest {
     #[serde(default)]
     pub deb_url_by_arch: BTreeMap<String, String>,
     #[serde(default)]
+    pub npm_package: Option<String>,
+    #[serde(default)]
+    pub min_node_major: Option<u32>,
+    #[serde(default)]
+    pub verify_command: Vec<String>,
+    #[serde(default)]
     pub notes: Option<String>,
 }
 
@@ -144,6 +150,9 @@ pub fn load(directory: &Path) -> Result<Vec<AppManifest>> {
         if !seen.insert(app.id.clone()) {
             bail!("duplicate app id '{}'", app.id);
         }
+        if app.verify_command.iter().any(|part| part.trim().is_empty()) {
+            bail!("app '{}' has an empty verification command argument", app.id);
+        }
         if let Some(key) = &app.apt_key_file {
             let key = Path::new(key);
             if key.is_absolute()
@@ -175,6 +184,14 @@ pub fn load(directory: &Path) -> Result<Vec<AppManifest>> {
         {
             bail!(
                 "desktop app '{}' requires official OpenCode .deb URLs for amd64 and arm64",
+                app.id
+            );
+        }
+        if app.kind == "npm_global"
+            && (app.npm_package.as_deref() != Some("cf") || app.min_node_major != Some(22))
+        {
+            bail!(
+                "npm app '{}' requires the official cf package and Node.js 22 minimum",
                 app.id
             );
         }
@@ -480,6 +497,74 @@ fn install_desktop_deb(
         (Ok(_), Err(error)) => Err(error).context("removing temporary OpenCode Desktop package"),
     }
 }
+fn install_npm_global(
+    app: &AppManifest,
+    dry_run: bool,
+    home: &Path,
+    runner: &dyn Runner,
+) -> Result<String> {
+    let package = app
+        .npm_package
+        .as_deref()
+        .context("npm app requires npm_package")?;
+    let min_node_major = app
+        .min_node_major
+        .context("npm app requires min_node_major")?;
+    let prefix = home.join(".local");
+    let prefix_text = prefix.to_str().context("invalid local npm prefix")?;
+    if dry_run {
+        println!("dry-run: require Node.js >= {min_node_major} and npm");
+        println!("dry-run: npm install --global --prefix {prefix_text} --no-audit --no-fund {package}");
+        println!("dry-run: verify {}/bin/{package} --version", prefix_text);
+        return Ok("latest-official-npm-package".into());
+    }
+
+    let node_version = run(runner, "node", &["--version"], "checking Node.js version")?;
+    let normalized = node_version.trim().strip_prefix('v').unwrap_or(node_version.trim());
+    let major = normalized
+        .split('.')
+        .next()
+        .and_then(|value| value.parse::<u32>().ok())
+        .context("could not parse the installed Node.js version")?;
+    if major < min_node_major {
+        bail!(
+            "{} requires Node.js >= {}; detected {}. Upgrade Node.js from a Debian suite that provides a supported release before installing this app",
+            app.name,
+            min_node_major,
+            node_version.trim()
+        );
+    }
+    run(runner, "npm", &["--version"], "checking npm version")?;
+    run(
+        runner,
+        "npm",
+        &[
+            "install",
+            "--global",
+            "--prefix",
+            prefix_text,
+            "--no-audit",
+            "--no-fund",
+            package,
+        ],
+        "installing the official npm package",
+    )?;
+    let executable = prefix.join("bin").join(package);
+    let executable = executable
+        .to_str()
+        .context("invalid npm executable path")?;
+    let version = run(
+        runner,
+        executable,
+        &["--version"],
+        "verifying the installed Cloudflare cf CLI",
+    )?;
+    if version.trim().is_empty() {
+        bail!("Cloudflare cf CLI returned an empty version string");
+    }
+    Ok(version.trim().to_string())
+}
+
 fn install_source(app: &AppManifest, dry_run: bool, runner: &dyn Runner) -> Result<String> {
     let url = app
         .source_url
@@ -562,8 +647,22 @@ pub fn install(directory: &Path, id: &str, dry_run: bool, runner: &dyn Runner) -
         "appimage" => install_appimage(&app, &arch, dry_run, runner)?,
         "source" => install_source(&app, dry_run, runner)?,
         "desktop_deb" => install_desktop_deb(&app, &arch, dry_run, runner)?,
+        "npm_global" => install_npm_global(
+            &app,
+            dry_run,
+            Path::new(&std::env::var("HOME").context("HOME is not set")?),
+            runner,
+        )?,
         other => bail!("app '{}' uses unsupported kind '{other}'", app.id),
     };
+    if !dry_run && !app.verify_command.is_empty() && app.kind != "npm_global" {
+        let program = app.verify_command[0].clone();
+        let args = app.verify_command[1..]
+            .iter()
+            .map(String::as_str)
+            .collect::<Vec<_>>();
+        run(runner, &program, &args, "verifying installed application")?;
+    }
     if !dry_run {
         let path = home_state_path()?;
         let mut state = load_state(&path)?;
