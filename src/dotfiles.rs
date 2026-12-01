@@ -317,3 +317,18 @@ mod tests {
         assert!(!home.join(".config/umbriel/display.toml").exists());
     }
 }
+
+    #[test]
+    fn preserves_existing_user_display_layout_on_reapply() {
+        let directory = tempfile::tempdir().unwrap();
+        let home = directory.path().join("home");
+        let target = home.join(".config/umbriel/display.toml");
+        fs::create_dir_all(target.parent().unwrap()).unwrap();
+        let custom = "[output.DP-1]\nmode = \"2560x1440@144\"\nposition = [100, 50]\nscale = 1.25\n";
+        fs::write(&target, custom).unwrap();
+
+        write_display(&home, "[output.DP-1]\nmode = \"1920x1080@60\"\nposition = [0, 0]\n", false)
+            .unwrap();
+
+        assert_eq!(fs::read_to_string(&target).unwrap(), custom);
+    }
