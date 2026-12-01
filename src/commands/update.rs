@@ -1,6 +1,7 @@
 use super::version::require_supported_version;
 use crate::manifest::{DistroManifest, Manifest};
 use crate::plan::resolve_install_plan;
+use crate::state::State;
 use anyhow::{bail, Context, Result};
 use std::collections::BTreeMap;
 use std::process::Command;
@@ -14,7 +15,7 @@ pub(super) fn update_plan(
     no_greeter: bool,
 ) -> Result<()> {
     let version = require_supported_version(distro, os)?;
-    let plan = resolve_install_plan(manifest, distro, &[], no_greeter)?;
+    let plan = resolve_install_plan(manifest, distro, requested, no_greeter)?;
     let lock = manifest.lock()?;
     println!("update plan");
     println!("  distro: {} ({})", distro.name, distro.id);
@@ -139,4 +140,23 @@ mod selection_tests {
             vec!["gaming".to_string()]
         );
     }
+}fn installed_ecosystem_components(state: &State, manifest: &Manifest) -> Vec<String> {
+    state
+        .components
+        .keys()
+        .filter(|id| manifest.components.contains_key(*id))
+        .cloned()
+        .collect()
 }
+
+fn selected_profiles(saved: &[String], requested: &[String]) -> Vec<String> {
+    if !requested.is_empty() {
+        requested.to_vec()
+    } else if !saved.is_empty() {
+        saved.to_vec()
+    } else {
+        vec!["all".to_string()]
+    }
+}
+
+
