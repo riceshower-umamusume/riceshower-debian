@@ -1042,3 +1042,131 @@ mod install_profile_state_tests {
         assert_eq!(saved.profiles, vec!["base", "gaming"]);
     }
 }
+
+
+#[cfg(test)]
+mod sudo_writer_tests {
+    use super::{DeployWriter, SudoWriter};
+    use crate::process::{CommandOutput, Runner};
+    use anyhow::Result;
+    use std::cell::RefCell;
+
+    struct RecordingRunner {
+        calls: RefCell<Vec<String>>,
+        stdin: RefCell<Vec<(String, String)>>,
+        fail_program: Option<&'static str>,
+    }
+
+    impl Runner for RecordingRunner {
+        fn run(&self, program: &str, args: &[&str]) -> Result<CommandOutput> {
+            self.calls.borrow_mut().push(
+                std::iter::once(program)
+                    .chain(args.iter().copied())
+                    .collect::<Vec<_>>()
+                    .join(" "),
+            );
+            let success = self.fail_program != Some(program);
+            Ok(CommandOutput {
+                success,
+                code: Some(if success { 0 } else { 1 }),
+                stdout: if program == "mktemp" {
+                    "/var/lib/noctalia-setup/.noctalia-state.test\n".into()
+                } else {
+                    String::new()
+                },
+                stderr: if success {
+                    String::new()
+                } else {
+                    format!("simulated {program} failure")
+                },
+            })
+        }
+
+        fn run_with_stdin(
+            &self,
+            program: &str,
+            args: &[&str],
+            input: &str,
+        ) -> Result<CommandOutput> {
+            self.stdin.borrow_mut().push((
+                std::iter::once(program)
+                    .chain(args.iter().copied())
+                    .collect::<Vec<_>>()
+                    .join(" "),
+                input.to_string(),
+            ));
+            let success = self.fail_program != Some(program);
+            Ok(CommandOutput {
+                success,
+                code: Some(if success { 0 } else { 1 }),
+                stdout: String::new(),
+                stderr: if success {
+                    String::new()
+                } else {
+                    format!("simulated {program} failure")
+                },
+            })
+        }
+    }
+
+    #[test]
+    fn sudo_writer_stages_and_atomically_replaces_state_file() {
+        let runner = RecordingRunner {
+            calls: RefCell::new(Vec::new()),
+            stdin: RefCell::new(Vec::new()),
+            fail_program: None,
+        };
+        let writer = SudoWriter { runner: &runner };
+
+        writer
+            .write_file(
+                std::path::Path::new("/var/lib/noctalia-setup/state.toml"),
+                b"schema = 1\n",
+                0o640,
+            )
+            .unwrap();
+
+        let calls = runner.calls.borrow();
+        assert!(calls.iter().any(|call| {
+            call == "mktemp --tmpdir /var/lib/noctalia-setup .noctalia-state.XXXXXX"
+        }));
+        assert!(calls.iter().any(|call| {
+            call == "chmod 640 -- /var/lib/noctalia-setup/.noctalia-state.test"
+        }));
+        assert!(calls.iter().any(|call| {
+            call == "mv -fT -- /var/lib/noctalia-setup/.noctalia-state.test /var/lib/noctalia-setup/state.toml"
+        }));
+        assert_eq!(
+            runner.stdin.borrow().as_slice(),
+            &[(
+                "tee -- /var/lib/noctalia-setup/.noctalia-state.test".into(),
+                "schema = 1\n".into()
+            )]
+        );
+    }
+
+    #[test]
+    fn sudo_writer_cleans_staged_file_when_atomic_replace_fails() {
+        let runner = RecordingRunner {
+            calls: RefCell::new(Vec::new()),
+            stdin: RefCell::new(Vec::new()),
+            fail_program: Some("chmod"),
+        };
+        let writer = SudoWriter { runner: &runner };
+
+        let error = writer
+            .write_file(
+                std::path::Path::new("/var/lib/noctalia-setup/state.toml"),
+                b"schema = 1\n",
+                0o640,
+            )
+            .unwrap_err();
+
+        assert!(format!("{error:#}").contains("simulated chmod failure"));
+        let calls = runner.calls.borrow();
+        assert!(calls.iter().any(|call| {
+            call == "rm -f -- /var/lib/noctalia-setup/.noctalia-state.test"
+        }));
+        assert!(!calls.iter().any(|call| call.starts_with("mv ")));
+    }
+}
