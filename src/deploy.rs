@@ -309,6 +309,30 @@ pub fn deploy_components(
         }
         if !dry_run {
             let content = toml::to_string_pretty(&state).context("serializing installer state")?;
+            let state_existed = state_path.symlink_metadata().is_ok();
+            let state_backup = if state_existed {
+                let backup = backup_root.join("installer-state.toml");
+                if let Some(parent) = backup.parent() {
+                    writer.create_dir(parent, 0o755)?;
+                }
+                writer.copy(state_path, &backup)?;
+                Some(backup)
+            } else {
+                None
+            };
+            if let Some(parent) = state_path.parent() {
+                track_missing_directories(
+                    parent,
+                    &mut applied,
+                    &mut tracked_directories,
+                );
+            }
+            applied.push(Applied {
+                target: state_path.to_path_buf(),
+                backup: state_backup,
+                existed: state_existed,
+                directory: false,
+            });
             writer.write_file(state_path, content.as_bytes(), 0o644)?;
         }
         Ok(())
