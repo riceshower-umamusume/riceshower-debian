@@ -26,6 +26,13 @@ grep -Fq 'gpu_packages_for_devices(&hardware.gpu_devices)' src/commands/install.
     fail "install must use driver packages from every detected GPU"
 grep -Fq 'grub_target_for(architecture.stdout.trim(), uefi)' src/boot.rs ||
     fail "GRUB target must be selected for the detected Debian architecture"
+awk '
+    /pub\\(super\\) fn install_plan/ { in_plan = 1 }
+    in_plan && /if !options.yes/ { confirmation = NR }
+    in_plan && /system::prepare/ { prepare = NR; exit }
+    END { if (!confirmation || !prepare || confirmation > prepare) exit 1 }
+' src/commands/install.rs ||
+    fail "install must require confirmation before changing APT sources or architectures"
 if ! sed -n '/fn install_appimage(/,/^fn install_upstream_installer/p' src/apps.rs |
     grep -Fq 'fs::rename(&temporary, &dest)'; then
     fail "generic AppImage upgrades must verify a temporary download before replacing the working install"
