@@ -1,7 +1,8 @@
 # App catalog and installation backends
 
 The `install-app <id>` command reads one TOML file from `apps/`. Supported
-`kind` values are `apt`, `source`, `cargo`, `flatpak`, and `appimage`.
+`kind` values are `apt`, `source`, `cargo`, `flatpak`, `appimage`,
+`desktop_deb`, and `npm_global`.
 The installer detects Debian's native architecture with
 `dpkg --print-architecture` before selecting architecture-specific packages.
 
@@ -84,6 +85,48 @@ appimage_sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abc
 AppImages require a SHA-256 digest. Downloads are verified before being made
 executable and stored in `~/.local/opt/noctalia-apps/`.
 
+
+
+## Verified commands
+
+An app can declare a non-shell verification command. The installer runs the
+program and arguments directly after installation and fails the app install if
+the verification command fails. No shell expansion is performed.
+
+```toml
+verify_command = ["gh", "--version"]
+```
+
+The GitHub CLI catalog entry installs Debian's `gh` package from the configured
+Debian APT archives. It does not add the GitHub CLI third-party repository.
+
+## npm global
+
+The Cloudflare `cf` CLI is installed from the official npm package:
+
+```toml
+id = "cloudflare-cli"
+name = "Cloudflare cf CLI"
+kind = "npm_global"
+npm_package = "cf"
+min_node_major = 22
+verify_command = ["cf", "--version"]
+```
+
+The installer requires Node.js 22 or newer, verifies both `node` and `npm`,
+installs into the current user's `~/.local` prefix (not system-wide), then runs
+the installed `~/.local/bin/cf --version` executable. The installer does not
+run `cf login`, write API tokens, or install Wrangler / cloudflared. If the
+installed Node.js is older than 22, the app install stops with an actionable
+error; it does not silently add a third-party Node.js repository.
+
+## Desktop Debian package
+
+The OpenCode Desktop backend downloads an HTTPS .deb for the detected supported
+architecture, checks package identity, version and architecture with
+`dpkg-deb`, then delegates dependency resolution to APT. The current catalog
+entry uses the official OpenCode Desktop update channel for amd64 and arm64.
+
 ## Dry-run and installed app state
 
 `./install.sh install-app <id> --dry-run` prints the selected backend plan and
@@ -92,7 +135,8 @@ does not install or write state. Successful installs are recorded in
 detected architecture, and install timestamp. This state is separate from the
 system component state.
 
-The app catalog currently contains the existing Brave Origin Nightly and
-Fcitx5 Lotus APT entries. Additional backend-specific apps are added by
-committing reviewed TOML manifests. The installer does not infer arbitrary
-build commands or download unverified AppImages.
+The app catalog contains Brave Origin Nightly and Fcitx5 Lotus, the optional
+GitHub CLI and Cloudflare `cf` CLI, and OpenCode Desktop. Additional
+backend-specific apps are added by committing reviewed TOML manifests. The
+installer does not infer arbitrary build commands or download unverified
+AppImages.
