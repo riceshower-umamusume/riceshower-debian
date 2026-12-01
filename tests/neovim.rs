@@ -8,7 +8,18 @@ fn terminal_profile_includes_neovim_runtime_dependencies() {
         toml::from_str(&fs::read_to_string(root.join("profiles/terminal.toml")).unwrap()).unwrap();
     let packages = profile["packages"].as_array().unwrap();
     for package in [
-        "neovim", "fzf", "ripgrep", "fd-find", "unzip", "curl", "nodejs", "npm", "python3", "rustfmt", "wl-clipboard", "xclip",
+        "neovim",
+        "fzf",
+        "ripgrep",
+        "fd-find",
+        "unzip",
+        "curl",
+        "nodejs",
+        "npm",
+        "python3",
+        "rustfmt",
+        "wl-clipboard",
+        "xclip",
     ] {
         assert!(
             packages.iter().any(|value| value.as_str() == Some(package)),
