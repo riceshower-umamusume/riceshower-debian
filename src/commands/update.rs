@@ -140,7 +140,7 @@ mod selection_tests {
             vec!["gaming".to_string()]
         );
     }
-}fn installed_ecosystem_components(state: &State, manifest: &Manifest) -> Vec<String> {
+}pub(super) fn installed_ecosystem_components(state: &State, manifest: &Manifest) -> Vec<String> {
     state
         .components
         .keys()
@@ -149,7 +149,7 @@ mod selection_tests {
         .collect()
 }
 
-fn selected_profiles(saved: &[String], requested: &[String]) -> Vec<String> {
+pub(super) fn selected_profiles(saved: &[String], requested: &[String]) -> Vec<String> {
     if !requested.is_empty() {
         requested.to_vec()
     } else if !saved.is_empty() {
