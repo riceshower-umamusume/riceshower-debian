@@ -9,6 +9,7 @@ fn terminal_profile_includes_neovim_runtime_dependencies() {
     let packages = profile["packages"].as_array().unwrap();
     for package in [
         "neovim",
+        "tree-sitter-cli",
         "fzf",
         "ripgrep",
         "fd-find",
