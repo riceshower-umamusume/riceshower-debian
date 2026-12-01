@@ -547,14 +547,23 @@ fn verify_app_command(app: &AppManifest, runner: &dyn Runner) -> Result<()> {
     Ok(())
 }
 
-fn validate_elf_appimage(path: &Path) -> Result<()> {
+fn validate_elf_appimage(path: &Path, arch: &str) -> Result<()> {
     let mut file = fs::File::open(path)?;
-    let mut magic = [0_u8; 4];
+    let mut header = [0_u8; 20];
     use std::io::Read;
-    file.read_exact(&mut magic)
+    file.read_exact(&mut header)
         .context("downloaded Orca file is empty or truncated")?;
-    if &magic != b"\x7fELF" {
-        bail!("downloaded Orca AppImage is not an ELF executable");
+    if &header[..4] != b"\x7fELF" || header[4] != 2 || header[5] != 1 {
+        bail!("downloaded Orca AppImage is not a 64-bit little-endian ELF executable");
+    }
+    let machine = u16::from_le_bytes([header[18], header[19]]);
+    let expected_machine = match arch {
+        "amd64" => 62,
+        "arm64" => 183,
+        other => bail!("unsupported Orca AppImage architecture {other}"),
+    };
+    if machine != expected_machine {
+        bail!("Orca AppImage architecture mismatch: expected {arch}, ELF machine is {machine}");
     }
     if fs::metadata(path)?.len() < 100 * 1024 * 1024 {
         bail!("downloaded Orca AppImage is unexpectedly small; refusing to replace an existing install");
@@ -627,7 +636,7 @@ fn install_latest_appimage(
             ],
             "downloading official Orca AppImage",
         )?;
-        validate_elf_appimage(&temporary)?;
+        validate_elf_appimage(&temporary, arch)?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -1007,26 +1016,49 @@ mod tests {
         install(&root, "orca", true, &DesktopDryRunRunner).unwrap();
     }
 
+    fn fake_elf_header(machine: u16) -> [u8; 20] {
+        let mut header = [0_u8; 20];
+        header[..4].copy_from_slice(b"\x7fELF");
+        header[4] = 2;
+        header[5] = 1;
+        header[18..20].copy_from_slice(&machine.to_le_bytes());
+        header
+    }
+
     #[test]
     fn orca_appimage_rejects_non_elf_payloads() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("orca.AppImage");
         fs::write(&path, b"HTML").unwrap();
-        assert!(validate_elf_appimage(&path).is_err());
+        assert!(validate_elf_appimage(&path, "amd64").is_err());
     }
 
     #[test]
     fn orca_appimage_requires_a_realistic_payload_size() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("orca.AppImage");
-        fs::write(&path, b"\x7fELF").unwrap();
+        fs::write(&path, fake_elf_header(62)).unwrap();
         fs::OpenOptions::new()
             .write(true)
             .open(&path)
             .unwrap()
             .set_len(100 * 1024 * 1024)
             .unwrap();
-        assert!(validate_elf_appimage(&path).is_ok());
+        assert!(validate_elf_appimage(&path, "amd64").is_ok());
+    }
+
+    #[test]
+    fn orca_appimage_rejects_wrong_cpu_architecture() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("orca.AppImage");
+        fs::write(&path, fake_elf_header(62)).unwrap();
+        fs::OpenOptions::new()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_len(100 * 1024 * 1024)
+            .unwrap();
+        assert!(validate_elf_appimage(&path, "arm64").is_err());
     }
 
     #[test]
