@@ -2,7 +2,7 @@ use crate::dns;
 use crate::dotfiles;
 use crate::hardware;
 use crate::process::{SudoRunner, SystemRunner};
-use anyhow::Result;
+use anyhow::{Context, Result};
 use std::fs;
 use std::path::Path;
 
