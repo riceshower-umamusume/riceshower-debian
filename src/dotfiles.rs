@@ -165,7 +165,12 @@ pub fn apply(root: &Path, home: &Path, dry_run: bool) -> Result<()> {
     Ok(())
 }
 
-pub fn write_display(home: &Path, content: &str, dry_run: bool) -> Result<()> {
+pub fn write_display(
+    home: &Path,
+    content: &str,
+    default_content: &str,
+    dry_run: bool,
+) -> Result<()> {
     let target = home.join(".config/umbriel/display.toml");
     match fs::symlink_metadata(&target) {
         Ok(metadata) if metadata.file_type().is_file() => {
@@ -173,12 +178,22 @@ pub fn write_display(home: &Path, content: &str, dry_run: bool) -> Result<()> {
                 .with_context(|| format!("reading {}", target.display()))?;
             if existing == content {
                 println!("  display unchanged -> {}", target.display());
-            } else {
+                return Ok(());
+            }
+            if existing != default_content {
                 println!(
                     "  display preserved existing user configuration -> {}",
                     target.display()
                 );
+                return Ok(());
             }
+            if dry_run {
+                println!("  display would replace managed default -> {}", target.display());
+                return Ok(());
+            }
+            atomic_file::write(&target, content.as_bytes())
+                .with_context(|| format!("replacing default display config {}", target.display()))?;
+            println!("  display applied -> {}", target.display());
             return Ok(());
         }
         Ok(_) => {
