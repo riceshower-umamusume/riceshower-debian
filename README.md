@@ -220,6 +220,8 @@ Các dependency riêng không được cài đè vào `/usr`. Debian testing và
 | --- | --- | --- |
 | `brave-origin-nightly` | Brave Origin Nightly | APT repository Nightly của Brave |
 | `fcitx5-lotus` | Fcitx5 Lotus | APT repository của Fcitx5 Lotus |
+| `gh-cli` | GitHub CLI (`gh`) | Package `gh` từ Debian APT, không thêm repository bên thứ ba |
+| `cloudflare-cli` | Cloudflare CLI (`cf`) | npm package chính thức `cf`, cần Node.js ≥22, cài trong `~/.local` |
 | `opencode-desktop` | OpenCode Desktop (GUI, không phải CLI) | Kênh tải Desktop chính thức opencode.ai, `.deb` theo kiến trúc |
 
 Cài OpenCode Desktop riêng sau khi clone repo:
@@ -231,7 +233,9 @@ sh scripts/install-opencode-desktop.sh
 
 Hoặc chọn **OpenCode Desktop** trong bước Optional applications của Wizard. Bản cài tải `.deb` Desktop mới nhất từ endpoint chính thức opencode.ai, kiểm tra package name, version và architecture bằng `dpkg-deb`, rồi dùng APT để xử lý dependencies. Desktop hiện là bản beta theo trang phát hành chính thức.
 
-App catalog engine hiện hỗ trợ các backend APT, Git/source build, Cargo, Flatpak per-user, AppImage có kiểm tra SHA-256 và desktop `.deb` tải từ endpoint HTTPS chính thức với kiểm tra package identity.
+Có thể cài riêng hai developer CLI bằng `./install.sh install-app gh-cli` và `./install.sh install-app cloudflare-cli`, hoặc chọn trong bước Optional applications của Wizard. `gh` dùng package Debian; Cloudflare `cf` dùng Node.js ≥22 và cài user-local, không chạy lệnh đăng nhập hay ghi token.
+
+App catalog engine hiện hỗ trợ các backend APT, Git/source build, Cargo, Flatpak per-user, AppImage có kiểm tra SHA-256 và desktop `.deb` tải từ endpoint HTTPS chính thức với kiểm tra package identity. Backend npm global cài package trong `~/.local` và xác minh executable sau cài đặt.
 
 ## Cấu hình hệ thống được thay đổi
 
