@@ -427,12 +427,24 @@ fn matches_staged_file(path: &Path, staged: &crate::build::StagedFile) -> Result
 pub fn record_new_packages(
     state_path: &Path,
     packages: &[String],
+    distro: &str,
     writer: &dyn DeployWriter,
 ) -> Result<()> {
     if packages.is_empty() {
         return Ok(());
     }
-    let mut saved = state::load(state_path)?.unwrap_or_default();
+    let existing = state::load(state_path)?;
+    let created_for_package_managers = existing.is_none();
+    let mut saved = existing.unwrap_or_default();
+    if saved.schema == 0 {
+        saved.schema = 1;
+    }
+    if saved.distro.is_empty() {
+        saved.distro = distro.to_string();
+    }
+    if created_for_package_managers {
+        saved.package_ownership_tracked = true;
+    }
     let previous_len = saved.packages.len();
     saved.packages.extend(packages.iter().cloned());
     saved.packages.sort();
@@ -601,6 +613,7 @@ mod tests {
         record_new_packages(
             &path,
             &["nodejs".into(), "npm".into(), "nodejs".into()],
+            "debian-sid",
             &DirectWriter,
         )
         .unwrap();
