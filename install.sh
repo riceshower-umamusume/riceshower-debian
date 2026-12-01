@@ -25,13 +25,11 @@ if [[ -z $CARGO ]]; then
   fi
 fi
 
-# Prefer Cargo so a pulled source update cannot silently run an older cached binary.
 if [[ -n $CARGO ]]; then
   exec "$CARGO" run --locked --quiet --release --manifest-path "$ROOT/Cargo.toml" -- \
     --manifest-dir "$ROOT/manifest" --dotfiles-dir "$ROOT/dotfiles" --profiles-dir "$ROOT/profiles" --apps-dir "$ROOT/apps" "$@"
 fi
 
-# A prebuilt binary is only a fallback when Cargo is unavailable.
 if [[ -x "$ROOT/target/release/noctalia-setup" ]]; then
   printf 'Warning: Cargo is unavailable; using the existing release binary, which may not match the checked-out source.\n' >&2
   exec "$ROOT/target/release/noctalia-setup" --manifest-dir "$ROOT/manifest" --dotfiles-dir "$ROOT/dotfiles" --profiles-dir "$ROOT/profiles" --apps-dir "$ROOT/apps" "$@"

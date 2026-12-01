@@ -86,7 +86,6 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 assert_contains() { grep -Fq -- "$2" "$1" || fail "expected '$2' in $1"; }
 assert_not_contains() { ! grep -Fq -- "$2" "$1" || fail "did not expect '$2' in $1"; }
 
-# Clean, resolved-only host can explicitly opt in.
 sh "$SCRIPT" enable
 [ -f "$STATE/enabled" ] || fail "enable must persist opt-in state"
 [ -f "$UNITS/riceshower-dns-egress-guard.timer" ] || fail "enable must install a guard timer"
@@ -94,7 +93,6 @@ assert_contains "$NFT_LOG" 'table inet riceshower_dns_egress'
 assert_contains "$NFT_LOG" 'meta l4proto { tcp, udp } th dport { 53, 853 }'
 assert_contains "$NFT_LOG" 'oifname "lo" accept'
 
-# A DHCP-provided per-link resolver must block activation before nft changes.
 sh "$SCRIPT" disable
 : > "$NFT_LOG"
 printf 'dhcp\n' > "$RESOLVECTL_MODE"
@@ -102,7 +100,6 @@ if sh "$SCRIPT" enable 2>/dev/null; then fail "must reject DHCP per-link DNS"; f
 assert_not_contains "$NFT_LOG" '-f '
 [ ! -f "$STATE/enabled" ] || fail "rejected enable must not persist state"
 
-# VPN/split DNS must block activation and must trigger rollback if it appears later.
 printf 'clean\n' > "$RESOLVECTL_MODE"
 sh "$SCRIPT" enable
 printf 'split\n' > "$RESOLVECTL_MODE"
@@ -111,14 +108,12 @@ if sh "$SCRIPT" guard 2>/dev/null; then fail "guard must report split DNS rollba
 [ ! -f "$NFT_PRESENT" ] || fail "split DNS guard must remove only RiceShower nft table"
 assert_contains "$NFT_LOG" 'delete table inet riceshower_dns_egress'
 
-# VPN DNS appearing as a per-link resolver is treated identically.
 printf 'clean\n' > "$RESOLVECTL_MODE"
 sh "$SCRIPT" enable
 printf 'vpn\n' > "$RESOLVECTL_MODE"
 if sh "$SCRIPT" guard 2>/dev/null; then fail "guard must rollback on VPN DNS"; fi
 [ ! -f "$NFT_PRESENT" ] || fail "VPN guard must remove egress table"
 
-# If resolved topology cannot be inspected, the guard must fail closed and rollback.
 printf 'clean\n' > "$RESOLVECTL_MODE"
 sh "$SCRIPT" enable
 printf 'unknown\n' > "$RESOLVECTL_MODE"
@@ -126,21 +121,18 @@ if sh "$SCRIPT" guard 2>/dev/null; then fail "guard must rollback when resolver 
 [ ! -f "$STATE/enabled" ] || fail "unknown resolver topology must clear opt-in state"
 [ ! -f "$NFT_PRESENT" ] || fail "unknown resolver topology must remove the firewall table"
 
-# Existing nft table is never overwritten or deleted when not owned by us.
 : > "$NFT_PRESENT"
 printf 'clean\n' > "$RESOLVECTL_MODE"
 if sh "$SCRIPT" enable 2>/dev/null; then fail "must refuse pre-existing table"; fi
 [ -f "$NFT_PRESENT" ] || fail "must preserve pre-existing nft table"
 rm -f "$NFT_PRESENT"
 
-# nft apply failure must not leave opt-in state or an enabled guard.
 : > "$NFT_FAIL"
 if sh "$SCRIPT" enable 2>/dev/null; then fail "must surface nft apply failure"; fi
 [ ! -f "$STATE/enabled" ] || fail "failed nft apply must not persist state"
 [ ! -e "$INSTALL_BIN/riceshower-dns-egress" ] || fail "failed nft apply must remove the newly installed helper"
 rm -f "$NFT_FAIL"
 
-# Explicit disable is idempotent and removes only the feature's own table.
 printf 'clean\n' > "$RESOLVECTL_MODE"
 sh "$SCRIPT" enable
 sh "$SCRIPT" disable

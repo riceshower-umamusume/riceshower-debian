@@ -1,13 +1,8 @@
-//! Package manager orchestration for supported Debian hosts.
-//!
-//! APT remains the system package foundation. The other managers are optional
-//! integrations and are never allowed to remove or rewrite user-managed data.
 
 use crate::process::{CommandOutput, Runner};
 use anyhow::{bail, Context, Result};
 use std::path::PathBuf;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ManagerId {
     Apt,
     Flatpak,
@@ -26,7 +21,6 @@ impl ManagerId {
     ];
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PackageAction {
     InstallAptPackage(String),
     ConfigureFlathub,
@@ -38,7 +32,6 @@ pub enum PackageAction {
     InstallPnpm,
 }
 
-/// The default wizard selection requested by the user.
 pub fn default_selection() -> Vec<ManagerId> {
     vec![
         ManagerId::Apt,
@@ -49,7 +42,6 @@ pub fn default_selection() -> Vec<ManagerId> {
     ]
 }
 
-/// Parse stable CLI identifiers for the supported package-manager suite.
 pub fn parse_selection(ids: &[String]) -> Result<Vec<ManagerId>> {
     let mut selected = Vec::new();
     for id in ids {
@@ -65,7 +57,6 @@ pub fn parse_selection(ids: &[String]) -> Result<Vec<ManagerId>> {
     resolve_selection(&selected)
 }
 
-/// APT is mandatory; Kiri is an independent container engine.
 pub fn resolve_selection(requested: &[ManagerId]) -> Result<Vec<ManagerId>> {
     let mut selected = requested.to_vec();
     selected.push(ManagerId::Apt);
@@ -78,7 +69,6 @@ pub fn resolve_selection(requested: &[ManagerId]) -> Result<Vec<ManagerId>> {
     Ok(resolved)
 }
 
-/// Produce a side-effect-free Debian package and configuration plan.
 pub fn install_plan(requested: &[ManagerId]) -> Result<Vec<PackageAction>> {
     let selected = resolve_selection(requested)?;
     let mut actions = vec![
@@ -94,16 +84,11 @@ pub fn install_plan(requested: &[ManagerId]) -> Result<Vec<PackageAction>> {
         actions.push(PackageAction::ConfigureFlathub);
     }
     if selected.contains(&ManagerId::AppImage) {
-        // AppImage is a portable executable format, not a repository-backed
-        // package manager. Install the Debian FUSE 2 compatibility library for
-        // older AppImages; newer ones can carry their own FUSE runtime.
         actions.push(PackageAction::InstallAptPackage("fuse3".into()));
         actions.push(PackageAction::InstallAptPackage("libfuse2t64".into()));
         actions.push(PackageAction::CreateUserDirectory("Applications".into()));
     }
     if selected.contains(&ManagerId::Nix) {
-        // Debian ships a native systemd integration package. Prefer it over
-        // piping an unpinned upstream installer into a shell.
         actions.push(PackageAction::InstallAptPackage("nix-bin".into()));
         actions.push(PackageAction::InstallAptPackage("nix-setup-systemd".into()));
         actions.push(PackageAction::ConfigureNixMultiUser);
@@ -139,8 +124,6 @@ fn package_installed(runner: &dyn Runner, package: &str) -> Result<bool> {
     Ok(output.success && output.stdout.trim_start().starts_with("ii"))
 }
 
-/// Treat an active zram swap or either supported Debian zram implementation as
-/// existing user configuration. Never layer a second manager over it.
 fn zram_already_present(runner: &dyn Runner) -> Result<bool> {
     let swaps = runner.run("swapon", &["--show=NAME", "--noheadings"])?;
     if swaps.success
@@ -193,10 +176,6 @@ fn appimage_directory() -> Result<PathBuf> {
     Ok(PathBuf::from(home).join("Applications"))
 }
 
-/// Download the upstream installer before executing it (never pipe network data
-/// directly into a shell). The official installer verifies the selected Linux
-/// package against Kiri's SHA256SUMS-linux manifest. Kiri Lite avoids bundling
-/// the optional desktop window and Docker CLI on minimal Debian installations.
 fn install_kiri(runner: &dyn Runner) -> Result<()> {
     let script =
         std::env::temp_dir().join(format!("riceshower-kiri-install-{}.sh", std::process::id()));
@@ -231,8 +210,6 @@ fn install_kiri(runner: &dyn Runner) -> Result<()> {
     result
 }
 
-/// Install selected integrations idempotently. Kiri is installed as the
-/// lightweight engine-only package; no sample containers or images are created.
 pub fn install(requested: &[ManagerId], dry_run: bool, runner: &dyn Runner) -> Result<()> {
     let plan = install_plan(requested)?;
     let packages = plan
@@ -390,11 +367,9 @@ pub fn install(requested: &[ManagerId], dry_run: bool, runner: &dyn Runner) -> R
     Ok(())
 }
 
-#[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
     fn default_selection_contains_the_five_user_choices_including_kiri() {
         let selected = default_selection();
         for manager in [
@@ -409,7 +384,6 @@ mod tests {
         assert_eq!(selected.len(), 5);
     }
 
-    #[test]
     fn apt_is_mandatory_and_selection_is_deduplicated() {
         assert_eq!(resolve_selection(&[]).unwrap(), vec![ManagerId::Apt]);
         let selected =
@@ -417,7 +391,6 @@ mod tests {
         assert_eq!(selected, vec![ManagerId::Apt, ManagerId::Flatpak]);
     }
 
-    #[test]
     fn kiri_is_standalone_and_never_plans_podman_or_distrobox() {
         let selected = resolve_selection(&[ManagerId::Kiri]).unwrap();
         assert!(selected.contains(&ManagerId::Kiri));
@@ -437,12 +410,10 @@ mod tests {
         })
     }
 
-    #[test]
     fn cli_parser_rejects_unknown_manager_ids() {
         assert!(parse_selection(&["flatpak".into(), "unknown".into()]).is_err());
     }
 
-    #[test]
     fn cli_parser_adds_apt_and_kiri_without_other_container_engines() {
         let selected = parse_selection(&["kiri".into()]).unwrap();
         assert!(selected.contains(&ManagerId::Apt));
@@ -452,7 +423,6 @@ mod tests {
         ));
     }
 
-    #[test]
     fn appimage_uses_debian_fuse_compatibility_and_user_directory() {
         let plan = install_plan(&[ManagerId::AppImage]).unwrap();
         assert!(plan.iter().any(|action| matches!(
@@ -465,11 +435,9 @@ mod tests {
         )));
     }
 
-    #[test]
     fn already_installed_flatpak_is_not_reinstalled() {
         use std::sync::Mutex;
 
-        #[derive(Default)]
         struct RecordingRunner {
             calls: Mutex<Vec<(String, Vec<String>)>>,
         }
@@ -522,7 +490,6 @@ mod tests {
             .any(|(_, args)| { args.iter().any(|arg| arg == "apt-get") }));
     }
 
-    #[test]
     fn zram_detection_preserves_existing_active_or_package_managed_setup() {
         struct MockRunner {
             swaps: &'static str,
@@ -583,7 +550,6 @@ mod tests {
         assert!(!zram_already_present(&absent).unwrap());
     }
 
-    #[test]
     fn dry_run_does_not_call_the_runner() {
         struct NoopRunner;
         impl Runner for NoopRunner {

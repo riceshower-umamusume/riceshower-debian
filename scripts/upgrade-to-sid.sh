@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-# shellcheck source=/dev/null
-
-# Method 2: replace Debian archive sources with the sid codename, apt update,
-# apt full-upgrade, reboot, verify. Sid is the codename of unstable; no -security suite.
 
 usage() {
   cat <<'USAGE'
@@ -26,7 +22,6 @@ for arg in "$@"; do
   esac
 done
 
-# shellcheck disable=SC1091
 source /etc/os-release
 if [[ ${ID:-} != debian ]]; then
   echo "not Debian: ID=${ID:-unknown}" >&2
@@ -82,7 +77,6 @@ has_active_debian_source() {
     grep -qE '^[[:space:]]*deb(-src)?[[:space:]].*(deb\.debian\.org|security\.debian\.org|ftp\.debian\.org)' "$file"
   fi
 }
-
 
 has_deb822_suite() {
   local file=$1 pattern=$2
@@ -147,9 +141,6 @@ for file in /etc/apt/sources.list /etc/apt/sources.list.d/*.sources /etc/apt/sou
   fi
 done
 
-# Active Debian APT suites are authoritative: Testing and Sid can share the
-# same VERSION_CODENAME, PRETTY_NAME and /etc/debian_version (e.g. forky/sid).
-# Never full-upgrade when Debian sources already target Sid.
 if [[ $sid_source_seen -eq 1 ]] && [[ $sid_only -eq 1 ]]; then
   echo "Debian APT sources already target Sid; refusing to run apt full-upgrade"
   exit 0
@@ -160,8 +151,6 @@ if [[ $sid_source_seen -eq 1 ]] && [[ $sid_only -eq 0 ]]; then
   exit 1
 fi
 
-# If no Debian APT source can identify the installed suite, use only an
-# unambiguous OS codename. The shared forky/sid label is not enough by itself.
 if [[ $debian_source_seen -eq 0 ]]; then
   if [[ ${PRETTY_NAME:-} =~ (^|[^[:alnum:]])sid([^[:alnum:]]|$) ]] \
     || { [[ -r /etc/debian_version ]] && grep -qiE '(^|[/[:space:]])sid([/[:space:]]|$)' /etc/debian_version; }; then
@@ -209,8 +198,6 @@ disable_debian_sources() {
     [[ -f $file ]] || continue
     is_debian_source "$file" || continue
 
-    # A previous cleanup pass must never remove the Sid source we just wrote.
-    # Keep Sid-only entries; remove Stable/mixed Debian entries as before.
     if has_sid_source "$file" && ! has_stable_source "$file"; then
       echo "preserved Sid source: $file"
       continue
@@ -225,7 +212,6 @@ disable_debian_sources() {
 
 write_sid_source() {
   cat > /etc/apt/sources.list <<'SOURCES'
-# Debian Sid; third-party sources stay in /etc/apt/sources.list.d/
 deb http://deb.debian.org/debian sid main contrib non-free non-free-firmware
 SOURCES
   chmod 644 /etc/apt/sources.list
@@ -240,8 +226,6 @@ apt-get -y full-upgrade \
   -o Dpkg::Options::=--force-confdef \
   -o Dpkg::Options::=--force-confold
 
-# A package or cloud-init may recreate a stable sources file during the upgrade.
-# Cleanup must preserve Sid-only entries and restore the canonical source if needed.
 disable_debian_sources
 if [[ ! -f /etc/apt/sources.list ]] \
   || ! has_sid_source /etc/apt/sources.list \
@@ -254,7 +238,6 @@ apt-get -y full-upgrade \
   -o Dpkg::Options::=--force-confdef \
   -o Dpkg::Options::=--force-confold
 
-# shellcheck disable=SC1091
 source /etc/os-release
 if [[ ${VERSION_CODENAME:-} != sid ]] \
   && ! grep -qiE '\bsid\b' /etc/debian_version; then
