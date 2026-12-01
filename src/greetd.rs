@@ -1,11 +1,70 @@
 use crate::process::{Runner, SystemRunner};
 use anyhow::{bail, Context, Result};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::fs;
 use std::path::Path;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 const GREETD_CONFIG: &str = "/etc/greetd/config.toml";
 const TMPFILES_CONFIG: &str = "/etc/tmpfiles.d/noctalia-greeter.conf";
 const GREETER_STATE: &str = "/var/lib/noctalia-greeter";
+const INSTALL_STATE: &str = "/var/lib/noctalia-setup/greeter.toml";
+const BACKUP_DIR: &str = "/var/lib/noctalia-setup/greeter-backups";
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct GreeterInstallState {
+    schema: u32,
+    config_backup: Option<String>,
+    config_sha256: String,
+    tmpfiles_backup: Option<String>,
+    tmpfiles_sha256: String,
+    previous_default_target: String,
+    previous_display_manager: Option<String>,
+}
+
+fn content_hash(content: &[u8]) -> String {
+    format!("{:x}", Sha256::digest(content))
+}
+
+fn path_hash(path: &str) -> Result<Option<String>> {
+    let metadata = match fs::symlink_metadata(path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error.into()),
+    };
+    if metadata.file_type().is_symlink() {
+        let target = fs::read_link(path)?;
+        return Ok(Some(content_hash(target.to_string_lossy().as_bytes())));
+    }
+    Ok(Some(content_hash(&fs::read(path)?)))
+}
+
+fn ensure_not_symlink(path: &str) -> Result<()> {
+    if fs::symlink_metadata(path).is_ok_and(|metadata| metadata.file_type().is_symlink()) {
+        bail!("refusing to modify symlink at {path}");
+    }
+    Ok(())
+}
+
+fn load_install_state(runner: &dyn Runner) -> Result<Option<GreeterInstallState>> {
+    let content = read_optional(runner, INSTALL_STATE)?;
+    if content.trim().is_empty() {
+        return Ok(None);
+    }
+    toml::from_str(&content)
+        .map(Some)
+        .with_context(|| format!("parsing Noctalia Greeter rollback state {INSTALL_STATE}"))
+}
+
+fn save_install_state(runner: &dyn Runner, state: &GreeterInstallState) -> Result<()> {
+    checked(runner, "install", &["-d", "-m", "0755", "--", "/var/lib/noctalia-setup"])?;
+    let content = toml::to_string_pretty(state).context("serializing Noctalia Greeter rollback state")?;
+    let output = runner.run_with_stdin("tee", &[INSTALL_STATE], &content)?;
+    if !output.success {
+        bail!("writing {INSTALL_STATE} failed: {}", output.stderr.trim());
+    }
+    checked(runner, "chmod", &["0600", INSTALL_STATE])
+}
 
 pub fn configure(runner: &dyn Runner, dry_run: bool) -> Result<()> {
     let session = find_program("noctalia-greeter-session")?
