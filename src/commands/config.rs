@@ -35,7 +35,9 @@ pub(super) fn config(dotfiles_dir: &Path, dry_run: bool) -> Result<()> {
     if display.is_empty() {
         println!("  display: no running Umbriel output detected");
     } else {
-        dotfiles::write_display(home, &display, dry_run)?;
+        let default_display = fs::read_to_string(dotfiles_dir.join("files/umbriel/display.toml"))
+            .context("reading default Umbriel display layout")?;
+        dotfiles::write_display(home, &display, &default_display, dry_run)?;
     }
     let sudo = SudoRunner::new(SystemRunner);
     dns::apply(&sudo, dry_run)?;
