@@ -1,7 +1,6 @@
 use super::version::require_supported_version;
-use crate::manifest::{DistroManifest, EcosystemLock, Manifest};
+use crate::manifest::{DistroManifest, Manifest};
 use crate::plan::resolve_install_plan;
-use crate::source::resolve_commit;
 use anyhow::{bail, Context, Result};
 use std::collections::BTreeMap;
 use std::process::Command;
@@ -23,28 +22,16 @@ pub(super) fn update_plan(
     println!("  pinned components: {}", lock.components.len());
     println!("  latest: {latest}");
 
-    let resolved = if latest {
-        if dry_run {
-            println!("  action: resolve remote refs without writing the lockfile");
-        } else {
-            println!("  action: resolve remote refs and refresh the lockfile");
-        }
-        Some(resolve_latest_lock(manifest, &lock, &plan.components)?)
+    if latest {
+        println!("  action: resolve remote refs during installation; save the lockfile only after successful deployment");
     } else {
         println!("  action: reuse the pinned lockfile");
-        None
-    };
+    }
 
     for id in &plan.components {
         let pinned = &lock.components[id].commit;
-        if let Some(updated) = &resolved {
-            let remote = &updated.components[id].commit;
-            let status = if remote == pinned {
-                "up-to-date"
-            } else {
-                "update available"
-            };
-            println!("  - {id}: {pinned} -> {remote} ({status})");
+        if latest {
+            println!("  - {id}: pinned {pinned}; latest ref will be resolved during installation");
         } else {
             println!("  - {id}: {pinned}");
         }
@@ -52,44 +39,12 @@ pub(super) fn update_plan(
 
     if dry_run {
         println!("dry-run: no changes made");
-        return Ok(());
-    }
-
-    if let Some(mut updated) = resolved {
-        let changed = plan
-            .components
-            .iter()
-            .any(|id| updated.components[id].commit != lock.components[id].commit);
-        if changed {
-            updated.generated = current_timestamp()?;
-            manifest.save_lock(&updated)?;
-            println!("lockfile refreshed: {}", manifest.ecosystem.lockfile);
-        } else {
-            println!("lockfile already up-to-date; no write needed");
-        }
-        Ok(())
+    } else if latest {
+        println!("lockfile will be refreshed only after source deployment succeeds");
     } else {
         println!("using the pinned lockfile");
-        Ok(())
     }
-}
-
-fn resolve_latest_lock(
-    manifest: &Manifest,
-    lock: &EcosystemLock,
-    selected: &[String],
-) -> Result<EcosystemLock> {
-    let mut updated = lock.clone();
-    for id in selected {
-        let component = &manifest.components[id];
-        let commit = resolve_commit(&component.repo, &component.git_ref)?;
-        let locked = updated
-            .components
-            .get_mut(id)
-            .with_context(|| format!("lockfile is missing component '{id}'"))?;
-        locked.commit = commit;
-    }
-    Ok(updated)
+    Ok(())
 }
 
 pub(super) fn current_timestamp() -> Result<String> {
