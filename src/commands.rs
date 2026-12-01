@@ -2,7 +2,7 @@ use crate::apps;
 use crate::cli::{Cli, Command};
 use crate::distro;
 use crate::manifest::{self, DistroManifest, Manifest};
-use crate::process::SystemRunner;
+use crate::process::{SudoRunner, SystemRunner};
 use crate::state;
 use anyhow::{Context, Result};
 mod build;
@@ -21,6 +21,30 @@ use install::{install_plan, InstallOptions};
 use uninstall::uninstall_plan;
 use update::update_plan;
 use wizard::wizard;
+
+
+pub(super) fn install_package_managers(
+    requested: &[crate::package_managers::ManagerId],
+    dry_run: bool,
+    distro: &DistroManifest,
+) -> Result<()> {
+    let state_path = state::state_path();
+    let sudo = SudoRunner::new(SystemRunner);
+    let writer = crate::deploy::SudoWriter { runner: &sudo };
+    crate::package_managers::install_with_package_callback(
+        requested,
+        dry_run,
+        &SystemRunner,
+        |packages| {
+            crate::deploy::record_new_packages(
+                &state_path,
+                packages,
+                &distro.id,
+                &writer,
+            )
+        },
+    )
+}
 
 pub fn run(cli: Cli) -> Result<()> {
     let Cli {
@@ -62,7 +86,10 @@ pub fn run(cli: Cli) -> Result<()> {
             } else {
                 crate::package_managers::parse_selection(&managers)?
             };
-            crate::package_managers::install(&selected, dry_run, &SystemRunner)
+            let os = distro::read_os_release()?;
+            let distro_id = distro::detect_distro(&os);
+            let distro = require_distro(&manifest, &distro_id)?;
+            install_package_managers(&selected, dry_run, distro)
         }
         Command::ListApps => apps::print(&apps_dir),
         Command::InstallApp { id } => apps::install(&apps_dir, &id, dry_run, &SystemRunner),
@@ -122,10 +149,10 @@ pub fn run(cli: Cli) -> Result<()> {
                     zapret2,
                 },
             )?;
-            crate::package_managers::install(
+            install_package_managers(
                 &crate::package_managers::default_selection(),
                 dry_run,
-                &SystemRunner,
+                distro,
             )
         }
         Command::Update { latest, profiles } => {
