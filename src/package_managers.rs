@@ -580,6 +580,65 @@ mod tests {
         assert!(!zram_already_present(&absent).unwrap());
     }
 
+
+    #[test]
+    fn failed_package_manager_apt_install_purges_only_new_dependencies() {
+        use std::cell::RefCell;
+
+        struct FailingAptRunner {
+            calls: RefCell<Vec<String>>,
+        }
+
+        impl Runner for FailingAptRunner {
+            fn run(&self, program: &str, args: &[&str]) -> Result<CommandOutput> {
+                self.calls.borrow_mut().push(
+                    std::iter::once(program)
+                        .chain(args.iter().copied())
+                        .collect::<Vec<_>>()
+                        .join(" "),
+                );
+                let (success, stdout, stderr) = match (program, args.get(1).copied()) {
+                    ("swapon", _) => (true, String::new(), String::new()),
+                    ("dpkg-query", _) => (false, String::new(), "not installed".into()),
+                    ("sudo", Some("update")) => (true, String::new(), String::new()),
+                    ("sudo", Some("install")) => (
+                        false,
+                        String::new(),
+                        "simulated partial apt install failure".into(),
+                    ),
+                    ("sudo", Some("purge")) => (true, String::new(), String::new()),
+                    _ => (false, String::new(), "unexpected command".into()),
+                };
+                Ok(CommandOutput {
+                    success,
+                    code: Some(if success { 0 } else { 100 }),
+                    stdout,
+                    stderr,
+                })
+            }
+
+            fn run_with_stdin(
+                &self,
+                program: &str,
+                args: &[&str],
+                _: &str,
+            ) -> Result<CommandOutput> {
+                self.run(program, args)
+            }
+        }
+
+        let runner = FailingAptRunner {
+            calls: RefCell::new(Vec::new()),
+        };
+        let error = install(&[ManagerId::Apt], false, &runner).unwrap_err();
+
+        assert!(format!("{error:#}").contains("simulated partial apt install failure"));
+        let calls = runner.calls.borrow();
+        assert!(calls.iter().any(|call| {
+            call == "sudo -- purge -y -- systemd-zram-generator nodejs npm"
+        }));
+    }
+
     #[test]
     fn dry_run_does_not_call_the_runner() {
         struct NoopRunner;
