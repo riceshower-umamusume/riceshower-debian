@@ -2,25 +2,35 @@ use std::fs;
 use std::path::Path;
 
 #[test]
-fn opencode_desktop_is_a_separate_optional_desktop_app() {
+fn opencode_desktop_uses_the_official_desktop_channel_for_both_debian_architectures() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let manifest = fs::read_to_string(root.join("apps/opencode-desktop.toml")).unwrap();
-    assert!(manifest.contains("id = \"opencode-desktop\""));
-    assert!(manifest.contains("kind = \"github-deb\""));
-    assert!(manifest.contains("https://api.github.com/repos/anomalyco/opencode/releases/latest"));
-    assert!(manifest.contains("opencode-desktop-linux-amd64.deb"));
-    assert!(manifest.contains("opencode-desktop-linux-arm64.deb"));
+    let parsed: toml::Value = toml::from_str(&manifest).unwrap();
+
+    assert_eq!(parsed["id"].as_str(), Some("opencode-desktop"));
+    assert_eq!(parsed["kind"].as_str(), Some("desktop_deb"));
+    assert_eq!(
+        parsed["deb_url_by_arch"]["amd64"].as_str(),
+        Some("https://opencode.ai/update/api/latest/desktop/opencode/opencode-desktop-linux-amd64.deb")
+    );
+    assert_eq!(
+        parsed["deb_url_by_arch"]["arm64"].as_str(),
+        Some("https://opencode.ai/update/api/latest/desktop/opencode/opencode-desktop-linux-arm64.deb")
+    );
+    assert!(parsed.get("github_release_api").is_none());
     assert!(!manifest.contains("@opencode/cli"));
 }
 
 #[test]
-fn opencode_desktop_installer_verifies_official_release_digest() {
+fn opencode_desktop_installer_checks_deb_identity_and_architecture() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let source = fs::read_to_string(root.join("src/apps.rs")).unwrap();
-    assert!(source.contains("\"github-deb\""));
-    assert!(source.contains("sha256sum"));
-    assert!(source.contains("apt-get"));
+    assert!(source.contains("\"desktop_deb\""));
+    assert!(source.contains("dpkg-deb"));
+    assert!(source.contains("Architecture"));
+    assert!(source.contains("opencode-desktop"));
     let script = fs::read_to_string(root.join("scripts/install-opencode-desktop.sh")).unwrap();
     assert!(script.contains("install-app opencode-desktop"));
+    assert!(script.contains("--dry-run"));
     assert!(!script.contains("@opencode/cli"));
 }
