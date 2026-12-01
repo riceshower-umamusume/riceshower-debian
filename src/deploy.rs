@@ -631,6 +631,26 @@ mod tests {
     }
 
     #[test]
+    fn record_new_packages_creates_a_purge_safe_standalone_state() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("state.toml");
+
+        record_new_packages(
+            &path,
+            &["flatpak".into(), "fuse3".into()],
+            "debian-sid",
+            &DirectWriter,
+        )
+        .unwrap();
+
+        let saved = state::load(&path).unwrap().unwrap();
+        assert_eq!(saved.schema, 1);
+        assert_eq!(saved.distro, "debian-sid");
+        assert_eq!(saved.packages, vec!["flatpak", "fuse3"]);
+        assert!(saved.package_ownership_tracked);
+    }
+
+    #[test]
     fn deploy_writes_files_and_state_with_direct_writer() {
         let directory = tempfile::tempdir().unwrap();
         let root = directory.path().join("root");
