@@ -589,8 +589,14 @@ fn install_latest_appimage(
     if dry_run {
         println!("dry-run: install libfuse2t64 for the Orca AppImage runtime");
         println!("dry-run: download latest official Orca AppImage for {arch} from {url}");
-        println!("dry-run: validate ELF/AppImage payload, chmod 0755 and atomically install to {}", destination.display());
-        println!("dry-run: create user desktop entry at {}", desktop_file.display());
+        println!(
+            "dry-run: validate ELF/AppImage payload, chmod 0755 and atomically install to {}",
+            destination.display()
+        );
+        println!(
+            "dry-run: create user desktop entry at {}",
+            desktop_file.display()
+        );
         println!("dry-run: Orca AppImage self-updates; oh-my-pi is a supported built-in agent");
         return Ok("latest-official-appimage".into());
     }
