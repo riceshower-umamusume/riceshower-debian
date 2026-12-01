@@ -51,9 +51,12 @@ fn load_install_state(runner: &dyn Runner) -> Result<Option<GreeterInstallState>
     if content.trim().is_empty() {
         return Ok(None);
     }
-    toml::from_str(&content)
-        .map(Some)
-        .with_context(|| format!("parsing Noctalia Greeter rollback state {INSTALL_STATE}"))
+    let state: GreeterInstallState = toml::from_str(&content)
+        .with_context(|| format!("parsing Noctalia Greeter rollback state {INSTALL_STATE}"))?;
+    if state.schema != 1 {
+        bail!("unsupported Noctalia Greeter rollback state schema {}", state.schema);
+    }
+    Ok(Some(state))
 }
 
 fn save_install_state(runner: &dyn Runner, state: &GreeterInstallState) -> Result<()> {
@@ -227,6 +230,10 @@ pub fn configure(runner: &dyn Runner, dry_run: bool) -> Result<()> {
     Ok(())
 }
 
+
+pub fn has_install_state() -> bool {
+    Path::new(INSTALL_STATE).is_file()
+}
 
 pub fn unconfigure(runner: &dyn Runner) -> Result<bool> {
     let Some(saved) = load_install_state(runner)? else {
