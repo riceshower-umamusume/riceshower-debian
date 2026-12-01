@@ -74,7 +74,9 @@ pub enum Command {
         managers: Vec<String>,
     },
     ListApps,
-    InstallApp { id: String },
+    InstallApp {
+        id: String,
+    },
     ListComponents,
     Boot {
         #[arg(long)]
