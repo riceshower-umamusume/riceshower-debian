@@ -134,47 +134,6 @@ impl Runner for SystemRunner {
         Ok(command_output_parts(status, stdout, stderr))
     }
 
-    fn run_with_timeout(
-        &self,
-        program: &str,
-        args: &[&str],
-        timeout: Duration,
-    ) -> Result<CommandOutput> {
-        let mut child = Command::new(program)
-            .args(args)
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .with_context(|| format!("starting {program}"))?;
-        let started = Instant::now();
-        loop {
-            if child.try_wait()?.is_some() {
-                let output = child
-                    .wait_with_output()
-                    .with_context(|| format!("waiting for {program}"))?;
-                return Ok(command_output(output));
-            }
-            if started.elapsed() >= timeout {
-                let _ = child.kill();
-                let output = child
-                    .wait_with_output()
-                    .with_context(|| format!("reaping timed-out {program}"))?;
-                let mut result = command_output(output);
-                let details = result.stderr.trim();
-                result.stderr = if details.is_empty() {
-                    format!("timed out after {}s", timeout.as_secs())
-                } else {
-                    format!("timed out after {}s; {details}", timeout.as_secs())
-                };
-                result.stdout.clear();
-                result.success = false;
-                result.code = None;
-                return Ok(result);
-            }
-            thread::sleep(Duration::from_millis(50));
-        }
-    }
-
     fn run_streaming(
         &self,
         program: &str,
@@ -373,6 +332,6 @@ mod tests {
             output.success,
             "large-output command was reported as timed out"
         );
-        assert_eq!(output.stdout.len(), 1024 * 1024);
+        assert_eq!(output.stdout.len(), 8 * 1024 * 1024);
     }
 }
