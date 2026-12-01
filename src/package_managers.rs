@@ -648,7 +648,12 @@ mod tests {
                 let (success, stdout, stderr) = if program == "swapon" {
                     (true, String::new(), String::new())
                 } else if program == "dpkg-query" {
-                    (false, String::new(), "not installed".into())
+                    let installed = args.last() == Some(&"nodejs");
+                    (
+                        installed,
+                        if installed { "ii ".into() } else { String::new() },
+                        "not installed".into(),
+                    )
                 } else if program == "sudo"
                     && args.get(1) == Some(&"apt-get")
                     && args.get(2) == Some(&"update")
@@ -697,8 +702,104 @@ mod tests {
         assert!(format!("{error:#}").contains("simulated partial apt install failure"));
         let calls = runner.calls.borrow();
         assert!(calls.iter().any(|call| {
-            call == "sudo -- apt-get purge -y -- systemd-zram-generator nodejs npm"
+            call == "sudo -- apt-get purge -y -- systemd-zram-generator npm"
         }));
+    }
+
+
+    #[test]
+    fn package_ownership_callback_runs_before_zram_configuration() {
+        use std::cell::RefCell;
+        use std::rc::Rc;
+
+        struct ConfigFailureRunner {
+            events: Rc<RefCell<Vec<String>>>,
+        }
+
+        impl Runner for ConfigFailureRunner {
+            fn run(&self, program: &str, args: &[&str]) -> Result<CommandOutput> {
+                self.events.borrow_mut().push(
+                    std::iter::once(program)
+                        .chain(args.iter().copied())
+                        .collect::<Vec<_>>()
+                        .join(" "),
+                );
+                let (success, stdout, stderr) = if program == "swapon" {
+                    (true, String::new(), String::new())
+                } else if program == "dpkg-query" {
+                    (false, String::new(), "not installed".into())
+                } else if program == "sudo"
+                    && args.get(1) == Some(&"apt-get")
+                    && (args.get(2) == Some(&"update") || args.get(2) == Some(&"install"))
+                {
+                    (true, String::new(), String::new())
+                } else if program == "sudo"
+                    && args.get(1) == Some(&"systemctl")
+                    && args.get(2) == Some(&"daemon-reload")
+                {
+                    (
+                        false,
+                        String::new(),
+                        "simulated zram setup failure".into(),
+                    )
+                } else {
+                    (true, String::new(), String::new())
+                };
+                Ok(CommandOutput {
+                    success,
+                    code: Some(if success { 0 } else { 1 }),
+                    stdout,
+                    stderr,
+                })
+            }
+
+            fn run_with_stdin(
+                &self,
+                program: &str,
+                args: &[&str],
+                _: &str,
+            ) -> Result<CommandOutput> {
+                self.run(program, args)
+            }
+        }
+
+        let events = Rc::new(RefCell::new(Vec::new()));
+        let runner = ConfigFailureRunner {
+            events: events.clone(),
+        };
+        let recorded = Rc::new(RefCell::new(Vec::new()));
+        let recorded_callback = recorded.clone();
+        let callback_events = events.clone();
+
+        let error = install_with_package_callback(
+            &[ManagerId::Apt],
+            false,
+            &runner,
+            move |packages| {
+                *recorded_callback.borrow_mut() = packages.to_vec();
+                callback_events
+                    .borrow_mut()
+                    .push("ownership-recorded".into());
+                Ok(())
+            },
+        )
+        .unwrap_err();
+
+        assert!(format!("{error:#}").contains("simulated zram setup failure"));
+        assert_eq!(
+            *recorded.borrow(),
+            vec!["systemd-zram-generator", "nodejs", "npm"]
+        );
+        let events = events.borrow();
+        let recorded_at = events
+            .iter()
+            .position(|event| event == "ownership-recorded")
+            .unwrap();
+        let configure_at = events
+            .iter()
+            .position(|event| event == "sudo -- systemctl daemon-reload")
+            .unwrap();
+        assert!(recorded_at < configure_at);
     }
 
     #[test]
