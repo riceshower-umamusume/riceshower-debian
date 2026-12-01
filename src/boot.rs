@@ -645,3 +645,29 @@ mod tests {
         assert!(validate_efi_mount(&runner, Path::new("/boot/efi")).is_ok());
     }
 }
+
+#[cfg(test)]
+mod architecture_tests {
+    use super::grub_target_for;
+
+    #[test]
+    fn selects_the_native_arm64_efi_target_and_loader() {
+        assert_eq!(
+            grub_target_for("arm64", true).unwrap(),
+            (
+                "arm64-efi",
+                "grub-efi-arm64",
+                "\\EFI\\debian\\grubaa64.efi"
+            )
+        );
+    }
+
+    #[test]
+    fn keeps_amd64_bios_support_and_rejects_unsupported_bios_architectures() {
+        assert_eq!(
+            grub_target_for("amd64", false).unwrap(),
+            ("i386-pc", "grub-pc", "")
+        );
+        assert!(grub_target_for("arm64", false).is_err());
+    }
+}
