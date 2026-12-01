@@ -92,3 +92,51 @@ mod tests {
         assert!(validate_utc_timestamp("not-a-date").is_err());
     }
 }
+
+#[cfg(test)]
+mod selection_tests {
+    use super::{installed_ecosystem_components, selected_profiles};
+    use crate::manifest;
+    use crate::state::{InstalledComponent, State};
+    use std::path::Path;
+
+    #[test]
+    fn updates_only_installed_ecosystem_components_not_private_or_source_tools() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("manifest");
+        let manifest = manifest::load(&root).unwrap();
+        let installed = InstalledComponent {
+            commit: "a".repeat(40),
+            method: "source".to_string(),
+            files: Vec::new(),
+            file_hashes: Default::default(),
+        };
+        let state = State {
+            components: [
+                ("umbriel".to_string(), installed.clone()),
+                ("wlroots".to_string(), installed.clone()),
+                ("gamescope".to_string(), installed),
+            ]
+            .into_iter()
+            .collect(),
+            ..State::default()
+        };
+
+        assert_eq!(
+            installed_ecosystem_components(&state, &manifest),
+            vec!["umbriel".to_string()]
+        );
+    }
+
+    #[test]
+    fn reuses_saved_profiles_and_keeps_legacy_state_compatible() {
+        assert_eq!(
+            selected_profiles(&["base".to_string(), "terminal".to_string()], &[]),
+            vec!["base".to_string(), "terminal".to_string()]
+        );
+        assert_eq!(selected_profiles(&[], &[]), vec!["all".to_string()]);
+        assert_eq!(
+            selected_profiles(&["base".to_string()], &["gaming".to_string()]),
+            vec!["gaming".to_string()]
+        );
+    }
+}
