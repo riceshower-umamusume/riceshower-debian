@@ -21,7 +21,7 @@ pub(super) fn update_plan(
     println!("update plan");
     println!("  distro: {} ({})", distro.name, distro.id);
     println!("  tier: {} (version {})", version.tier, version.id);
-    println!("  pinned components: {}", lock.components.len());
+    println!("  selected components: {}", plan.components.len());
     println!("  latest: {latest}");
 
     if latest {
