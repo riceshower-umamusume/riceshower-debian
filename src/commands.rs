@@ -22,7 +22,6 @@ use uninstall::uninstall_plan;
 use update::update_plan;
 use wizard::wizard;
 
-
 pub(super) fn install_package_managers(
     requested: &[crate::package_managers::ManagerId],
     dry_run: bool,
@@ -35,14 +34,7 @@ pub(super) fn install_package_managers(
         requested,
         dry_run,
         &SystemRunner,
-        |packages| {
-            crate::deploy::record_new_packages(
-                &state_path,
-                packages,
-                &distro.id,
-                &writer,
-            )
-        },
+        |packages| crate::deploy::record_new_packages(&state_path, packages, &distro.id, &writer),
     )
 }
 
