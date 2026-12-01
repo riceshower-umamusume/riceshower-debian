@@ -231,8 +231,6 @@ Cài OpenCode Desktop riêng sau khi clone repo:
 
 Hoặc chọn **OpenCode Desktop** trong bước Optional applications của Wizard. Bản cài tải `.deb` Desktop mới nhất từ endpoint chính thức opencode.ai, kiểm tra package name, version và architecture bằng `dpkg-deb`, rồi dùng APT để xử lý dependencies. Desktop hiện là bản beta theo trang phát hành chính thức.
 
-Các ứng dụng này chỉ được cài khi chọn trong Wizard hoặc gọi `install-app`. OpenCode Desktop tải gói `.deb` chính thức theo kiến trúc amd64/arm64, kiểm tra danh tính và kiến trúc package rồi cài bằng APT; không cài OpenCode CLI.
-
 App catalog engine hiện hỗ trợ các backend APT, Git/source build, Cargo, Flatpak per-user, AppImage có kiểm tra SHA-256 và desktop `.deb` tải từ endpoint HTTPS chính thức với kiểm tra package identity.
 
 ## Cấu hình hệ thống được thay đổi
