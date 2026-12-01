@@ -164,6 +164,13 @@ mod tests {
         assert!(help.contains("Directory containing ecosystem.toml, components/ and distros/"));
         assert!(help.contains("Launch the interactive component/profile/app installation wizard"));
         assert!(help.contains("Install or repair GRUB on the root disk (BIOS or UEFI)"));
-        assert!(help.contains("EFI System Partition mount point used on UEFI"));
+        let mut command = Cli::command();
+        let boot_help = command
+            .find_subcommand_mut("boot")
+            .unwrap()
+            .clone()
+            .render_long_help()
+            .to_string();
+        assert!(boot_help.contains("EFI System Partition mount point used on UEFI"));
     }
 }
