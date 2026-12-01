@@ -478,7 +478,12 @@ fn install_upstream_installer(
         )?;
         let mut args = vec![script_path];
         args.extend(app.installer_args.iter().map(String::as_str));
-        run(runner, "sh", &args, "installing Oh My Pi from upstream source")?;
+        run(
+            runner,
+            "sh",
+            &args,
+            "installing Oh My Pi from upstream source",
+        )?;
         let home = PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?);
         let bun_root = std::env::var_os("BUN_INSTALL")
             .map(PathBuf::from)
