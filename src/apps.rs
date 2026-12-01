@@ -1263,8 +1263,7 @@ mod tests {
                     .collect::<Vec<_>>()
                     .join(" "),
             );
-            let is_app_install =
-                program == "sudo" && args.contains(&"--no-install-recommends");
+            let is_app_install = program == "sudo" && args.contains(&"--no-install-recommends");
             let output = if program == "dpkg-query" {
                 crate::process::CommandOutput {
                     success: false,
