@@ -84,4 +84,19 @@ pub enum Command {
         #[arg(long, default_value = "/boot/efi")]
         efi_dir: PathBuf,
     },
+#[cfg(test)]
+mod tests {
+    use super::Cli;
+    use clap::CommandFactory;
+
+    #[test]
+    fn cli_help_preserves_descriptions_without_doc_comments() {
+        let help = Cli::command().render_long_help().to_string();
+        assert!(help.contains("Directory containing ecosystem.toml, components/ and distros/"));
+        assert!(help.contains("Launch the interactive component/profile/app installation wizard"));
+        assert!(help.contains("Install or repair GRUB on the root disk (BIOS or UEFI)"));
+        assert!(help.contains("EFI System Partition mount point used on UEFI"));
+    }
+}
+
 }
