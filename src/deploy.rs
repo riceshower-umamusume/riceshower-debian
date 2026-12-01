@@ -182,7 +182,8 @@ pub fn save_install_profiles(
     state.profiles.sort();
     state.profiles.dedup();
     let content = toml::to_string_pretty(&state).context("serializing install selection state")?;
-    writer.write_file(state_path, content.as_bytes(), 0o644)
+    writer
+        .write_file(state_path, content.as_bytes(), 0o644)
         .with_context(|| format!("saving selected profiles to {}", state_path.display()))
 }
 
