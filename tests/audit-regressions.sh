@@ -6,8 +6,10 @@ fail() {
     exit 1
 }
 
-grep -Fq 'if [[ -f "$ROOT/Cargo.toml" ]]' install.sh ||
+grep -Fq 'if [[ -n $CARGO && -f "$ROOT/Cargo.toml" ]]' install.sh ||
     fail "release installs must not invoke Cargo when the source manifest is absent"
+grep -Fq 'BINARY="$ROOT/noctalia-setup"' install.sh ||
+    fail "release installer must execute the binary at the archive root"
 grep -Fq 'cp -r profiles dist/' .github/workflows/release.yml ||
     fail "release archive must include profiles/"
 grep -Fq 'cp -r scripts dist/' .github/workflows/release.yml ||
@@ -15,5 +17,14 @@ grep -Fq 'cp -r scripts dist/' .github/workflows/release.yml ||
 if grep -Fq '"libwlroots-0.20-dev",' profiles/gaming.toml; then
     fail "gaming profile requests wlroots 0.20 headers unavailable on Debian 13; this dependency is built privately"
 fi
+if grep -Fq 'manifest.save_lock' src/commands/update.rs; then
+    fail "update must not persist a new lockfile before source deployment succeeds"
+fi
+grep -Fq 'latest,' src/commands.rs ||
+    fail "update command must pass latest mode into the transactional install plan"
+grep -Fq 'gpu_packages_for_devices(&hardware.gpu_devices)' src/commands/install.rs ||
+    fail "install must use driver packages from every detected GPU"
+grep -Fq 'grub_target_for(architecture.stdout.trim(), uefi)' src/boot.rs ||
+    fail "GRUB target must be selected for the detected Debian architecture"
 
 printf 'release and Debian profile regression checks passed\n'
