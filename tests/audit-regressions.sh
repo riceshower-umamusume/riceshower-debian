@@ -6,9 +6,9 @@ fail() {
     exit 1
 }
 
-grep -Fq 'if [[ -n $CARGO && -f "$ROOT/Cargo.toml" ]]' install.sh ||
+grep -Fq "if [[ -n \$CARGO && -f \"\$ROOT/Cargo.toml\" ]]" install.sh ||
     fail "release installs must not invoke Cargo when the source manifest is absent"
-grep -Fq 'BINARY="$ROOT/noctalia-setup"' install.sh ||
+grep -Fq "BINARY=\"\$ROOT/noctalia-setup\"" install.sh ||
     fail "release installer must execute the binary at the archive root"
 grep -Fq 'cp -r profiles dist/' .github/workflows/release.yml ||
     fail "release archive must include profiles/"
