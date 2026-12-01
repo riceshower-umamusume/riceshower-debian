@@ -450,3 +450,23 @@ mod tests {
         assert_eq!(microcode_package(None), None);
     }
 }
+
+    #[test]
+    fn does_not_enable_components_on_disabled_deb822_sources() {
+        let content = "Types: deb\nURIs: https://deb.debian.org/debian\nSuites: sid\nComponents: main\nEnabled: no\n";
+        assert!(add_components(content, &["contrib".to_string()]).is_none());
+        assert!(!contains_debian_archive_source(content));
+    }
+
+    #[test]
+    fn updates_active_deb822_stanza_without_touching_disabled_debian_stanza() {
+        let content = concat!(
+            "Types: deb\nURIs: https://deb.debian.org/debian\n",
+            "Suites: sid\nComponents: main\nEnabled: no\n\n",
+            "Types: deb\nURIs: https://deb.debian.org/debian\n",
+            "Suites: sid-updates\nComponents: main\n"
+        );
+        let updated = add_components(content, &["contrib".to_string()]).unwrap();
+        assert!(updated.contains("Suites: sid\nComponents: main\nEnabled: no\n"));
+        assert!(updated.contains("Suites: sid-updates\nComponents: main contrib"));
+    }
