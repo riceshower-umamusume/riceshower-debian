@@ -308,13 +308,15 @@ pub fn parse_umbriel_outputs(text: &str) -> Vec<Output> {
 
 pub fn display_toml(hardware: &Hardware) -> String {
     let mut result = String::new();
+    let mut horizontal_position = 0_u64;
     for output in &hardware.outputs {
         if let Some(mode) = output.best_mode() {
             result.push_str(&format!(
-                "[output.{}]\nmode = \"{}\"\nposition = [0, 0]\nscale = 1.0\n\n",
+                "[output.{}]\nmode = \"{}\"\nposition = [{horizontal_position}, 0]\nscale = 1.0\n\n",
                 output.connector,
                 mode.label()
             ));
+            horizontal_position += u64::from(mode.width);
         }
     }
     result
