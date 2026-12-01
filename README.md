@@ -602,8 +602,8 @@ Lưu ý: profile chỉ chọn nhóm package/source tools; component Noctalia đ�
 ### Update
 
 - `update`: sử dụng commit SHA đang có trong lockfile, sau đó chạy lại install/deploy.
-- `update --latest`: resolve commit mới từ upstream ref, build và deploy thành công rồi mới ghi lockfile tương ứng.
-- `update --latest --dry-run`: xem commit mới có thể dùng, không ghi lockfile và không cài đặt.
+- `update --latest`: chỉ cập nhật các ecosystem component đã được cài và các profile đã lưu; resolve commit mới, build/deploy thành công rồi mới ghi lockfile tương ứng.
+- `update --latest --dry-run`: xem kế hoạch cập nhật cho component đã cài, không ghi lockfile và không cài đặt.
 
 ### Repair
 
