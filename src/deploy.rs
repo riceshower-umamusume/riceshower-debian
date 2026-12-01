@@ -321,11 +321,7 @@ pub fn deploy_components(
                 None
             };
             if let Some(parent) = state_path.parent() {
-                track_missing_directories(
-                    parent,
-                    &mut applied,
-                    &mut tracked_directories,
-                );
+                track_missing_directories(parent, &mut applied, &mut tracked_directories);
             }
             applied.push(Applied {
                 target: state_path.to_path_buf(),
