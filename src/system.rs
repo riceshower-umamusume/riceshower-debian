@@ -48,6 +48,90 @@ pub fn prepare(
     Ok(extras)
 }
 
+fn write_apt_source_atomically(
+    runner: &dyn Runner,
+    path: &Path,
+    expected: &str,
+    updated: &str,
+) -> Result<()> {
+    let metadata = fs::symlink_metadata(path)
+        .with_context(|| format!("inspecting {}", path.display()))?;
+    if !metadata.file_type().is_file() {
+        anyhow::bail!("refusing to replace non-regular APT source path {}", path.display());
+    }
+    if fs::read_to_string(path)? != expected {
+        anyhow::bail!(
+            "APT source {} changed during preparation; refusing to overwrite it",
+            path.display()
+        );
+    }
+    let parent = path
+        .parent()
+        .context("APT source path has no parent directory")?;
+    let name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .context("APT source path has no UTF-8 filename")?;
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)?
+        .as_nanos();
+    let temporary = parent.join(format!(
+        ".{name}.riceshower-setup-{}-{nonce}.tmp",
+        std::process::id()
+    ));
+    let path_string = path
+        .to_str()
+        .context("APT source path is not valid UTF-8")?;
+    let temporary_string = temporary
+        .to_str()
+        .context("temporary APT source path is not valid UTF-8")?;
+
+    let result = (|| -> Result<()> {
+        let copied = runner.run("cp", &["-a", "--", path_string, temporary_string])?;
+        if !copied.success {
+            anyhow::bail!(
+                "backing up {} for atomic replacement failed: {}",
+                path.display(),
+                copied.stderr.trim()
+            );
+        }
+        let temporary_metadata = fs::symlink_metadata(&temporary)?;
+        if !temporary_metadata.file_type().is_file() {
+            anyhow::bail!(
+                "temporary APT source copy is not a regular file: {}",
+                temporary.display()
+            );
+        }
+        let written = runner.run_with_stdin("tee", &[temporary_string], updated)?;
+        if !written.success {
+            anyhow::bail!(
+                "writing temporary APT source {} failed: {}",
+                temporary.display(),
+                written.stderr.trim()
+            );
+        }
+        if fs::read_to_string(path)? != expected {
+            anyhow::bail!(
+                "APT source {} changed during replacement; refusing to overwrite it",
+                path.display()
+            );
+        }
+        let replaced = runner.run("mv", &["-f", "--", temporary_string, path_string])?;
+        if !replaced.success {
+            anyhow::bail!(
+                "atomically replacing {} failed: {}",
+                path.display(),
+                replaced.stderr.trim()
+            );
+        }
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = runner.run("rm", &["-f", "--", temporary_string]);
+    }
+    result
+}
+
 fn valid_arch(arch: &str) -> bool {
     !arch.is_empty()
         && arch
@@ -105,17 +189,7 @@ fn ensure_components(runner: &dyn Runner, sources: &[String], dry_run: bool) -> 
             continue;
         }
 
-        let path_string = path
-            .to_str()
-            .with_context(|| format!("non-UTF-8 APT source path: {}", path.display()))?;
-        let output = runner.run_with_stdin("tee", &[path_string], &updated)?;
-        if !output.success {
-            anyhow::bail!(
-                "writing {} failed: {}",
-                path.display(),
-                output.stderr.trim()
-            );
-        }
+        write_apt_source_atomically(runner, &path, &content, &updated)?;
         println!(
             "system: enabled apt components {} in {}",
             sources.join(", "),
