@@ -602,6 +602,66 @@ mod tests {
         );
     }
 
+    struct FailingStateWriter;
+
+    impl DeployWriter for FailingStateWriter {
+        fn create_dir(&self, path: &Path, mode: u32) -> Result<()> {
+            DirectWriter.create_dir(path, mode)
+        }
+
+        fn install_file(&self, source: &Path, target: &Path, mode: u32) -> Result<()> {
+            DirectWriter.install_file(source, target, mode)
+        }
+
+        fn symlink(&self, target: &Path, link: &Path) -> Result<()> {
+            DirectWriter.symlink(target, link)
+        }
+
+        fn copy(&self, source: &Path, target: &Path) -> Result<()> {
+            DirectWriter.copy(source, target)
+        }
+
+        fn remove_file(&self, path: &Path) -> Result<()> {
+            DirectWriter.remove_file(path)
+        }
+
+        fn remove_dir(&self, path: &Path) -> Result<()> {
+            DirectWriter.remove_dir(path)
+        }
+
+        fn write_file(&self, path: &Path, _: &[u8], _: u32) -> Result<()> {
+            if let Some(parent) = path.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            bail!("injected state write failure")
+        }
+    }
+
+    #[test]
+    fn rollback_removes_state_directories_created_before_a_failed_state_write() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().join("root");
+        let staging = directory.path().join("staging");
+        let state_parent = directory.path().join("state");
+        let state = state_parent.join("state.toml");
+        fs::create_dir_all(staging.join("usr/local/bin")).unwrap();
+        fs::write(staging.join("usr/local/bin/tool"), "ok").unwrap();
+
+        let result = deploy_components(
+            &root,
+            &[component(&staging)],
+            &[],
+            "debian-sid",
+            &state,
+            &FailingStateWriter,
+            false,
+        );
+
+        assert!(result.is_err());
+        assert!(!root.exists());
+        assert!(!state_parent.exists());
+    }
+
     struct FakePackages;
 
     impl Runner for FakePackages {
