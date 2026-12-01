@@ -359,6 +359,27 @@ fn validate_efi_mount(runner: &dyn Runner, efi_dir: &Path) -> Result<()> {
     Ok(())
 }
 
+fn validate_install_disk(runner: &dyn Runner, disk: &Path) -> Result<()> {
+    let path = disk
+        .to_str()
+        .context("GRUB target disk path is not valid UTF-8")?;
+    if !disk.is_absolute() || !path.starts_with("/dev/") {
+        bail!("--disk must be an absolute block-device path, e.g. /dev/nvme0n1");
+    }
+    let output = runner.run(
+        "lsblk",
+        &["--nodeps", "--noheadings", "--output", "TYPE", "--", path],
+    )?;
+    if !output.success {
+        bail!("lsblk could not inspect GRUB target {path}; pass a whole block device");
+    }
+    let device_type = output.stdout.trim();
+    if device_type != "disk" {
+        bail!("GRUB target {path} must be a whole disk, found device type '{device_type}'");
+    }
+    Ok(())
+}
+
 fn detect_root_disk(runner: &dyn Runner) -> Result<PathBuf> {
     let output = runner.run("findmnt", &["-n", "-o", "SOURCE", "/"])?;
     if !output.success {
