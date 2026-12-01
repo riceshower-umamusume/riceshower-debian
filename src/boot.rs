@@ -356,6 +356,30 @@ fn validate_efi_mount(runner: &dyn Runner, efi_dir: &Path) -> Result<()> {
             fields[1]
         );
     }
+    let partition = runner.run(
+        "lsblk",
+        &[
+            "--nodeps",
+            "--noheadings",
+            "--output",
+            "PARTTYPE",
+            "--",
+            fields[0],
+        ],
+    )?;
+    if !partition.success {
+        bail!(
+            "could not inspect EFI partition type for {}; refusing to install GRUB",
+            fields[0]
+        );
+    }
+    let partition_type = partition.stdout.trim().to_ascii_lowercase();
+    if partition_type != "c12a7328-f81f-11d2-ba4b-00a0c93ec93b" && partition_type != "0xef" {
+        bail!(
+            "{} is FAT but is not marked as an EFI System Partition",
+            fields[0]
+        );
+    }
     Ok(())
 }
 
@@ -525,16 +549,23 @@ mod tests {
     struct FindmntRunner {
         success: bool,
         output: &'static str,
+        partition_type: &'static str,
     }
 
     impl Runner for FindmntRunner {
         fn run(&self, program: &str, args: &[&str]) -> anyhow::Result<CommandOutput> {
-            assert_eq!(program, "findmnt");
-            assert!(args.contains(&"--mountpoint"));
+            let (success, stdout) = match program {
+                "findmnt" => {
+                    assert!(args.contains(&"--mountpoint"));
+                    (self.success, self.output)
+                }
+                "lsblk" => (true, self.partition_type),
+                _ => anyhow::bail!("unexpected command"),
+            };
             Ok(CommandOutput {
-                success: self.success,
-                code: Some(if self.success { 0 } else { 1 }),
-                stdout: self.output.to_string(),
+                success,
+                code: Some(if success { 0 } else { 1 }),
+                stdout: stdout.to_string(),
                 stderr: String::new(),
             })
         }
@@ -549,6 +580,7 @@ mod tests {
         let runner = FindmntRunner {
             success: false,
             output: "",
+            partition_type: "",
         };
         assert!(validate_efi_mount(&runner, Path::new("/boot/efi")).is_err());
     }
@@ -558,6 +590,7 @@ mod tests {
         let runner = FindmntRunner {
             success: true,
             output: "/dev/sda1 ext4",
+            partition_type: "8300",
         };
         assert!(validate_efi_mount(&runner, Path::new("/boot/efi")).is_err());
     }
@@ -607,6 +640,7 @@ mod tests {
         let runner = FindmntRunner {
             success: true,
             output: "/dev/nvme0n1p1 vfat",
+            partition_type: "c12a7328-f81f-11d2-ba4b-00a0c93ec93b",
         };
         assert!(validate_efi_mount(&runner, Path::new("/boot/efi")).is_ok());
     }
