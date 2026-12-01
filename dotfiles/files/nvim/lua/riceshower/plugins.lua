@@ -92,7 +92,7 @@ return {
     dependencies = { "nvim-tree/nvim-web-devicons" },
     opts = {
       winopts = { border = "rounded" },
-      files = { fd_opts = "--color never --type f --hidden --follow --exclude .git" },
+      files = { cmd = "fdfind --color never --type f --hidden --follow --exclude .git" },
     },
   },
   {
