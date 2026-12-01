@@ -758,9 +758,10 @@ mod tests {
         )
         .is_err());
         assert_eq!(fs::read_to_string(source.join("marker")).unwrap(), "source");
+        let fingerprint = build_fingerprint(&component, SYSTEM_PREFIX, &[]);
         assert!(!cache
             .join("staging/umbriel")
-            .join("b".repeat(40))
+            .join(format!("{}-{fingerprint}", "b".repeat(40)))
             .join("usr/local/bin/umbriel")
             .exists());
     }
