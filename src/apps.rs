@@ -421,14 +421,7 @@ fn install_appimage(
         run(
             runner,
             "curl",
-            &[
-                "-fL",
-                "--retry",
-                "3",
-                url,
-                "-o",
-                temporary_path,
-            ],
+            &["-fL", "--retry", "3", url, "-o", temporary_path],
             "downloading AppImage",
         )?;
         let digest = run(
