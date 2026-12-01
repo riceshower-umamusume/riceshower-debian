@@ -33,6 +33,11 @@ pub(super) fn uninstall_plan(distro: &DistroManifest, dry_run: bool, purge: bool
             "this installation predates package ownership tracking; refusing automatic purge because the saved package list may include packages that were already installed. Run uninstall without --purge, review the package list, then remove packages manually if desired"
         );
     }
+    let greeter_files = saved
+        .components
+        .get("noctalia-greeter")
+        .map(|component| component.files.clone())
+        .unwrap_or_default();
     let files: Vec<(String, Option<String>)> = saved
         .components
         .values()
@@ -70,7 +75,7 @@ pub(super) fn uninstall_plan(distro: &DistroManifest, dry_run: bool, purge: bool
             file
         );
     }
-    if saved.components.contains_key("noctalia-greeter") {
+    if saved.components.contains_key("noctalia-greeter") || crate::greetd::has_install_state() {
         println!("  greeter rollback: restore prior display manager and greetd files");
     }
     if dry_run {
@@ -79,10 +84,21 @@ pub(super) fn uninstall_plan(distro: &DistroManifest, dry_run: bool, purge: bool
     }
 
     let sudo = SudoRunner::new(SystemRunner);
-    let greeter_preserved = crate::greetd::unconfigure(&sudo)?;
+    let greeter_preserved = if saved.components.contains_key("noctalia-greeter")
+        || crate::greetd::has_install_state()
+    {
+        crate::greetd::unconfigure(&sudo)?
+    } else {
+        false
+    };
     let mut failures = Vec::new();
     let mut preserved = greeter_preserved;
     for (file, expected) in files {
+        if greeter_preserved && greeter_files.contains(&file) {
+            println!("  preserve greeter session file because its config was modified -> {file}");
+            preserved = true;
+            continue;
+        }
         let path = Path::new(&file);
         let metadata = match fs::symlink_metadata(path) {
             Ok(metadata) => metadata,
