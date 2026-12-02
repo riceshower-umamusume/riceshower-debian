@@ -28,8 +28,8 @@ PY
 
 for shell_config in "$root/dotfiles/files/shell/bashrc" "$root/dotfiles/files/shell/zshrc"; do
     grep -Fq 'function y()' "$shell_config"
-    grep -Fq 'command yazi "$@" --cwd-file="$tmp"' "$shell_config"
-    grep -Fq 'builtin cd -- "$cwd"' "$shell_config"
+    grep -Fq "command yazi \"\$@\" --cwd-file=\"\$tmp\"" "$shell_config"
+    grep -Fq "builtin cd -- \"\$cwd\"" "$shell_config"
 done
 
 plugins="$root/dotfiles/files/nvim/lua/riceshower/plugins.lua"
