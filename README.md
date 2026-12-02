@@ -241,7 +241,7 @@ Hoặc chọn **OpenCode Desktop** trong bước Optional applications của Wiz
 
 Có thể cài riêng hai developer CLI bằng `./install.sh install-app gh-cli` và `./install.sh install-app cloudflare-cli`, hoặc chọn trong bước Optional applications của Wizard. `gh` dùng package Debian; Cloudflare `cf` dùng Node.js ≥22 và cài user-local, không chạy lệnh đăng nhập hay ghi token.
 
-App catalog engine hiện hỗ trợ các backend APT, Git/source build, Cargo, Flatpak per-user, AppImage có kiểm tra SHA-256 và desktop `.deb` tải từ endpoint HTTPS chính thức với kiểm tra package identity. Backend npm global cài package trong `~/.local` và xác minh executable sau cài đặt.
+App catalog engine hiện hỗ trợ APT, Git/source build có cache, Cargo, Flatpak per-user, AppImage có SHA-256, AppImage latest có kiểm tra ELF/architecture, upstream installer được allowlist và desktop `.deb` kiểm tra package identity. Backend npm global cài package trong `~/.local` và xác minh executable sau cài đặt. Wizard mặc định build ecosystem từ upstream `main` mới nhất (nightly); lệnh CLI có thể bật bằng `--latest`.
 
 ### Oh My Pi + Orca
 
@@ -249,7 +249,7 @@ Chọn cả **Oh My Pi** và **Orca Desktop** trong bước Optional application
 
 - Oh My Pi được cài từ source upstream can1357/oh-my-pi nhánh main qua installer chính thức. Installer tự bootstrap Bun nếu thiếu, yêu cầu Bun ≥1.4.4, build native modules và cài lệnh omp trong user space. Sau cài đặt, installer xác minh bằng omp --version.
 - Orca được cài dưới dạng AppImage chính thức vào ~/.local/opt/noctalia-apps/orca.AppImage; installer xác minh ELF payload, đặt quyền thực thi và tạo desktop entry tại ~/.local/share/applications/orca.desktop. AppImage được chọn vì Orca tự cập nhật trên Linux; gói .deb không tự cập nhật.
-- Orca chính thức liệt kê Oh My Pi là một agent được hỗ trợ. Sau khi cả hai cài xong, mở Orca và chọn **oh-my-pi** trong agent picker. Không cần cài thêm adapter hoặc sửa cấu hình agent nội bộ của Orca.
+- Orca chính thức liệt kê cả Hermes Agent và Oh My Pi là các agent được hỗ trợ. Sau khi cài CLI tương ứng và Orca, mở Orca rồi chọn **Hermes Agent** hoặc **oh-my-pi** trong agent picker. Không cần cài thêm adapter hoặc sửa cấu hình agent nội bộ của Orca.
 - Orca dùng tên lệnh orca-ide cho CLI trên Linux để tránh xung đột với GNOME Orca screen reader. Installer chỉ thêm desktop app, không chiếm lệnh orca.
 - Cài riêng hoặc xem trước:
 
