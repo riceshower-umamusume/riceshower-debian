@@ -239,9 +239,43 @@ pub fn deploy_components(
     writer: &dyn DeployWriter,
     dry_run: bool,
 ) -> Result<()> {
+    deploy_components_with_metadata(
+        root,
+        components,
+        Some(packages),
+        Some(distro),
+        state_path,
+        writer,
+        dry_run,
+    )
+}
+
+pub fn deploy_components_preserving_host_state(
+    root: &Path,
+    components: &[DeployComponent],
+    state_path: &Path,
+    writer: &dyn DeployWriter,
+    dry_run: bool,
+) -> Result<()> {
+    deploy_components_with_metadata(root, components, None, None, state_path, writer, dry_run)
+}
+
+fn deploy_components_with_metadata(
+    root: &Path,
+    components: &[DeployComponent],
+    packages: Option<&[String]>,
+    distro: Option<&str>,
+    state_path: &Path,
+    writer: &dyn DeployWriter,
+    dry_run: bool,
+) -> Result<()> {
     let mut state = state::load(state_path)?.unwrap_or_default();
-    state.distro = distro.to_string();
-    state.packages = packages.to_vec();
+    if let Some(distro) = distro {
+        state.distro = distro.to_string();
+    }
+    if let Some(packages) = packages {
+        state.packages = packages.to_vec();
+    }
     let timestamp = timestamp()?;
     let backup_root = state_path
         .parent()
@@ -422,24 +456,6 @@ pub fn deploy_components(
             }
         }
     }
-}
-
-pub fn deploy_components_preserving_host_state(
-    root: &Path,
-    components: &[DeployComponent],
-    state_path: &Path,
-    writer: &dyn DeployWriter,
-    dry_run: bool,
-) -> Result<()> {
-    deploy_components(
-        root,
-        components,
-        &[],
-        "private",
-        state_path,
-        writer,
-        dry_run,
-    )
 }
 
 fn track_missing_directories(
