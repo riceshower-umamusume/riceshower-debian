@@ -80,3 +80,33 @@ GitHub Actions run [#46672612975](https://github.com/riceshower-umamusume/ricesh
 - No TUI screenshot was captured from a real interactive console. CI validates the TUI-related Rust logic but does not render the interactive wizard for visual inspection.
 
 The latest green CI is a good gate for a first fresh Debian Sid installation test, not proof that every hardware-specific boot, graphics, VPN or service path has already been accepted on a physical machine.
+
+## Follow-up audit — 2026-12-02
+
+Repository: `riceshower-umamusume/riceshower-debian`, branch `main`.
+
+### Agent application integrations
+
+- **Hermes Agent CLI** and **Hermes Agent Desktop** are separate optional catalog entries. Both use the official NousResearch installer on upstream `main`; Hermes' Bash installer is executed with Bash, not `sh`. Desktop uses `--include-desktop`, verifies the Linux unpacked Electron executable under the Hermes source checkout, and launches through `hermes desktop`. The installer output is not described as an AppImage. Existing `~/.hermes` user data is preserved.
+- **Google Research Harness²** is integrated as a CLI, not mislabeled as a GUI. It is built from a pinned upstream source commit and uses uv-managed Python 3.12. Benchmark datasets, Google Cloud credentials, Docker and benchmark-specific setup remain opt-in.
+- **Orca Desktop** continues to use the official architecture-aware Linux AppImage updater. Its upstream agent list includes Hermes Agent and Oh My Pi; the catalog documents selecting the installed CLI in Orca's agent picker.
+- **DeepSeek Harness Desktop** is pinned to an upstream source commit. The installer checks the upstream Node engine range, installs pinned pnpm 11.28.5 through npm/npx, builds the workspace artifacts and Electron shell, and launches the prepared desktop with `start:desktop`. Upstream does not publish an official Linux release package target, so this is documented as a source-built Linux development desktop rather than a production package.
+
+### Source build and nightly behavior
+
+- Source app checkouts now use shallow partial Git clones. Existing clean checkouts are updated to the pinned commit without deleting untracked dependency/build caches; tracked modifications and unexpected remotes stop the install instead of being overwritten.
+- Build recipes are keyed by SHA-256 over the app ID, source URL, commit and ordered build commands. A matching fingerprint skips expensive build steps; install recipes still run to repair launchers/registration. The regression test covers first build, cache hit, and rebuild after a recipe change.
+- The interactive Wizard now defaults the Noctalia ecosystem to latest upstream `main` (nightly). The explicit CLI option remains `--latest`; lock-based installs remain available through the non-latest CLI path.
+
+### Test-first and CI evidence
+
+- Agent integration contract tests were added before the manifests/backend changes. CI first failed on the missing `hermes-agent` manifest, then passed after implementation.
+- The source-build cache regression test was added before the cache implementation; CI failed because the cache helper did not exist, then passed after implementation.
+- GitHub Actions run [#957](https://github.com/riceshower-umamusume/riceshower-debian/actions/runs/46891019321), commit `ed1428dd0434017d55431d2328f3a8fbe78a94ee`, completed successfully:
+  - Rust: `cargo fmt`, all-target check, Clippy with warnings denied, all tests, release build.
+  - Shell: app integration contracts, ShellCheck, DNS monitor/egress tests, OpenCode Desktop contract, Neovim config checks and TwinDesk dry-run.
+  - Debian 13, Testing and Sid: full Rust validation/build and installer/app catalog dry-runs, including Hermes CLI/Desktop, Harness², Orca and DeepSeek Harness Desktop.
+
+### Acceptance limits
+
+CI validates manifest parsing, dry-run plans, backend contracts and the Rust source-cache behavior. It does **not** install or compile the Hermes, Harness², Orca or DeepSeek apps on a physical Debian workstation. Their first real source builds, Electron launches, provider authentication and GUI integration remain to be smoke-tested on the target machine. GPU vendor detection, greetd login/reboot, GRUB BIOS/UEFI, zram after reboot, and strict DNS egress on VPN/split-DNS also remain hardware/VM acceptance items. No interactive TUI screenshot was captured in this run.
