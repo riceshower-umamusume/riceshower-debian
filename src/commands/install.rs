@@ -340,7 +340,8 @@ pub(super) fn install_plan(
             })();
             if let Err(error) = result {
                 if tool.required {
-                    return Err(error).with_context(|| format!("required source tool '{id}' failed"));
+                    return Err(error)
+                        .with_context(|| format!("required source tool '{id}' failed"));
                 }
                 eprintln!("warning: source tool {id} failed; keeping the apt package: {error:#}");
             }
