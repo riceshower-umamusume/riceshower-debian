@@ -11,7 +11,6 @@ root = pathlib.Path(sys.argv[1])
 profile = tomllib.loads((root / "profiles/terminal.toml").read_text())
 tools = set(profile.get("source_tools", []))
 assert "yazi" in tools, "terminal profile is missing the Yazi source tool"
-assert "kitty" in profile["packages"], "the configured Kitty terminal must be installed"
 assert {"file", "ffmpeg", "7zip", "jq", "poppler-utils", "xdg-utils"} <= set(profile["packages"])
 
 manifest = tomllib.loads((root / "manifest/tools/yazi.toml").read_text())
@@ -39,7 +38,7 @@ assert yazi["opener"]["edit"][0]["run"] == "$EDITOR %s"
 assert yazi["open"]["prepend_rules"][0]["mime"] == "text/*"
 
 luciole = tomllib.loads((root / "dotfiles/files/luciole/config.toml").read_text())
-assert luciole["browser"]["terminal_command"] == "kitty", "Luciole terminal actions must use the configured Kitty terminal"
+assert luciole["browser"]["terminal_command"] == "", "Luciole must auto-discover the user-selected terminal"
 
 mimeapps = (root / "dotfiles/files/mimeapps.list").read_text()
 assert "inode/directory=dev.noctalia.luciole.desktop;" in mimeapps
@@ -50,8 +49,9 @@ assert "Exec=nvim %F" in desktop
 assert "Terminal=true" in desktop
 
 environment = (root / "dotfiles/files/environment.d/10-editor.conf").read_text()
-for setting in ("EDITOR=nvim", "VISUAL=nvim", "SUDO_EDITOR=nvim", "TERMINAL=kitty"):
+for setting in ("EDITOR=nvim", "VISUAL=nvim", "SUDO_EDITOR=nvim"):
     assert setting in environment, f"systemd user environment missing {setting}"
+assert "TERMINAL=" not in environment, "terminal emulator must remain user-controlled"
 
 nvim_plugins = (root / "dotfiles/files/nvim/lua/riceshower/plugins.lua").read_text()
 assert nvim_plugins.count('"mikavilpas/yazi.nvim"') == 1, "Yazi Neovim plugin must be declared exactly once"
