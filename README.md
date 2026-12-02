@@ -126,6 +126,7 @@ Cấu hình mặc định trong `dotfiles/files/umbriel/config.toml` kết hợp
 | `Super + Shift + ,` | Noctalia Settings |
 | `Super + V` | Clipboard history |
 | `Super + Shift + W` | Wallpaper picker |
+| `Super + Shift + L` | Khóa màn hình Noctalia |
 | `Print` | Chụp vùng màn hình |
 | `Super + Shift + A` | Chụp màn hình và mở annotation editor |
 | `Super + Ctrl + A` | Annotation overlay trực tiếp |
