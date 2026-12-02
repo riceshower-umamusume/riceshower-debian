@@ -1194,7 +1194,16 @@ fn install_source(app: &AppManifest, dry_run: bool, runner: &dyn Runner) -> Resu
         run(
             runner,
             "git",
-            &["-C", root_text, "fetch", "--depth", "1", "origin", commit],
+            &[
+                "-C",
+                root_text,
+                "fetch",
+                "--filter=blob:none",
+                "--depth",
+                "1",
+                "origin",
+                commit,
+            ],
             "refreshing cached source commit",
         )?;
         run(
@@ -1215,6 +1224,9 @@ fn install_source(app: &AppManifest, dry_run: bool, runner: &dyn Runner) -> Resu
             "git",
             &[
                 "clone",
+                "--filter=blob:none",
+                "--depth",
+                "1",
                 "--no-checkout",
                 url,
                 root.to_str().context("invalid source path")?,
