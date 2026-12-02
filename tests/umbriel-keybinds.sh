@@ -24,6 +24,7 @@ expected = {
     "Mod+Shift+Comma": "spawn noctalia msg settings-toggle",
     "Mod+V": "spawn noctalia msg panel-toggle clipboard",
     "Mod+Shift+W": "spawn noctalia msg panel-toggle wallpaper",
+    "Mod+Shift+L": "spawn noctalia msg session lock",
     "Mod+Shift+A": "spawn noctalia msg screenshot-annotate",
     "Mod+Ctrl+A": "spawn noctalia msg annotate",
     "Print": "spawn noctalia msg screenshot-region",
