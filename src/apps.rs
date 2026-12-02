@@ -1332,8 +1332,7 @@ fn replace_staged_files_transactionally(files: &[(&Path, &Path)]) -> Result<()> 
     }
 
     let mut failure = None;
-    for index in 0..prepared.len() {
-        let (_, destination, temporary, backup, had_destination, installed) = &mut prepared[index];
+    for (_, destination, temporary, backup, had_destination, installed) in &mut prepared {
         match fs::symlink_metadata(&*destination) {
             Ok(_) => {
                 if let Err(error) = fs::rename(&*destination, &*backup) {
