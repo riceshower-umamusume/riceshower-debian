@@ -24,7 +24,11 @@ apt_key_file = "keys/example-apt.gpg"
 Use `packages_by_arch` when package names differ by architecture; otherwise
 `packages` is used. The installer replaces an `arch=amd64` qualifier in
 `apt_source` with the detected architecture. Key files must be inside the app
-catalog directory and are installed into `/etc/apt/keyrings`.
+catalog directory and are installed into `/etc/apt/keyrings`. A manifest may
+instead provide `apt_key_url` and `apt_key_fingerprint`; the installer accepts
+HTTPS only, downloads to a temporary file, checks the full OpenPGP fingerprint
+with GnuPG, and only then installs the key. ASCII-armored remote keys are stored
+with an `.asc` extension. Do not configure both key mechanisms for one app.
 
 ## Git source build
 
@@ -157,8 +161,8 @@ does not install or write state. Successful installs are recorded in
 detected architecture, and install timestamp. This state is separate from the
 system component state.
 
-The app catalog contains Brave Origin Nightly and Fcitx5 Lotus, the optional
-GitHub CLI and Cloudflare `cf` CLI, and OpenCode Desktop. Additional
+The app catalog contains Brave Origin Nightly, official Mozilla Firefox Nightly,
+and Fcitx5 Lotus, the optional GitHub CLI and Cloudflare `cf` CLI, and OpenCode Desktop. Additional
 backend-specific apps are added by committing reviewed TOML manifests. The
 installer does not infer arbitrary build commands or download unverified
 AppImages.
@@ -176,6 +180,7 @@ Selecting one app does not silently select another.
 | `harness2` | `google-research/harness2` | Pinned source checkout, uv-managed Python 3.12, Harness² CLI |
 | `orca` | `stablyai/orca` | Official Linux AppImage, self-updating |
 | `deepseek-harness-desktop` | `deepseek-ai/deepseek-harness` | Pinned source checkout and user-local Electron launcher |
+| `firefox-nightly` | Mozilla Firefox Nightly | Official Mozilla APT repository, fingerprint-verified signing key, auto-updates via APT |
 
 Example:
 
