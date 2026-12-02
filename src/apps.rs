@@ -490,8 +490,10 @@ fn install_apt(
             )?;
 
             let list_path = format!("/etc/apt/sources.list.d/noctalia-{}.list", app.id);
-            let key_path = (key_source.is_some() || app.apt_key_url.is_some())
-                .then(|| format!("/etc/apt/keyrings/{}.gpg", app.id));
+            let key_path = (key_source.is_some() || app.apt_key_url.is_some()).then(|| {
+                let extension = if app.apt_key_url.is_some() { "asc" } else { "gpg" };
+                format!("/etc/apt/keyrings/{}.{}", app.id, extension)
+            });
             source_backup = Some(backup_apt_sources(
                 runner,
                 &app.id,
