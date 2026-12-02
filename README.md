@@ -601,6 +601,31 @@ Nếu một bước cấu hình sau APT thất bại, package đã cài vẫn đ
 tiếp tục an toàn; RiceShower không tự purge dependency để giả lập rollback vì có
 thể gỡ nhầm package mà ứng dụng khác đang dùng.
 
+## Yazi — terminal file browser tích hợp Neovim
+
+Profile `terminal` build **Yazi từ source** tại commit đã pin trong
+`manifest/tools/yazi.toml`, gồm cả binary `yazi` và CLI `ya`. Hai package
+được build trong cùng một Cargo workspace và dùng chung build cache để tránh
+compile lặp lại dependency.
+
+- Trong terminal, chạy `y` để mở Yazi; khi thoát bằng `q`, shell tự chuyển
+  sang thư mục cuối cùng. Dùng `Q` trong Yazi nếu muốn thoát mà không đổi thư mục.
+- Trong Neovim, nhấn `Space e` để mở Yazi tại file hiện tại, hoặc `Space E`
+  để mở tại working directory. Chọn file trong Yazi sẽ mở file đó trong Neovim;
+  việc đổi tên/di chuyển/xóa file được đồng bộ với buffer và LSP bởi `yazi.nvim`.
+- `Space e o` vẫn mở Oil như lựa chọn phụ.
+- Yazi dùng Neovim làm editor cho file text và `xdg-open` cho loại file khác.
+
+Yazi config bật file ẩn, sắp xếp thư mục trước và hiển thị kích thước. Profile
+terminal bổ sung helper preview: `file`, `ffmpeg`, `7zip`, `jq`,
+`poppler-utils` và `xdg-utils`; `fd`, `ripgrep`, `fzf`, `zoxide` đã có
+trong terminal combo. Preview video/PDF/archive cần các helper này; preview ảnh
+inline còn phụ thuộc khả năng của terminal emulator.
+
+Sau khi cập nhật repo, chạy `./install.sh config` để áp dụng shell, Neovim và
+Yazi dotfiles. Khởi động lại shell hoặc source file cấu hình; Neovim sẽ tự tải
+plugin qua lazy.nvim khi mở lần đầu.
+
 ## Các lệnh
 
 Tất cả lệnh đều có thể nhận `--dry-run` ở cấp global để xem kế hoạch mà không thực hiện thay đổi được hỗ trợ bởi lệnh đó.
