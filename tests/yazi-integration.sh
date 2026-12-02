@@ -2,6 +2,7 @@
 set -eu
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 python3 - "$root" <<'PY'
+import collections
 import pathlib
 import sys
 import tomllib
@@ -20,22 +21,53 @@ assert set(manifest["artifacts"]) == {"bin/yazi", "bin/ya"}
 assert len(manifest["ref"]) == 40
 
 dotfiles = tomllib.loads((root / "dotfiles/manifest.toml").read_text())
+ids = [item["id"] for item in dotfiles["files"]]
+targets = [item["target"] for item in dotfiles["files"]]
+assert len(ids) == len(set(ids)), "dotfiles manifest contains duplicate IDs"
+assert len(targets) == len(set(targets)), "dotfiles manifest deploys duplicate targets"
 assert any(
     item["source"] == "yazi/yazi.toml"
     and item["target"] == ".config/yazi/yazi.toml"
     for item in dotfiles["files"]
 ), "Yazi config is not managed by the dotfiles manifest"
+
 yazi = tomllib.loads((root / "dotfiles/files/yazi/yazi.toml").read_text())
 assert yazi["mgr"]["show_hidden"] is True
 assert yazi["opener"]["edit"][0]["run"] == "$EDITOR %s"
 assert yazi["open"]["prepend_rules"][0]["mime"] == "text/*"
+
+luciole = tomllib.loads((root / "dotfiles/files/luciole/config.toml").read_text())
+assert luciole["browser"]["terminal_command"] == "kitty", "Luciole terminal actions must use the configured Kitty terminal"
+
+mimeapps = (root / "dotfiles/files/mimeapps.list").read_text()
+assert "inode/directory=dev.noctalia.luciole.desktop;" in mimeapps
+assert "text/plain=riceshower-neovim.desktop;" in mimeapps
+assert "application/json=riceshower-neovim.desktop;" in mimeapps
+desktop = (root / "dotfiles/files/applications/riceshower-neovim.desktop").read_text()
+assert "Exec=nvim %F" in desktop
+assert "Terminal=true" in desktop
+
+environment = (root / "dotfiles/files/environment.d/10-editor.conf").read_text()
+for setting in ("EDITOR=nvim", "VISUAL=nvim", "SUDO_EDITOR=nvim", "TERMINAL=kitty"):
+    assert setting in environment, f"systemd user environment missing {setting}"
+
+nvim_plugins = (root / "dotfiles/files/nvim/lua/riceshower/plugins.lua").read_text()
+assert nvim_plugins.count('"mikavilpas/yazi.nvim"') == 1, "Yazi Neovim plugin must be declared exactly once"
+assert "open_for_directories = true" in nvim_plugins
+assert "change_neovim_cwd_on_close = true" in nvim_plugins
+assert "Yazi cwd" in nvim_plugins
+
+mime_manifest = [item for item in dotfiles["files"] if item["target"] == ".config/mimeapps.list"]
+assert len(mime_manifest) == 1, "system MIME defaults must be managed exactly once"
 PY
 
 for shell_config in "$root/dotfiles/files/shell/bashrc" "$root/dotfiles/files/shell/zshrc"; do
-    grep -Fq 'function y()' "$shell_config"
+    test "$(grep -Fc 'function y()' "$shell_config")" -eq 1
+    test "$(grep -Fc 'export EDITOR=nvim' "$shell_config")" -eq 1
+    test "$(grep -Fc 'export VISUAL=nvim' "$shell_config")" -eq 1
     grep -Fq "command yazi \"\$@\" --cwd-file=\"\$tmp\"" "$shell_config"
     grep -Fq "builtin cd -- \"\$cwd\"" "$shell_config"
-    grep -Fq "return \"\$status\"" "$shell_config"
+    grep -Fq 'return "$status"' "$shell_config"
 done
 
 plugins="$root/dotfiles/files/nvim/lua/riceshower/plugins.lua"
@@ -46,4 +78,4 @@ grep -Fq 'change_neovim_cwd_on_close = true' "$plugins"
 grep -Fq 'Yazi cwd' "$plugins"
 grep -Fq '<leader>eo' "$keymaps"
 
-printf '%s\n' "Yazi terminal, shell and Neovim integration contract passed"
+printf '%s\n' "Yazi terminal, system editor, Luciole and Neovim integration contract passed"
