@@ -192,6 +192,24 @@ return {
     end,
   },
   {
+    "mikavilpas/yazi.nvim",
+    version = "*",
+    event = "VeryLazy",
+    dependencies = { { "nvim-lua/plenary.nvim", lazy = true } },
+    keys = {
+      { "<leader>e", "<cmd>Yazi<cr>", desc = "Open Yazi at current file" },
+      { "<leader>E", "<cmd>Yazi cwd<cr>", desc = "Open Yazi at working directory" },
+    },
+    opts = {
+      open_for_directories = true,
+      open_multiple_tabs = true,
+      change_neovim_cwd_on_close = true,
+    },
+    init = function()
+      vim.g.loaded_netrwPlugin = 1
+    end,
+  },
+  {
     "stevearc/oil.nvim",
     dependencies = { "nvim-tree/nvim-web-devicons" },
     opts = { view_options = { show_hidden = true } },
