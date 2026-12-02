@@ -485,7 +485,7 @@ fn install_apt(
         if let Some(source) = &app.apt_source {
             run_sudo(
                 runner,
-                &["apt-get", "install", "-y", "gpg", "ca-certificates"],
+                &["apt-get", "install", "-y", "gpg", "ca-certificates", "curl"],
                 "installing APT prerequisites",
             )?;
 
