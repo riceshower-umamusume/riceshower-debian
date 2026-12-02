@@ -809,7 +809,7 @@ fn verification_program(
                 .context("non-UTF8 omp executable path")?
                 .to_string();
         }
-    } else if app.id.starts_with("hermes-") {
+    } else if app.id.starts_with("hermes-") && program == "hermes" {
         let candidate = home.join(".local/bin/hermes");
         if candidate.is_file() {
             program = candidate
