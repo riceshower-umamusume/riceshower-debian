@@ -634,6 +634,7 @@ pub(super) fn wizard(
     println!("Greeter: {}", if greeter { "yes" } else { "no" });
     println!("Optional apps: {app_summary}");
     println!("Developer toolchain: Node.js + npm + pnpm (base install)");
+    println!("Upstream channel: latest upstream main (nightly source builds)");
     println!(
         "Package managers: {}",
         package_managers
@@ -655,7 +656,7 @@ pub(super) fn wizard(
         requested: &components,
         profiles: &profiles,
         no_greeter: !greeter,
-        latest: false,
+        latest: true,
         yes: true,
         cloudflare_dns,
         zapret2,
