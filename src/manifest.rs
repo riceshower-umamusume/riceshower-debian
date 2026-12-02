@@ -26,6 +26,8 @@ pub struct ComponentManifest {
     pub version_source: Option<String>,
     pub build_system: String,
     #[serde(default)]
+    pub cargo_packages: Vec<String>,
+    #[serde(default)]
     pub cxx_standard: Option<u8>,
     #[serde(default)]
     pub build_options: Vec<String>,
