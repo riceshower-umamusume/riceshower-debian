@@ -56,9 +56,24 @@ source = "yazi/yazi.toml"
 target = ".config/yazi/yazi.toml"
 
 [[files]]
-id = "yazi-config"
-source = "yazi/yazi.toml"
-target = ".config/yazi/yazi.toml"
+id = "editor-environment"
+source = "environment.d/10-editor.conf"
+target = ".config/environment.d/10-editor.conf"
+
+[[files]]
+id = "luciole-config"
+source = "luciole/config.toml"
+target = ".config/luciole/config.toml"
+
+[[files]]
+id = "neovim-desktop-entry"
+source = "applications/riceshower-neovim.desktop"
+target = ".local/share/applications/riceshower-neovim.desktop"
+
+[[files]]
+id = "mime-defaults"
+source = "mimeapps.list"
+target = ".config/mimeapps.list"
 
 [[files]]
 id = "gaming-environment"
