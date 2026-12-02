@@ -1643,4 +1643,66 @@ mod tests {
         assert!(error.to_string().contains("APT key file does not exist"));
         assert!(runner.calls.borrow().is_empty());
     }
+
+    #[test]
+    fn paired_appimage_install_restores_previous_files_when_desktop_commit_fails() {
+        let directory = tempfile::tempdir().unwrap();
+        let staged_image = directory.path().join("orca.new.AppImage");
+        let missing_desktop = directory.path().join("orca.new.desktop");
+        let installed_image = directory.path().join("orca.AppImage");
+        let installed_desktop = directory.path().join("orca.desktop");
+
+        fs::write(&staged_image, b"new image").unwrap();
+        fs::write(&installed_image, b"old image").unwrap();
+        fs::write(&installed_desktop, b"old desktop").unwrap();
+
+        let error = replace_staged_files_transactionally(&[
+            (staged_image.as_path(), installed_image.as_path()),
+            (missing_desktop.as_path(), installed_desktop.as_path()),
+        ])
+        .unwrap_err();
+
+        assert!(format!("{error:#}").contains("orca.new.desktop"));
+        assert_eq!(fs::read(&installed_image).unwrap(), b"old image");
+        assert_eq!(fs::read(&installed_desktop).unwrap(), b"old desktop");
+        assert!(!staged_image.exists());
+        assert!(!directory
+            .path()
+            .read_dir()
+            .unwrap()
+            .filter_map(Result::ok)
+            .any(|entry| entry.file_name().to_string_lossy().contains("riceshower-backup")));
+    }
+
+    #[test]
+    fn paired_appimage_install_replaces_both_files_and_removes_backups() {
+        let directory = tempfile::tempdir().unwrap();
+        let staged_image = directory.path().join("orca.new.AppImage");
+        let staged_desktop = directory.path().join("orca.new.desktop");
+        let installed_image = directory.path().join("orca.AppImage");
+        let installed_desktop = directory.path().join("orca.desktop");
+
+        fs::write(&staged_image, b"new image").unwrap();
+        fs::write(&staged_desktop, b"new desktop").unwrap();
+        fs::write(&installed_image, b"old image").unwrap();
+        fs::write(&installed_desktop, b"old desktop").unwrap();
+
+        replace_staged_files_transactionally(&[
+            (staged_image.as_path(), installed_image.as_path()),
+            (staged_desktop.as_path(), installed_desktop.as_path()),
+        ])
+        .unwrap();
+
+        assert_eq!(fs::read(&installed_image).unwrap(), b"new image");
+        assert_eq!(fs::read(&installed_desktop).unwrap(), b"new desktop");
+        assert!(!staged_image.exists());
+        assert!(!staged_desktop.exists());
+        assert!(!directory
+            .path()
+            .read_dir()
+            .unwrap()
+            .filter_map(Result::ok)
+            .any(|entry| entry.file_name().to_string_lossy().contains("riceshower-backup")));
+    }
+
 }
