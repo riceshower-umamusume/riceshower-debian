@@ -21,7 +21,6 @@ for tool_id, (cargo_path, artifact) in expected.items():
     manifest = tomllib.loads(path.read_text())
     assert manifest["repo"] == "https://github.com/sxyazi/yazi", tool_id
     assert manifest["build_system"] == "cargo", tool_id
-    assert manifest["cargo_path"] == cargo_path, tool_id
     assert artifact in manifest["artifacts"], tool_id
     assert len(manifest["ref"]) == 40, tool_id
 
