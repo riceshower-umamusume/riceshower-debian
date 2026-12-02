@@ -22,6 +22,10 @@ pub struct AppManifest {
     #[serde(default)]
     pub apt_key_file: Option<String>,
     #[serde(default)]
+    pub apt_key_url: Option<String>,
+    #[serde(default)]
+    pub apt_key_fingerprint: Option<String>,
+    #[serde(default)]
     pub source_url: Option<String>,
     #[serde(default)]
     pub git_ref: Option<String>,
@@ -448,6 +452,12 @@ fn install_apt(
         return Ok("apt-managed".into());
     }
 
+    if app.apt_key_file.is_some() && app.apt_key_url.is_some() {
+        bail!("app '{}' cannot set both apt_key_file and apt_key_url", app.id);
+    }
+    if app.apt_key_url.is_some() && app.apt_key_fingerprint.is_none() {
+        bail!("app '{}' requires apt_key_fingerprint with apt_key_url", app.id);
+    }
     let key_source = if app.apt_source.is_some() {
         app.apt_key_file
             .as_ref()
@@ -480,9 +490,8 @@ fn install_apt(
             )?;
 
             let list_path = format!("/etc/apt/sources.list.d/noctalia-{}.list", app.id);
-            let key_path = key_source
-                .as_ref()
-                .map(|_| format!("/etc/apt/keyrings/{}.gpg", app.id));
+            let key_path = (key_source.is_some() || app.apt_key_url.is_some())
+                .then(|| format!("/etc/apt/keyrings/{}.gpg", app.id));
             source_backup = Some(backup_apt_sources(
                 runner,
                 &app.id,
@@ -490,21 +499,57 @@ fn install_apt(
                 key_path.as_deref(),
             )?);
 
-            if let Some(key_file) = &key_source {
+            if key_source.is_some() || app.apt_key_url.is_some() {
                 run_sudo(
                     runner,
                     &["install", "-d", "-m", "0755", "/etc/apt/keyrings"],
                     "creating APT keyring directory",
                 )?;
-                let source_path = key_file.to_str().context("non-UTF8 APT key path")?;
                 let destination = key_path
                     .as_deref()
                     .context("APT key destination is missing")?;
-                run_sudo(
-                    runner,
-                    &["install", "-m", "0644", source_path, destination],
-                    "installing APT signing key",
-                )?;
+                if let Some(key_file) = &key_source {
+                    let source_path = key_file.to_str().context("non-UTF8 APT key path")?;
+                    run_sudo(
+                        runner,
+                        &["install", "-m", "0644", source_path, destination],
+                        "installing APT signing key",
+                    )?;
+                } else if let Some(url) = &app.apt_key_url {
+                    if !url.starts_with("https://") {
+                        bail!("APT signing key URL must use HTTPS");
+                    }
+                    let temp_path = format!("/tmp/noctalia-{}-apt-key.asc", app.id);
+                    run(
+                        runner,
+                        "curl",
+                        &["--fail", "--silent", "--show-error", "--location", "--proto", "=https", "--tlsv1.2", "--output", &temp_path, url],
+                        "downloading APT signing key",
+                    )?;
+                    let key_info = run(
+                        runner,
+                        "gpg",
+                        &["--batch", "--show-keys", "--with-colons", &temp_path],
+                        "inspecting APT signing key",
+                    )?;
+                    let expected = app.apt_key_fingerprint.as_deref().unwrap_or_default().replace(' ', "").to_ascii_uppercase();
+                    let actual = key_info.lines()
+                        .filter(|line| line.starts_with("fpr:"))
+                        .filter_map(|line| line.split(':').nth(9))
+                        .map(|fingerprint| fingerprint.to_ascii_uppercase())
+                        .find(|fingerprint| fingerprint == &expected);
+                    if expected.is_empty() || actual.is_none() {
+                        let _ = runner.run("rm", &["-f", "--", &temp_path]);
+                        bail!("APT signing key fingerprint mismatch for '{}'; expected {}", app.id, expected);
+                    }
+                    let install_result = run_sudo(
+                        runner,
+                        &["install", "-m", "0644", &temp_path, destination],
+                        "installing verified APT signing key",
+                    );
+                    let _ = runner.run("rm", &["-f", "--", &temp_path]);
+                    install_result?;
+                }
             }
 
             let source = source.replace("arch=amd64", &format!("arch={arch}"));
