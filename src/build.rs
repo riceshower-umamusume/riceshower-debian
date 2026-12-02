@@ -635,6 +635,25 @@ mod tests {
     use super::*;
     use crate::process::{CommandOutput, Runner};
 
+    #[test]
+    fn validates_multi_binary_cargo_workspace_declarations() {
+        assert!(validate_cargo_packages(
+            &["yazi-fm".to_string(), "yazi-cli".to_string()],
+            &["bin/yazi".to_string(), "bin/ya".to_string()]
+        )
+        .is_ok());
+        assert!(validate_cargo_packages(
+            &["yazi-fm".to_string()],
+            &["bin/yazi".to_string(), "bin/ya".to_string()]
+        )
+        .is_err());
+        assert!(validate_cargo_packages(
+            &["../escape".to_string()],
+            &["bin/yazi".to_string()]
+        )
+        .is_err());
+    }
+
     fn output(success: bool, stdout: &str, stderr: &str) -> CommandOutput {
         CommandOutput {
             success,
