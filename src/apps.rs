@@ -1601,9 +1601,20 @@ mod tests {
             };
             install_upstream_installer(&app, false, &runner).unwrap();
             let calls = runner.calls.borrow();
-            assert!(calls.iter().any(|(program, args)| {
-                program == "bash" && args.iter().any(|arg| arg.ends_with("/install.sh"))
-            }));
+            let installer_args = calls
+                .iter()
+                .find(|(program, args)| {
+                    program == "bash" && args.iter().any(|arg| arg.ends_with("/install.sh"))
+                })
+                .map(|(_, args)| args)
+                .unwrap();
+            assert!(installer_args.iter().any(|arg| arg == "--channel"));
+            assert!(installer_args.iter().any(|arg| arg == "main"));
+            assert!(installer_args.iter().any(|arg| arg == "--non-interactive"));
+            assert_eq!(
+                installer_args.iter().any(|arg| arg == "--include-desktop"),
+                id == "hermes-desktop"
+            );
             assert!(!calls.iter().any(|(program, _)| program == "sh"));
         }
     }
