@@ -2,7 +2,7 @@
 Type=Application
 Name=Neovim (RiceShower)
 GenericName=Text Editor
-Comment=Edit text files in Neovim inside Kitty
+Comment=Edit text files in Neovim in the configured terminal
 Exec=nvim %F
 Icon=utilities-terminal
 Terminal=true
