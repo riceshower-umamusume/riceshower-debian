@@ -527,6 +527,16 @@ mod tests {
     }
 
     #[test]
+    fn yazi_source_tool_declares_both_workspace_binaries() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("manifest");
+        let tools = load_tools(&root).unwrap();
+        let yazi = &tools["yazi"];
+        assert_eq!(yazi.repo, "https://github.com/sxyazi/yazi");
+        assert_eq!(yazi.cargo_packages, vec!["yazi-fm", "yazi-cli"]);
+        assert_eq!(yazi.artifacts, vec!["bin/yazi", "bin/ya"]);
+    }
+
+    #[test]
     fn repository_manifest_declares_complete_build_requirements() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("manifest");
         let manifest = load(&root).unwrap();
