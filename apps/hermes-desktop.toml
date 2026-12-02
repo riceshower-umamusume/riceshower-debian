@@ -5,4 +5,4 @@ repo = "https://github.com/NousResearch/hermes-agent"
 installer_url = "https://hermes-agent.nousresearch.com/install.sh"
 installer_args = ["--channel", "main", "--non-interactive", "--include-desktop"]
 verify_command = ["hermes", "--version"]
-notes = "Builds Hermes Desktop from upstream main using the official Linux source installer. Linux output is an AppImage built locally; it is not a signed stable download channel. Preserves ~/.hermes user data. Desktop build is separate from the Hermes CLI entry."
+notes = "Builds the upstream Hermes Desktop from main using the official Linux source installer. The result is an unpacked Electron app, not an AppImage or signed stable bundle. Launch it with hermes desktop; the CLI builds or reuses the prepared desktop and registers its Linux application entry after the first successful launch. Preserves ~/.hermes user data. Desktop build is separate from the Hermes CLI entry."
