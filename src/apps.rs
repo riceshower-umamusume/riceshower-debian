@@ -1,6 +1,7 @@
 use crate::process::Runner;
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -1134,7 +1135,31 @@ fn install_npm_global(
     Ok(version.trim().to_string())
 }
 
+fn source_build_fingerprint(app: &AppManifest, url: &str, commit: &str) -> String {
+    let mut digest = Sha256::new();
+    digest.update(app.id.as_bytes());
+    digest.update([0]);
+    digest.update(url.as_bytes());
+    digest.update([0]);
+    digest.update(commit.as_bytes());
+    for recipe in &app.build_command {
+        digest.update([0]);
+        digest.update(recipe.as_bytes());
+    }
+    format!("{:x}", digest.finalize())
+}
+
 fn install_source(app: &AppManifest, dry_run: bool, runner: &dyn Runner) -> Result<String> {
+    let home = PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?);
+    install_source_at(app, dry_run, runner, &home)
+}
+
+fn install_source_at(
+    app: &AppManifest,
+    dry_run: bool,
+    runner: &dyn Runner,
+    home: &Path,
+) -> Result<String> {
     let url = app
         .source_url
         .as_deref()
@@ -1143,12 +1168,10 @@ fn install_source(app: &AppManifest, dry_run: bool, runner: &dyn Runner) -> Resu
         .git_commit
         .as_deref()
         .context("source app requires git_commit pin")?;
-    let root = PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?)
-        .join(".cache/noctalia-setup/apps")
-        .join(&app.id);
+    let root = home.join(".cache/noctalia-setup/apps").join(&app.id);
     if dry_run {
         println!(
-            "dry-run: git clone {url}; checkout {commit}; execute pinned build/install recipes"
+            "dry-run: git clone --filter=blob:none --depth=1 {url}; checkout {commit}; reuse build cache when commit and recipe fingerprint match; execute install recipes"
         );
         return Ok(commit.into());
     }
@@ -1252,16 +1275,44 @@ fn install_source(app: &AppManifest, dry_run: bool, runner: &dyn Runner) -> Resu
             actual.trim()
         );
     }
-    for command in [&app.build_command, &app.install_command] {
-        for recipe in command {
+
+    let fingerprint = source_build_fingerprint(app, url, commit);
+    let marker = root.with_file_name(format!("{}.build-fingerprint", app.id));
+    let cached = fs::read_to_string(&marker)
+        .map(|value| value.trim() == fingerprint)
+        .unwrap_or(false);
+    if cached {
+        println!(
+            "reusing source build cache for {} at {}",
+            app.id, commit
+        );
+    } else {
+        for recipe in &app.build_command {
             let script = recipe.replace("{source}", root.to_str().unwrap());
             run(
                 runner,
                 "sh",
                 &["-eu", "-c", &script],
-                "running source build/install recipe",
+                "running source build recipe",
             )?;
         }
+        let temporary = marker.with_file_name(format!(
+            "{}.build-fingerprint.{}.tmp",
+            app.id,
+            std::process::id()
+        ));
+        fs::write(&temporary, format!("{fingerprint}\n"))?;
+        fs::rename(temporary, marker)?;
+    }
+
+    for recipe in &app.install_command {
+        let script = recipe.replace("{source}", root.to_str().unwrap());
+        run(
+            runner,
+            "sh",
+            &["-eu", "-c", &script],
+            "running source install recipe",
+        )?;
     }
     Ok(commit.into())
 }
@@ -1601,7 +1652,8 @@ mod tests {
                 args.iter().map(|arg| arg.to_string()).collect(),
             ));
             if program == "git" && args.first() == Some(&"clone") {
-                let root = PathBuf::from(args.last().context("clone path missing")?);
+                let clone_path = args.last().copied().context("clone path missing")?;
+                let root = PathBuf::from(clone_path);
                 fs::create_dir_all(root.join(".git"))?;
             }
             let stdout = if program == "git"
