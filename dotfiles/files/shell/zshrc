@@ -33,3 +33,15 @@ alias cat='bat --paging=never'
 alias grep='rg'
 alias find='fd'
 alias top='btop'
+
+export EDITOR=nvim
+export VISUAL=nvim
+
+function y() {
+  local tmp cwd
+  tmp="$(mktemp -t "yazi-cwd.XXXXXX")"
+  command yazi "$@" --cwd-file="$tmp"
+  IFS= read -r -d '' cwd < "$tmp" || true
+  [ "$cwd" != "$PWD" ] && [ -d "$cwd" ] && builtin cd -- "$cwd" || builtin true
+  command rm -f -- "$tmp"
+}
