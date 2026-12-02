@@ -5,6 +5,6 @@ repo = "https://github.com/google-research/harness2"
 source_url = "https://github.com/google-research/harness2.git"
 git_commit = "6868817518876de8fd170c6a8354daca273b6191"
 build_command = ["if ! command -v uv >/dev/null 2>&1; then curl -LsSf https://astral.sh/uv/install.sh | sh; fi", "\"$HOME/.local/bin/uv\" python install 3.12"]
-install_command = ["\"$HOME/.local/bin/uv\" tool install --python 3.12 --from \"{source}\" harness2"]
+install_command = ["\"$HOME/.local/bin/uv\" tool install --upgrade --python 3.12 --from \"{source}\" harness2"]
 verify_command = ["harness2", "--help"]
 notes = "Installs the Harness² CLI from a pinned upstream main commit with uv-managed Python 3.12. Benchmark datasets, Google Cloud credentials, Docker and per-benchmark setup remain opt-in; use harness2-setup only for the benchmark you intend to run. This is a research CLI, not a desktop GUI."
