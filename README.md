@@ -618,7 +618,7 @@ compile lặp lại dependency.
 
 **Luciole vẫn là file manager mặc định của desktop Noctalia.** Dotfiles đặt MIME handler `inode/directory` về Luciole, đồng thời tạo handler Neovim chạy trong terminal mặc định của desktop cho các loại tệp văn bản phổ biến. Vì vậy mở thư mục từ desktop vẫn vào Luciole, còn mở source/text file sẽ vào Neovim. Trong Luciole, Open With dùng handler Neovim; terminal actions (Open Terminal Here / Run in Terminal) dùng terminal do người dùng chọn hoặc Luciole tự phát hiện.
 
-Neovim được đặt làm `EDITOR`, `VISUAL` và `SUDO_EDITOR` trong Bash, Zsh, login profile và systemd user environment. RiceShower không ép đặt biến `TERMINAL` hay terminal emulator cố định; Luciole tự phát hiện terminal, hoặc dùng giá trị do người dùng cấu hình trong Settings → General → Terminal. Yazi dùng `$EDITOR` cho thao tác Edit.
+Neovim được đặt làm `EDITOR`, `VISUAL` và `SUDO_EDITOR` trong Bash, Zsh, login profile và systemd user environment. Profile terminal cài Kitty như một terminal emulator có sẵn, nhưng không ép biến `TERMINAL` hay ghi đè lựa chọn của người dùng; Luciole tự phát hiện terminal hoặc dùng giá trị trong Settings → General → Terminal. Yazi dùng `$EDITOR` cho thao tác Edit.
 
 Yazi config bật file ẩn, sắp xếp thư mục trước và hiển thị kích thước. Profile
 terminal bổ sung helper preview: `file`, `ffmpeg`, `7zip`, `jq`,
