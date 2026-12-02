@@ -462,7 +462,7 @@ OpenCode Desktop là ứng dụng GUI riêng, không phải OpenCode CLI. Gói �
 
 Hermes CLI và Hermes Desktop là hai lựa chọn độc lập. Cả hai theo upstream main và giữ nguyên dữ liệu `~/.hermes`; Desktop build AppImage tại máy Debian, không tải một Linux stable bundle không tồn tại. Harness² là CLI nghiên cứu, không phải GUI; cài package Python 3.12 nhưng không tự tải benchmark data, không yêu cầu đăng nhập Google Cloud và không khởi chạy Docker. Orca Desktop tiếp tục dùng AppImage chính thức có self-update.
 
-DeepSeek Harness Desktop hiện ở developer preview. Upstream chỉ khai báo package targets cho macOS và Windows; Linux chưa có release package chính thức. RiceShower tạo launcher user-local chạy Electron `dev:desktop` từ source đã pin, yêu cầu Node.js ^24.22.3 hoặc ≥26.13.1; launcher lấy pnpm 11.28.5 qua npm/npx. Đây là desktop source-run, không được coi là gói Linux production. Xem [chi tiết app catalog](docs/app-catalog.md#agent-clis-and-desktop-applications).
+DeepSeek Harness Desktop hiện ở developer preview. Upstream chỉ khai báo package targets cho macOS và Windows; Linux chưa có release package chính thức. RiceShower build artifacts và Electron shell từ source đã pin, rồi tạo launcher user-local dùng `start:desktop` để chạy lại artifacts đã build mà không compile lại mỗi lần mở; yêu cầu Node.js ^24.22.3 hoặc ≥26.13.1 và pnpm 11.28.5 qua npm/npx. Đây là desktop source-run, không được coi là gói Linux production. Xem [chi tiết app catalog](docs/app-catalog.md#agent-clis-and-desktop-applications).
 
 Cài thử riêng hoặc chọn trong bước Optional applications của Wizard:
 
