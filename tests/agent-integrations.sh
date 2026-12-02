@@ -28,6 +28,8 @@ grep -q 'deepseek-ai/deepseek-harness.git' "$root/apps/deepseek-harness-desktop.
 grep -q 'dev:desktop' "$root/apps/deepseek-harness-desktop.toml"
 grep -q 'package target' "$root/apps/deepseek-harness-desktop.toml"
 grep -q 'npx --yes pnpm@11.28.5' "$root/apps/deepseek-harness-desktop.toml"
+grep -q 'build:artifacts' "$root/apps/deepseek-harness-desktop.toml"
+grep -q 'start:desktop' "$root/apps/deepseek-harness-desktop.toml"
 grep -q 'both Hermes Agent' "$root/apps/orca.toml"
 grep -q 'latest: true' "$root/src/commands/wizard.rs"
 grep -q 'appimage_latest' "$root/docs/app-catalog.md"
