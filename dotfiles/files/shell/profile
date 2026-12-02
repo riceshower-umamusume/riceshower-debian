@@ -22,3 +22,8 @@ if [ -r "$HOME/.cargo/env" ] && [ -z "${_RICESHOWER_CARGO_ENV_LOADED:-}" ]; then
     . "$HOME/.cargo/env"
     _RICESHOWER_CARGO_ENV_LOADED=1
 fi
+
+export EDITOR=nvim
+export VISUAL=nvim
+export SUDO_EDITOR=nvim
+export TERMINAL=kitty
