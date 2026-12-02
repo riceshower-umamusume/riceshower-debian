@@ -52,11 +52,15 @@ grep -q 'latest: true' "$root/src/commands/wizard.rs"
 grep -q 'appimage_latest' "$root/docs/app-catalog.md"
 grep -q 'upstream_installer' "$root/docs/app-catalog.md"
 grep -q 'agent-integrations.sh' "$root/.github/workflows/ci.yml"
-printf '%s\n' 'AI agent integration contracts passed'
-
 grep -q 'id = "firefox-nightly"' "$root/apps/firefox-nightly.toml"
 grep -q 'kind = "apt"' "$root/apps/firefox-nightly.toml"
 grep -q 'firefox-nightly' "$root/apps/firefox-nightly.toml"
 grep -q 'packages.mozilla.org/apt' "$root/apps/firefox-nightly.toml"
 grep -q '35BAA0B33E9EB396F59CA838C0BA5CE6DC6315A3' "$root/apps/firefox-nightly.toml"
 grep -q 'apt_key_url' "$root/apps/firefox-nightly.toml"
+grep -q 'apt_key_fingerprint' "$root/src/apps.rs"
+grep -q 'fingerprint mismatch' "$root/src/apps.rs"
+grep -q 'firefox-nightly.asc' "$root/apps/firefox-nightly.toml"
+grep -q 'Firefox Nightly' "$root/README.md"
+grep -q 'firefox-nightly' "$root/docs/app-catalog.md"
+printf '%s\n' 'App integration contracts passed'
