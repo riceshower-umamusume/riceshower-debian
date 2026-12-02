@@ -72,6 +72,7 @@ pub fn build_component(
     validate_commit(commit)?;
     validate_build_options(&component.build_options)?;
     validate_artifacts(&component.artifacts)?;
+    validate_cargo_packages(&component.cargo_packages, &component.artifacts)?;
     validate_prefix(prefix)?;
     if !source_dir.is_dir() {
         bail!("source directory {} does not exist", source_dir.display());
@@ -118,20 +119,60 @@ pub fn build_component(
 
     if component.build_system == "cargo" {
         let prefix_dir = staging_dir.join(prefix.trim_start_matches('/'));
-        run_program(
-            runner,
-            "cargo",
-            &[
-                "install".to_string(),
-                "--path".to_string(),
-                path_string(source_dir)?,
-                "--root".to_string(),
-                path_string(&prefix_dir)?,
+        if component.cargo_packages.is_empty() {
+            run_program(
+                runner,
+                "cargo",
+                &[
+                    "install".to_string(),
+                    "--path".to_string(),
+                    path_string(source_dir)?,
+                    "--root".to_string(),
+                    path_string(&prefix_dir)?,
+                    "--locked".to_string(),
+                ],
+                "cargo install",
+                env,
+            )?;
+        } else {
+            let manifest_path = source_dir.join("Cargo.toml");
+            if !manifest_path.is_file() {
+                bail!("Cargo workspace manifest {} does not exist", manifest_path.display());
+            }
+            let mut args = vec![
+                "build".to_string(),
+                "--release".to_string(),
                 "--locked".to_string(),
-            ],
-            "cargo install",
-            env,
-        )?;
+                "--manifest-path".to_string(),
+                path_string(&manifest_path)?,
+            ];
+            for package in &component.cargo_packages {
+                args.push("--package".to_string());
+                args.push(package.clone());
+            }
+            let mut cargo_env = env.to_vec();
+            cargo_env.retain(|(key, _)| key != "CARGO_TARGET_DIR");
+            cargo_env.push(("CARGO_TARGET_DIR".to_string(), path_string(&build_dir)?));
+            run_program(runner, "cargo", &args, "cargo workspace build", &cargo_env)?;
+            for artifact in &component.artifacts {
+                let relative = validate_relative_path(Path::new(artifact))?;
+                let binary_name = Path::new(&relative)
+                    .file_name()
+                    .context("Cargo artifact has no filename")?;
+                let built_binary = build_dir.join("release").join(binary_name);
+                if !built_binary.is_file() {
+                    bail!("Cargo did not produce declared binary {}", built_binary.display());
+                }
+                let destination = prefix_dir.join(&relative);
+                if let Some(parent) = destination.parent() {
+                    fs::create_dir_all(parent)
+                        .with_context(|| format!("creating {}", parent.display()))?;
+                }
+                fs::copy(&built_binary, &destination).with_context(|| {
+                    format!("staging {} as {}", built_binary.display(), destination.display())
+                })?;
+            }
+        }
     } else if component.build_system == "meson" {
         let setup = meson_setup_args(&build_dir, source_dir, &component.build_options, prefix)?;
         run_meson(runner, &setup, "meson setup", env)?;
@@ -308,6 +349,25 @@ pub fn validate_build_options(options: &[String]) -> Result<()> {
                 .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
         {
             bail!("invalid Meson option key in '{option}'");
+        }
+    }
+    Ok(())
+}
+
+fn validate_cargo_packages(packages: &[String], artifacts: &[String]) -> Result<()> {
+    if packages.is_empty() {
+        return Ok(());
+    }
+    if packages.len() != artifacts.len() {
+        bail!("Cargo package and artifact counts must match");
+    }
+    for package in packages {
+        if package.is_empty()
+            || !package
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+        {
+            bail!("invalid Cargo package name '{package}'");
         }
     }
     Ok(())
