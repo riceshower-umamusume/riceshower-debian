@@ -2,7 +2,7 @@
 
 The `install-app <id>` command reads one TOML file from `apps/`. Supported
 `kind` values are `apt`, `source`, `cargo`, `flatpak`, `appimage`,
-`desktop_deb`, and `npm_global`.
+`appimage_latest`, `upstream_installer`, `desktop_deb`, and `npm_global`.
 The installer detects Debian's native architecture with
 `dpkg --print-architecture` before selecting architecture-specific packages.
 
@@ -39,10 +39,13 @@ install_command = ["cd {source} && meson install -C build --destdir {source}/des
 ```
 
 Source apps require a full 40-character commit SHA. The checkout is detached
-and verified against that SHA before recipes execute. Recipe entries are
-trusted shell commands maintained by this repository; `{source}` is replaced
-with the absolute checkout path. Recipes are not sandboxed. Use explicit,
-reviewed install commands and avoid destructive commands.
+and verified against that SHA before recipes execute. New checkouts use a shallow
+partial clone; clean cached checkouts are fetched and moved to the requested SHA
+without deleting untracked build caches such as `node_modules`. Tracked local
+changes and unexpected remotes are rejected. Recipe entries are trusted shell
+commands maintained by this repository; `{source}` is replaced with the absolute
+checkout path. Recipes are not sandboxed. Use explicit, reviewed install commands
+and avoid destructive commands.
 
 ## Cargo
 
@@ -84,6 +87,23 @@ appimage_sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abc
 
 AppImages require a SHA-256 digest. Downloads are verified before being made
 executable and stored in `~/.local/opt/noctalia-apps/`.
+
+## Latest AppImage
+
+The `appimage_latest` backend is reserved for reviewed upstream projects that
+publish stable architecture-specific `latest/download` assets and provide their
+own updater. It verifies the downloaded ELF architecture before staging the
+AppImage and desktop entry. The Orca manifest uses this backend; it does not
+silently accept an arbitrary AppImage URL from the catalog.
+
+## Reviewed upstream installer
+
+The `upstream_installer` backend downloads a reviewed HTTPS installer and passes
+its fixed argument list directly, without shell interpolation. The allowlist is
+maintained in the Rust backend: Oh My Pi uses its reviewed POSIX-shell installer;
+Hermes Agent CLI and Hermes Desktop use the official NousResearch installer under
+Bash. Hermes Desktop adds the explicit `--include-desktop` flag to build the
+Linux AppImage. Arbitrary catalog entries cannot opt into this backend.
 
 
 
@@ -170,8 +190,8 @@ Hermes CLI and Desktop are separate catalog entries. Both use the official insta
 
 Harness² is a research/benchmark CLI, not a desktop GUI. Its core Python package targets Python 3.12 or 3.13. Benchmark data, Google Cloud authentication, Docker, and benchmark-specific setup are deliberately not run during base installation. After installing the CLI, run `harness2-setup <bench>` only for the benchmark you intend to use.
 
-Orca uses the official Linux AppImage release and does not build Electron from source. Its self-updater owns application updates.
+Orca uses the official Linux AppImage release and does not build Electron from source. Its self-updater owns application updates. The official agent list includes both Hermes Agent and Oh My Pi; install the corresponding CLI catalog entry and select it from Orca's agent picker.
 
-DeepSeek Harness Desktop is in developer preview. The upstream Electron package target currently lists macOS and Windows, not Linux. RiceShower therefore checks out a pinned upstream revision, installs its workspace dependencies, and adds a user-local launcher that runs the upstream Linux `dev:desktop` Electron path. This is a source-run development desktop, not an official Linux release package. The current upstream requires Node.js >=24.22.3 and pnpm 11.28.5. Re-check upstream compatibility before updating the pin.
+DeepSeek Harness Desktop is in developer preview. The upstream Electron package target currently lists macOS and Windows, not Linux. RiceShower therefore checks out a pinned upstream revision, installs its workspace dependencies, and adds a user-local launcher that runs the upstream Linux `dev:desktop` Electron path. This is a source-run development desktop, not an official Linux release package. The current upstream requires Node.js ^24.22.3 or >=26.13.1; the launcher obtains pinned pnpm 11.28.5 through npm/npx. Re-check upstream compatibility before updating the pin.
 
-Source-backed applications use `~/.cache/noctalia-setup/apps/<id>`. Existing clean checkouts are fetched and reset to the requested immutable commit without deleting untracked build caches such as `node_modules`; tracked local edits or an unexpected origin cause the installer to stop rather than overwrite the checkout. uv and pnpm keep their own dependency caches. Re-running an install therefore avoids throwing away reusable build artifacts.
+Source-backed applications use `~/.cache/noctalia-setup/apps/<id>`. Existing clean checkouts are fetched and reset to the requested immutable commit without deleting untracked build caches such as `node_modules`; tracked local edits or an unexpected origin cause the installer to stop rather than overwrite the checkout. uv and pnpm keep their own dependency caches. Re-running an install therefore avoids throwing away reusable build artifacts. The interactive Wizard defaults the Noctalia ecosystem to the latest upstream `main` branch (nightly); non-interactive users can select the same behavior with `./install.sh install --latest`.
