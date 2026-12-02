@@ -30,7 +30,7 @@ fi
 grep -q 'id = "hermes-desktop"' "$root/apps/hermes-desktop.toml"
 grep -q -- '--include-desktop' "$root/apps/hermes-desktop.toml"
 grep -q -- '--channel' "$root/apps/hermes-desktop.toml"
-grep -q 'verify_command = ["sh"' "$root/apps/hermes-desktop.toml"
+grep -Fq 'verify_command = ["sh"' "$root/apps/hermes-desktop.toml"
 grep -q 'apps/desktop/release' "$root/apps/hermes-desktop.toml"
 grep -q 'id = "harness2"' "$root/apps/harness2.toml"
 grep -q 'google-research/harness2.git' "$root/apps/harness2.toml"
