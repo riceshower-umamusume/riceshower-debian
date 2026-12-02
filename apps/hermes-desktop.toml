@@ -1,0 +1,8 @@
+id = "hermes-desktop"
+name = "Hermes Agent Desktop"
+kind = "upstream_installer"
+repo = "https://github.com/NousResearch/hermes-agent"
+installer_url = "https://hermes-agent.nousresearch.com/install.sh"
+installer_args = ["--channel", "main", "--non-interactive", "--include-desktop"]
+verify_command = ["hermes", "--version"]
+notes = "Builds Hermes Desktop from upstream main using the official Linux source installer. Linux output is an AppImage built locally; it is not a signed stable download channel. Preserves ~/.hermes user data. Desktop build is separate from the Hermes CLI entry."
