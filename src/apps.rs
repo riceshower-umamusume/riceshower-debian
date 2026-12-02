@@ -1282,10 +1282,7 @@ fn install_source_at(
         .map(|value| value.trim() == fingerprint)
         .unwrap_or(false);
     if cached {
-        println!(
-            "reusing source build cache for {} at {}",
-            app.id, commit
-        );
+        println!("reusing source build cache for {} at {}", app.id, commit);
     } else {
         for recipe in &app.build_command {
             let script = recipe.replace("{source}", root.to_str().unwrap());
