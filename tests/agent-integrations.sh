@@ -1,0 +1,31 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+check_file() {
+  if [ ! -f "$root/apps/$1.toml" ]; then
+    printf 'missing app manifest: %s\n' "$1" >&2
+    exit 1
+  fi
+}
+check_file hermes-agent
+check_file hermes-desktop
+check_file harness2
+check_file orca
+check_file deepseek-harness-desktop
+grep -q 'id = "hermes-agent"' "$root/apps/hermes-agent.toml"
+grep -q 'kind = "upstream_installer"' "$root/apps/hermes-agent.toml"
+grep -q 'hermes-agent.nousresearch.com/install.sh' "$root/apps/hermes-agent.toml"
+grep -q 'id = "hermes-desktop"' "$root/apps/hermes-desktop.toml"
+grep -q -- '--include-desktop' "$root/apps/hermes-desktop.toml"
+grep -q -- '--channel' "$root/apps/hermes-desktop.toml"
+grep -q 'id = "harness2"' "$root/apps/harness2.toml"
+grep -q 'google-research/harness2.git' "$root/apps/harness2.toml"
+grep -q '3.12' "$root/apps/harness2.toml"
+grep -q 'id = "orca"' "$root/apps/orca.toml"
+grep -q 'kind = "appimage_latest"' "$root/apps/orca.toml"
+grep -q 'id = "deepseek-harness-desktop"' "$root/apps/deepseek-harness-desktop.toml"
+grep -q 'deepseek-ai/deepseek-harness.git' "$root/apps/deepseek-harness-desktop.toml"
+grep -q 'dev:desktop' "$root/apps/deepseek-harness-desktop.toml"
+grep -q 'package target' "$root/apps/deepseek-harness-desktop.toml"
+grep -q 'agent-integrations.sh' "$root/.github/workflows/ci.yml"
+printf '%s\n' 'AI agent integration contracts passed'
