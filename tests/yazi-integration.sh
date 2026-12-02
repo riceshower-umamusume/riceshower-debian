@@ -25,6 +25,10 @@ assert any(
     and item["target"] == ".config/yazi/yazi.toml"
     for item in dotfiles["files"]
 ), "Yazi config is not managed by the dotfiles manifest"
+yazi = tomllib.loads((root / "dotfiles/files/yazi/yazi.toml").read_text())
+assert yazi["mgr"]["show_hidden"] is True
+assert yazi["opener"]["edit"][0]["run"] == "$EDITOR %s"
+assert yazi["open"]["prepend_rules"][0]["mime"] == "text/*"
 PY
 
 for shell_config in "$root/dotfiles/files/shell/bashrc" "$root/dotfiles/files/shell/zshrc"; do
@@ -42,6 +46,4 @@ grep -Fq 'change_neovim_cwd_on_close = true' "$plugins"
 grep -Fq 'Yazi cwd' "$plugins"
 grep -Fq '<leader>eo' "$keymaps"
 
-test -f "$root/dotfiles/files/yazi/yazi.toml"
-grep -Fq 'show_hidden = true' "$root/dotfiles/files/yazi/yazi.toml"
 printf '%s\n' "Yazi terminal, shell and Neovim integration contract passed"
