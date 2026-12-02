@@ -108,11 +108,9 @@ pub fn build_all(manifest: &Manifest, cache: &Path, sudo: &SudoRunner<SystemRunn
         }];
         println!("deploying private dependency {id} to {PREFIX}...");
         let writer = deploy::SudoWriter { runner: sudo };
-        deploy::deploy_components(
+        deploy::deploy_components_preserving_host_state(
             Path::new("/"),
             &files,
-            &[],
-            "private",
             &state::state_path(),
             &writer,
             false,
