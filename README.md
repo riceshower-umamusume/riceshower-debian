@@ -219,6 +219,7 @@ Các dependency riêng không được cài đè vào `/usr`. Debian testing và
 | ID | Ứng dụng | Nguồn |
 | --- | --- | --- |
 | `brave-origin-nightly` | Brave Origin Nightly | APT repository Nightly của Brave |
+| `firefox-nightly` | Firefox Nightly | APT repository chính thức của Mozilla, xác minh fingerprint khóa ký |
 | `fcitx5-lotus` | Fcitx5 Lotus | APT repository của Fcitx5 Lotus |
 | `gh-cli` | GitHub CLI (`gh`) | Package `gh` từ Debian APT, không thêm repository bên thứ ba |
 | `cloudflare-cli` | Cloudflare CLI (`cf`) | npm package chính thức `cf`, cần Node.js ≥22, cài trong `~/.local` |
