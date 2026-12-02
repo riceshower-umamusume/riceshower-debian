@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Neovim (RiceShower)
+GenericName=Text Editor
+Comment=Edit text files in Neovim inside Kitty
+Exec=nvim %F
+Icon=utilities-terminal
+Terminal=true
+Categories=Development;TextEditor;
+MimeType=text/plain;text/markdown;text/x-markdown;text/x-shellscript;text/x-python;text/x-c;text/x-c++;text/x-rust;text/x-lua;text/x-toml;text/x-yaml;application/json;application/xml;text/xml;application/yaml;
+StartupNotify=false
