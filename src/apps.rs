@@ -1588,6 +1588,98 @@ mod tests {
         }
     }
 
+    struct SourceCacheRunner {
+        calls: std::cell::RefCell<Vec<(String, Vec<String>)>>,
+        source_url: String,
+        commit: String,
+    }
+
+    impl Runner for SourceCacheRunner {
+        fn run(&self, program: &str, args: &[&str]) -> Result<crate::process::CommandOutput> {
+            self.calls.borrow_mut().push((
+                program.to_string(),
+                args.iter().map(|arg| arg.to_string()).collect(),
+            ));
+            if program == "git" && args.first() == Some(&"clone") {
+                let root = PathBuf::from(args.last().context("clone path missing")?);
+                fs::create_dir_all(root.join(".git"))?;
+            }
+            let stdout = if program == "git"
+                && args.windows(3).any(|window| window == ["remote", "get-url", "origin"])
+            {
+                self.source_url.clone()
+            } else if program == "git" && args.contains(&"rev-parse") {
+                self.commit.clone()
+            } else {
+                String::new()
+            };
+            Ok(crate::process::CommandOutput {
+                success: true,
+                code: Some(0),
+                stdout,
+                stderr: String::new(),
+            })
+        }
+
+        fn run_with_stdin(
+            &self,
+            program: &str,
+            args: &[&str],
+            _input: &str,
+        ) -> Result<crate::process::CommandOutput> {
+            self.run(program, args)
+        }
+    }
+
+    fn saw_recipe(
+        calls: &[(String, Vec<String>)],
+        recipe: &str,
+    ) -> bool {
+        calls.iter().any(|(program, args)| {
+            program == "sh" && args.last().is_some_and(|value| value == recipe)
+        })
+    }
+
+    #[test]
+    fn source_app_build_cache_skips_unchanged_builds_but_repeats_install_recipes() {
+        let source_url = "https://github.com/example/cache-test.git";
+        let commit = "0123456789abcdef0123456789abcdef01234567";
+        let app_text = format!(
+            "id='cache-test'\nname='Cache test'\nkind='source'\nsource_url='{source_url}'\ngit_commit='{commit}'\nbuild_command=['build-step']\ninstall_command=['install-step']\n"
+        );
+        let mut app: AppManifest = toml::from_str(&app_text).unwrap();
+        let home = std::env::temp_dir().join(format!(
+            "riceshower-source-cache-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&home).unwrap();
+        let runner = SourceCacheRunner {
+            calls: std::cell::RefCell::new(Vec::new()),
+            source_url: source_url.into(),
+            commit: commit.into(),
+        };
+
+        install_source_at(&app, false, &runner, &home).unwrap();
+        assert!(saw_recipe(&runner.calls.borrow(), "build-step"));
+        assert!(saw_recipe(&runner.calls.borrow(), "install-step"));
+
+        runner.calls.borrow_mut().clear();
+        install_source_at(&app, false, &runner, &home).unwrap();
+        assert!(!saw_recipe(&runner.calls.borrow(), "build-step"));
+        assert!(saw_recipe(&runner.calls.borrow(), "install-step"));
+
+        app.build_command = vec!["build-step-v2".into()];
+        runner.calls.borrow_mut().clear();
+        install_source_at(&app, false, &runner, &home).unwrap();
+        assert!(saw_recipe(&runner.calls.borrow(), "build-step-v2"));
+        assert!(saw_recipe(&runner.calls.borrow(), "install-step"));
+        fs::remove_dir_all(home).unwrap();
+    }
+
     #[test]
     fn hermes_official_installers_run_under_bash_with_main_channel_flags() {
         for id in ["hermes-agent", "hermes-desktop"] {
