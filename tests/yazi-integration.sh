@@ -11,6 +11,7 @@ root = pathlib.Path(sys.argv[1])
 profile = tomllib.loads((root / "profiles/terminal.toml").read_text())
 tools = set(profile.get("source_tools", []))
 assert "yazi" in tools, "terminal profile is missing the Yazi source tool"
+assert "kitty" in profile["packages"], "the configured Kitty terminal must be installed"
 assert {"file", "ffmpeg", "7zip", "jq", "poppler-utils", "xdg-utils"} <= set(profile["packages"])
 
 manifest = tomllib.loads((root / "manifest/tools/yazi.toml").read_text())
@@ -68,7 +69,7 @@ for shell_config in "$root/dotfiles/files/shell/bashrc" "$root/dotfiles/files/sh
     test "$(grep -Fc 'export VISUAL=nvim' "$shell_config")" -eq 1
     grep -Fq "command yazi \"\$@\" --cwd-file=\"\$tmp\"" "$shell_config"
     grep -Fq "builtin cd -- \"\$cwd\"" "$shell_config"
-    grep -Fq 'return "$status"' "$shell_config"
+    grep -Fq 'return "$yazi_status"' "$shell_config"
 done
 
 plugins="$root/dotfiles/files/nvim/lua/riceshower/plugins.lua"
