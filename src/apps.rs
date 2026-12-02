@@ -1671,7 +1671,10 @@ mod tests {
             .read_dir()
             .unwrap()
             .filter_map(|entry| entry.ok())
-            .any(|entry| entry.file_name().to_string_lossy().contains("riceshower-backup")));
+            .any(|entry| entry
+                .file_name()
+                .to_string_lossy()
+                .contains("riceshower-backup")));
     }
 
     #[test]
@@ -1702,7 +1705,9 @@ mod tests {
             .read_dir()
             .unwrap()
             .filter_map(|entry| entry.ok())
-            .any(|entry| entry.file_name().to_string_lossy().contains("riceshower-backup")));
+            .any(|entry| entry
+                .file_name()
+                .to_string_lossy()
+                .contains("riceshower-backup")));
     }
-
 }
