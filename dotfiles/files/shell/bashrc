@@ -77,29 +77,21 @@ fi
 
 export EDITOR=nvim
 export VISUAL=nvim
+export SUDO_EDITOR=nvim
+export TERMINAL=kitty
 
 function y() {
-  local tmp cwd
-  tmp="$(mktemp -t "yazi-cwd.XXXXXX")"
-  command yazi "$@" --cwd-file="$tmp"
-  IFS= read -r -d '' cwd < "$tmp" || true
-  [ "$cwd" != "$PWD" ] && [ -d "$cwd" ] && builtin cd -- "$cwd" || builtin true
-  command rm -f -- "$tmp"
-}
-
-export EDITOR=nvim
-export VISUAL=nvim
-
-function y() {
-  local tmp cwd status
-  tmp="$(mktemp -t "yazi-cwd.XXXXXX")"
+  local tmp cwd yazi_status
+  tmp="$(mktemp -t "yazi-cwd.XXXXXX")" || return
   if command yazi "$@" --cwd-file="$tmp"; then
-    status=0
+    yazi_status=0
   else
-    status=$?
+    yazi_status=$?
   fi
   IFS= read -r -d '' cwd < "$tmp" || true
-  [ "$cwd" != "$PWD" ] && [ -d "$cwd" ] && builtin cd -- "$cwd" || builtin true
+  if [ -n "$cwd" ] && [ "$cwd" != "$PWD" ] && [ -d "$cwd" ]; then
+    builtin cd -- "$cwd" || yazi_status=$?
+  fi
   command rm -f -- "$tmp"
-  return "$status"
+  return "$yazi_status"
 }
