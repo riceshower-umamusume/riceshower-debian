@@ -575,8 +575,6 @@ fn install_apt(
                 }
             }
 
-            }
-
             let source = source.replace("arch=amd64", &format!("arch={arch}"));
             let output = runner.run_with_stdin(
                 "sudo",
