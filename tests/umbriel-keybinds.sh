@@ -19,12 +19,14 @@ keys = config.get("keybinds", {})
 expected = {
     "Alt+Tab": "spawn noctalia msg window-switcher hold",
     "Alt+Shift+Tab": "spawn noctalia msg window-switcher hold reverse",
+    "Alt+F4": {"action": "window-close", "repeat": False},
     "Mod+S": "spawn noctalia msg panel-toggle control-center",
     "Mod+Comma": "spawn noctalia msg settings-toggle",
     "Mod+V": "spawn noctalia msg panel-toggle clipboard",
     "Mod+Shift+W": "spawn noctalia msg panel-toggle wallpaper",
     "Mod+Shift+A": "spawn noctalia msg screenshot-annotate",
     "Mod+Ctrl+A": "spawn noctalia msg annotate",
+    "Print": "spawn noctalia msg screenshot-region",
 }
 for chord, action in expected.items():
     actual = keys.get(chord)
