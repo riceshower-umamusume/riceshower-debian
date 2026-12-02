@@ -28,4 +28,4 @@ packages = [
   "nodejs",
   "npm",
 ]
-source_tools = ["starship"]
+source_tools = ["starship", "yazi"]
