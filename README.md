@@ -601,7 +601,7 @@ Nếu một bước cấu hình sau APT thất bại, package đã cài vẫn đ
 tiếp tục an toàn; RiceShower không tự purge dependency để giả lập rollback vì có
 thể gỡ nhầm package mà ứng dụng khác đang dùng.
 
-## Yazi — terminal file browser tích hợp Neovim
+## Yazi — terminal-only file browser, Neovim system editor
 
 Profile `terminal` build **Yazi từ source** tại commit đã pin trong
 `manifest/tools/yazi.toml`, gồm cả binary `yazi` và CLI `ya`. Hai package
@@ -614,7 +614,11 @@ compile lặp lại dependency.
   để mở tại working directory. Chọn file trong Yazi sẽ mở file đó trong Neovim;
   việc đổi tên/di chuyển/xóa file được đồng bộ với buffer và LSP bởi `yazi.nvim`.
 - `Space e o` vẫn mở Oil như lựa chọn phụ.
-- Yazi dùng Neovim làm editor cho file text và `xdg-open` cho loại file khác.
+- Yazi dùng Neovim làm editor cho file text và `xdg-open` cho loại file khác. Yazi chỉ được gọi chủ động trong terminal bằng `y` hoặc từ Neovim; không được đăng ký làm file manager mặc định, không thay thế Luciole hay portal picker.
+
+**Luciole vẫn là file manager mặc định của desktop Noctalia.** Dotfiles đặt MIME handler `inode/directory` về Luciole, đồng thời tạo handler Neovim chạy trong Kitty cho các loại tệp văn bản phổ biến. Vì vậy mở thư mục từ desktop vẫn vào Luciole, còn mở source/text file sẽ vào Neovim. Trong Luciole, Open With dùng handler Neovim; terminal actions (Open Terminal Here / Run in Terminal) dùng Kitty.
+
+Neovim được đặt làm `EDITOR`, `VISUAL` và `SUDO_EDITOR` trong Bash, Zsh, login profile và systemd user environment. `TERMINAL=kitty` được cấu hình nhất quán cho các ứng dụng terminal-aware. Luciole có `browser.terminal_command = "kitty"`; Yazi dùng `$EDITOR` cho thao tác Edit.
 
 Yazi config bật file ẩn, sắp xếp thư mục trước và hiển thị kích thước. Profile
 terminal bổ sung helper preview: `file`, `ffmpeg`, `7zip`, `jq`,
