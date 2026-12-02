@@ -204,17 +204,28 @@ pub fn load(directory: &Path) -> Result<Vec<AppManifest>> {
                 app.id
             );
         }
-        if app.kind == "upstream_installer"
-            && (app.installer_url.as_deref()
-                != Some(
-                    "https://raw.githubusercontent.com/can1357/oh-my-pi/main/scripts/install.sh",
-                )
-                || app.installer_args != ["--source", "--ref", "main"])
-        {
-            bail!(
-                "upstream installer '{}' must use the reviewed Oh My Pi source installer",
-                app.id
-            );
+        if app.kind == "upstream_installer" {
+            let approved = match app.id.as_str() {
+                "oh-my-pi" => {
+                    app.installer_url.as_deref()
+                        == Some("https://raw.githubusercontent.com/can1357/oh-my-pi/main/scripts/install.sh")
+                        && app.installer_args == ["--source", "--ref", "main"]
+                }
+                "hermes-agent" => {
+                    app.installer_url.as_deref()
+                        == Some("https://hermes-agent.nousresearch.com/install.sh")
+                        && app.installer_args == ["--channel", "main", "--non-interactive"]
+                }
+                "hermes-desktop" => {
+                    app.installer_url.as_deref()
+                        == Some("https://hermes-agent.nousresearch.com/install.sh")
+                        && app.installer_args == ["--channel", "main", "--non-interactive", "--include-desktop"]
+                }
+                _ => false,
+            };
+            if !approved {
+                bail!("upstream installer '{}' does not match a reviewed official installer contract", app.id);
+            }
         }
         if app.kind == "appimage_latest"
             && !["amd64", "arm64"].iter().all(|arch| {
@@ -697,10 +708,10 @@ fn install_upstream_installer(
         .installer_url
         .as_deref()
         .context("upstream installer requires installer_url")?;
+    let arguments = app.installer_args.join(" ");
     if dry_run {
-        println!("dry-run: download official Oh My Pi installer from {url} over HTTPS");
-        println!("dry-run: sh <downloaded-installer> --source --ref main");
-        println!("dry-run: upstream installer bootstraps Bun >= 1.4.4, builds native modules and installs omp");
+        println!("dry-run: download reviewed upstream installer for {} from {url} over HTTPS", app.id);
+        println!("dry-run: sh <downloaded-installer> {arguments}");
         return Ok("upstream-main-source".into());
     }
 
@@ -708,13 +719,14 @@ fn install_upstream_installer(
         .duration_since(std::time::UNIX_EPOCH)?
         .as_nanos();
     let temp_dir = std::env::temp_dir().join(format!(
-        "riceshower-oh-my-pi-{}-{nonce}",
+        "riceshower-{}-{}-{nonce}",
+        app.id,
         std::process::id()
     ));
     fs::create_dir(&temp_dir)?;
     let result = (|| -> Result<String> {
         let script = temp_dir.join("install.sh");
-        let script_path = script.to_str().context("invalid Oh My Pi installer path")?;
+        let script_path = script.to_str().context("invalid upstream installer path")?;
         run(
             runner,
             "curl",
@@ -729,28 +741,25 @@ fn install_upstream_installer(
                 "-o",
                 script_path,
             ],
-            "downloading official Oh My Pi installer",
+            "downloading reviewed upstream installer",
         )?;
         let mut args = vec![script_path];
         args.extend(app.installer_args.iter().map(String::as_str));
-        run(
-            runner,
-            "sh",
-            &args,
-            "installing Oh My Pi from upstream source",
-        )?;
-        let home = PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?);
-        let bun_root = std::env::var_os("BUN_INSTALL")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| home.join(".bun"));
-        let bun_omp = bun_root.join("bin/omp");
-        let local_bin = home.join(".local/bin");
-        let local_omp = local_bin.join("omp");
-        if bun_omp.is_file() && !local_omp.exists() {
-            fs::create_dir_all(&local_bin)?;
-            #[cfg(unix)]
-            std::os::unix::fs::symlink(&bun_omp, &local_omp)
-                .context("exposing omp on the standard user-local PATH for Orca")?;
+        run(runner, "sh", &args, "running reviewed upstream installer")?;
+        if app.id == "oh-my-pi" {
+            let home = PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?);
+            let bun_root = std::env::var_os("BUN_INSTALL")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| home.join(".bun"));
+            let bun_omp = bun_root.join("bin/omp");
+            let local_bin = home.join(".local/bin");
+            let local_omp = local_bin.join("omp");
+            if bun_omp.is_file() && !local_omp.exists() {
+                fs::create_dir_all(&local_bin)?;
+                #[cfg(unix)]
+                std::os::unix::fs::symlink(&bun_omp, &local_omp)
+                    .context("exposing omp on the standard user-local PATH for Orca")?;
+            }
         }
         Ok("upstream-main-source".into())
     })();
@@ -777,7 +786,7 @@ fn verification_program(
         .first()
         .context("application has no verification command")?
         .clone();
-    if app.kind == "upstream_installer" {
+    if app.id == "oh-my-pi" {
         let bun_root = bun_install
             .map(PathBuf::from)
             .unwrap_or_else(|| home.join(".bun"));
@@ -787,6 +796,11 @@ fn verification_program(
                 .to_str()
                 .context("non-UTF8 omp executable path")?
                 .to_string();
+        }
+    } else if app.kind == "source" && !program.contains('/') {
+        let candidate = home.join(".local/bin").join(&program);
+        if candidate.is_file() {
+            program = candidate.to_str().context("non-UTF8 app executable path")?.to_string();
         }
     }
     Ok(program)
@@ -1116,30 +1130,68 @@ fn install_source(app: &AppManifest, dry_run: bool, runner: &dyn Runner) -> Resu
         );
         return Ok(commit.into());
     }
-    if root.exists() {
-        fs::remove_dir_all(&root)
-            .with_context(|| format!("removing stale source {}", root.display()))?;
-    }
     if let Some(parent) = root.parent() {
         fs::create_dir_all(parent)?;
     }
-    run(
-        runner,
-        "git",
-        &[
-            "clone",
-            "--no-checkout",
-            url,
-            root.to_str().context("invalid source path")?,
-        ],
-        "cloning source app",
-    )?;
-    run(
-        runner,
-        "git",
-        &["-C", root.to_str().unwrap(), "checkout", "--detach", commit],
-        "checking out pinned source commit",
-    )?;
+    if root.exists() {
+        if !root.join(".git").is_dir() {
+            bail!("source cache path exists but is not a Git checkout: {}", root.display());
+        }
+        let root_text = root.to_str().context("invalid source path")?;
+        let remote = run(
+            runner,
+            "git",
+            &["-C", root_text, "remote", "get-url", "origin"],
+            "checking cached source origin",
+        )?;
+        if remote.trim() != url {
+            bail!("cached source origin mismatch for '{}': expected {url}, got {}", app.id, remote.trim());
+        }
+        let tracked_changes = runner.run("git", &["-C", root_text, "diff", "--quiet"])?;
+        if !tracked_changes.success {
+            bail!("cached source '{}' has tracked local changes; refusing to overwrite them", app.id);
+        }
+        let staged_changes = runner.run("git", &["-C", root_text, "diff", "--cached", "--quiet"])?;
+        if !staged_changes.success {
+            bail!("cached source '{}' has staged local changes; refusing to overwrite them", app.id);
+        }
+        run(
+            runner,
+            "git",
+            &["-C", root_text, "fetch", "--depth", "1", "origin", commit],
+            "refreshing cached source commit",
+        )?;
+        run(
+            runner,
+            "git",
+            &["-C", root_text, "checkout", "--detach", commit],
+            "checking out pinned source commit",
+        )?;
+        run(
+            runner,
+            "git",
+            &["-C", root_text, "reset", "--hard", commit],
+            "resetting cached source to pinned commit",
+        )?;
+    } else {
+        run(
+            runner,
+            "git",
+            &[
+                "clone",
+                "--no-checkout",
+                url,
+                root.to_str().context("invalid source path")?,
+            ],
+            "cloning source app",
+        )?;
+        run(
+            runner,
+            "git",
+            &["-C", root.to_str().unwrap(), "checkout", "--detach", commit],
+            "checking out pinned source commit",
+        )?;
+    }
     let actual = run(
         runner,
         "git",
