@@ -68,7 +68,7 @@ for shell_config in "$root/dotfiles/files/shell/bashrc" "$root/dotfiles/files/sh
     test "$(grep -Fc 'export EDITOR=nvim' "$shell_config")" -eq 1
     test "$(grep -Fc 'export VISUAL=nvim' "$shell_config")" -eq 1
     test "$(grep -Fc 'export SUDO_EDITOR=nvim' "$shell_config")" -eq 1
-    test "$(grep -Fc 'export TERMINAL=kitty' "$shell_config")" -eq 1
+    ! grep -Fq 'export TERMINAL=' "$shell_config"
     grep -Fq "command yazi \"\$@\" --cwd-file=\"\$tmp\"" "$shell_config"
     grep -Fq "builtin cd -- \"\$cwd\"" "$shell_config"
     grep -Fq "return \"\$yazi_status\"" "$shell_config"
