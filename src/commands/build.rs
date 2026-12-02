@@ -98,11 +98,9 @@ pub(super) fn build_tool(
             inventory: outcome.inventory.clone(),
         }];
         let writer = crate::deploy::SudoWriter { runner: &sudo };
-        crate::deploy::deploy_components(
+        crate::deploy::deploy_components_preserving_host_state(
             std::path::Path::new("/"),
             &files,
-            &[],
-            "debian",
             &crate::state::state_path(),
             &writer,
             false,
