@@ -1248,10 +1248,16 @@ fn replace_staged_files_transactionally(files: &[(&Path, &Path)]) -> Result<()> 
                 bail!("staged path is not a regular file: {}", staged.display());
             }
             if !destinations.insert(destination.to_path_buf()) {
-                bail!("duplicate transactional destination: {}", destination.display());
+                bail!(
+                    "duplicate transactional destination: {}",
+                    destination.display()
+                );
             }
             if staged == destination {
-                bail!("staged and destination paths must differ: {}", staged.display());
+                bail!(
+                    "staged and destination paths must differ: {}",
+                    staged.display()
+                );
             }
             let parent = destination
                 .parent()
@@ -1268,7 +1274,10 @@ fn replace_staged_files_transactionally(files: &[(&Path, &Path)]) -> Result<()> 
             let temporary = parent.join(format!(".{name}.riceshower-staged-{suffix}"));
             let backup = parent.join(format!(".{name}.riceshower-backup-{suffix}"));
             if temporary.exists() || backup.exists() {
-                bail!("transaction temporary path already exists for {}", destination.display());
+                bail!(
+                    "transaction temporary path already exists for {}",
+                    destination.display()
+                );
             }
             prepared.push((
                 staged.to_path_buf(),
@@ -1298,9 +1307,8 @@ fn replace_staged_files_transactionally(files: &[(&Path, &Path)]) -> Result<()> 
                         let _ = fs::remove_file(path);
                         let _ = fs::remove_file(source);
                     }
-                    return Err(copy_error).with_context(|| {
-                        format!("staging replacement for {}", staged.display())
-                    });
+                    return Err(copy_error)
+                        .with_context(|| format!("staging replacement for {}", staged.display()));
                 }
                 if let Err(permission_error) =
                     fs::set_permissions(temporary, fs::metadata(staged)?.permissions())
@@ -1317,17 +1325,15 @@ fn replace_staged_files_transactionally(files: &[(&Path, &Path)]) -> Result<()> 
                     let _ = fs::remove_file(path);
                     let _ = fs::remove_file(source);
                 }
-                return Err(error).with_context(|| {
-                    format!("staging replacement for {}", staged.display())
-                });
+                return Err(error)
+                    .with_context(|| format!("staging replacement for {}", staged.display()));
             }
         }
     }
 
     let mut failure = None;
     for index in 0..prepared.len() {
-        let (_, destination, temporary, backup, had_destination, installed) =
-            &mut prepared[index];
+        let (_, destination, temporary, backup, had_destination, installed) = &mut prepared[index];
         match fs::symlink_metadata(destination) {
             Ok(_) => {
                 if let Err(error) = fs::rename(&*destination, &*backup) {
@@ -1341,10 +1347,10 @@ fn replace_staged_files_transactionally(files: &[(&Path, &Path)]) -> Result<()> 
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => {
-                failure = Some(anyhow::Error::new(error).context(format!(
-                    "checking destination {}",
-                    destination.display()
-                )));
+                failure = Some(
+                    anyhow::Error::new(error)
+                        .context(format!("checking destination {}", destination.display())),
+                );
                 break;
             }
         }
@@ -1370,10 +1376,8 @@ fn replace_staged_files_transactionally(files: &[(&Path, &Path)]) -> Result<()> 
             if *installed {
                 if let Err(rollback) = fs::remove_file(&*destination) {
                     if rollback.kind() != std::io::ErrorKind::NotFound {
-                        rollback_errors.push(format!(
-                            "removing {}: {rollback}",
-                            destination.display()
-                        ));
+                        rollback_errors
+                            .push(format!("removing {}: {rollback}", destination.display()));
                     }
                 }
             }
@@ -1389,9 +1393,13 @@ fn replace_staged_files_transactionally(files: &[(&Path, &Path)]) -> Result<()> 
             let _ = fs::remove_file(&*temporary);
         }
         if rollback_errors.is_empty() {
-            return Err(error).context("transactional file replacement failed; previous files restored");
+            return Err(error)
+                .context("transactional file replacement failed; previous files restored");
         }
-        bail!("{error:#}; rollback was incomplete: {}", rollback_errors.join("; "));
+        bail!(
+            "{error:#}; rollback was incomplete: {}",
+            rollback_errors.join("; ")
+        );
     }
 
     for (_, _, _, backup, had_destination, _) in &prepared {
