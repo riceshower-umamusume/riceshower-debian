@@ -21,7 +21,7 @@ expected = {
     "Alt+Shift+Tab": "spawn noctalia msg window-switcher hold reverse",
     "Alt+F4": {"action": "window-close", "repeat": False},
     "Mod+S": "spawn noctalia msg panel-toggle control-center",
-    "Mod+Comma": "spawn noctalia msg settings-toggle",
+    "Mod+Shift+Comma": "spawn noctalia msg settings-toggle",
     "Mod+V": "spawn noctalia msg panel-toggle clipboard",
     "Mod+Shift+W": "spawn noctalia msg panel-toggle wallpaper",
     "Mod+Shift+A": "spawn noctalia msg screenshot-annotate",
