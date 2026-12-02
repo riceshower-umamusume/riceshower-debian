@@ -9,20 +9,14 @@ import tomllib
 root = pathlib.Path(sys.argv[1])
 profile = tomllib.loads((root / "profiles/terminal.toml").read_text())
 tools = set(profile.get("source_tools", []))
-required = {"yazi-fm", "yazi-cli"}
-assert required <= tools, f"terminal profile is missing Yazi source tools: {sorted(required - tools)}"
+assert "yazi" in tools, "terminal profile is missing the Yazi source tool"
 
-expected = {
-    "yazi-fm": ("yazi-fm", "bin/yazi"),
-    "yazi-cli": ("yazi-cli", "bin/ya"),
-}
-for tool_id, (cargo_path, artifact) in expected.items():
-    path = root / f"manifest/tools/{tool_id}.toml"
-    manifest = tomllib.loads(path.read_text())
-    assert manifest["repo"] == "https://github.com/sxyazi/yazi", tool_id
-    assert manifest["build_system"] == "cargo", tool_id
-    assert artifact in manifest["artifacts"], tool_id
-    assert len(manifest["ref"]) == 40, tool_id
+manifest = tomllib.loads((root / "manifest/tools/yazi.toml").read_text())
+assert manifest["repo"] == "https://github.com/sxyazi/yazi"
+assert manifest["build_system"] == "cargo"
+assert set(manifest["cargo_packages"]) == {"yazi-fm", "yazi-cli"}
+assert set(manifest["artifacts"]) == {"bin/yazi", "bin/ya"}
+assert len(manifest["ref"]) == 40
 
 dotfiles = tomllib.loads((root / "dotfiles/manifest.toml").read_text())
 assert any(
