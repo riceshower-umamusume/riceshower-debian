@@ -224,7 +224,10 @@ pub fn load(directory: &Path) -> Result<Vec<AppManifest>> {
                 _ => false,
             };
             if !approved {
-                bail!("upstream installer '{}' does not match a reviewed official installer contract", app.id);
+                bail!(
+                    "upstream installer '{}' does not match a reviewed official installer contract",
+                    app.id
+                );
             }
         }
         if app.kind == "appimage_latest"
@@ -710,7 +713,10 @@ fn install_upstream_installer(
         .context("upstream installer requires installer_url")?;
     let arguments = app.installer_args.join(" ");
     if dry_run {
-        println!("dry-run: download reviewed upstream installer for {} from {url} over HTTPS", app.id);
+        println!(
+            "dry-run: download reviewed upstream installer for {} from {url} over HTTPS",
+            app.id
+        );
         println!("dry-run: sh <downloaded-installer> {arguments}");
         return Ok("upstream-main-source".into());
     }
@@ -797,10 +803,21 @@ fn verification_program(
                 .context("non-UTF8 omp executable path")?
                 .to_string();
         }
+    } else if app.id.starts_with("hermes-") {
+        let candidate = home.join(".local/bin/hermes");
+        if candidate.is_file() {
+            program = candidate
+                .to_str()
+                .context("non-UTF8 Hermes executable path")?
+                .to_string();
+        }
     } else if app.kind == "source" && !program.contains('/') {
         let candidate = home.join(".local/bin").join(&program);
         if candidate.is_file() {
-            program = candidate.to_str().context("non-UTF8 app executable path")?.to_string();
+            program = candidate
+                .to_str()
+                .context("non-UTF8 app executable path")?
+                .to_string();
         }
     }
     Ok(program)
@@ -1135,7 +1152,10 @@ fn install_source(app: &AppManifest, dry_run: bool, runner: &dyn Runner) -> Resu
     }
     if root.exists() {
         if !root.join(".git").is_dir() {
-            bail!("source cache path exists but is not a Git checkout: {}", root.display());
+            bail!(
+                "source cache path exists but is not a Git checkout: {}",
+                root.display()
+            );
         }
         let root_text = root.to_str().context("invalid source path")?;
         let remote = run(
@@ -1145,15 +1165,26 @@ fn install_source(app: &AppManifest, dry_run: bool, runner: &dyn Runner) -> Resu
             "checking cached source origin",
         )?;
         if remote.trim() != url {
-            bail!("cached source origin mismatch for '{}': expected {url}, got {}", app.id, remote.trim());
+            bail!(
+                "cached source origin mismatch for '{}': expected {url}, got {}",
+                app.id,
+                remote.trim()
+            );
         }
         let tracked_changes = runner.run("git", &["-C", root_text, "diff", "--quiet"])?;
         if !tracked_changes.success {
-            bail!("cached source '{}' has tracked local changes; refusing to overwrite them", app.id);
+            bail!(
+                "cached source '{}' has tracked local changes; refusing to overwrite them",
+                app.id
+            );
         }
-        let staged_changes = runner.run("git", &["-C", root_text, "diff", "--cached", "--quiet"])?;
+        let staged_changes =
+            runner.run("git", &["-C", root_text, "diff", "--cached", "--quiet"])?;
         if !staged_changes.success {
-            bail!("cached source '{}' has staged local changes; refusing to overwrite them", app.id);
+            bail!(
+                "cached source '{}' has staged local changes; refusing to overwrite them",
+                app.id
+            );
         }
         run(
             runner,
@@ -1523,12 +1554,25 @@ mod tests {
             "orca",
             "deepseek-harness-desktop",
         ] {
-            assert!(manifests.iter().any(|app| app.id == id), "missing app manifest: {id}");
+            assert!(
+                manifests.iter().any(|app| app.id == id),
+                "missing app manifest: {id}"
+            );
             install(&root, id, true, &DesktopDryRunRunner).unwrap();
         }
-        let deepseek = manifests.iter().find(|app| app.id == "deepseek-harness-desktop").unwrap();
-        assert!(deepseek.notes.as_deref().unwrap().contains("no official Linux release package"));
-        assert!(deepseek.build_command.iter().any(|command| command.contains("24.22.3")));
+        let deepseek = manifests
+            .iter()
+            .find(|app| app.id == "deepseek-harness-desktop")
+            .unwrap();
+        assert!(deepseek
+            .notes
+            .as_deref()
+            .unwrap()
+            .contains("no official Linux release package"));
+        assert!(deepseek
+            .build_command
+            .iter()
+            .any(|command| command.contains("24.22.3")));
     }
 
     #[test]
