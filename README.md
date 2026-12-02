@@ -112,6 +112,34 @@ Installer không tự đặt lại kích thước zram hoặc thay đổi cấu 
 | [Luciole](https://github.com/noctalia-dev/luciole) | File manager | Meson / Ninja |
 | [Noctalia Greeter](https://github.com/noctalia-dev/noctalia-greeter) | Greeter dành cho greetd | Meson / Ninja |
 
+### Phím tắt Umbriel và Noctalia
+
+Cấu hình mặc định trong `dotfiles/files/umbriel/config.toml` kết hợp các thao tác quen thuộc của desktop Linux với điều khiển tiling của Umbriel. Các phím IPC gọi trực tiếp Noctalia Shell; không cần cài thêm launcher, clipboard manager hay screenshot tool bên ngoài.
+
+| Phím | Chức năng |
+| --- | --- |
+| `Super` | Noctalia Launcher |
+| `Super + Enter` | Kitty |
+| `Alt + Tab` / `Alt + Shift + Tab` | Chuyển ứng dụng tiến/lùi (giữ phím để chọn) |
+| `Alt + F4` / `Super + Q` | Đóng cửa sổ |
+| `Super + S` | Control Center |
+| `Super + ,` | Noctalia Settings |
+| `Super + V` | Clipboard history |
+| `Super + Shift + W` | Wallpaper picker |
+| `Print` | Chụp vùng màn hình |
+| `Super + Shift + A` | Chụp màn hình và mở annotation editor |
+| `Super + Ctrl + A` | Annotation overlay trực tiếp |
+| `Super + H/J/K/L` hoặc arrows | Focus cửa sổ theo hướng |
+| `Super + Shift + arrows` | Di chuyển cửa sổ/cột |
+| `Super + 1–9` | Chuyển workspace |
+| `Super + Shift + 1–9` | Chuyển cửa sổ sang workspace |
+| `Super + O` | Overview |
+| `Super + P` | Pin cửa sổ |
+| `Super + W` | Tab group |
+| `Super + Space` | Scratchpad |
+
+Các phím tiling hiện có được giữ nguyên; các chức năng Shell được gán vào tổ hợp không xung đột. Các phím media và brightness vẫn gọi Noctalia OSD, đồng thời tiếp tục hoạt động ở màn hình khóa khi được compositor cho phép. Xem [Umbriel keybinds](https://docs.noctalia.dev/umbriel/keybinds/) và [Noctalia IPC keybind integration](https://docs.noctalia.dev/noctalia/compositor-settings/umbriel/).
+
 Các component được build từ source upstream. Commit cài đặt mặc định được lấy từ `manifest/lock/ecosystem.lock.toml`, không tự động trỏ theo HEAD mới nhất của `main`. Dùng `install --latest` để resolve HEAD của upstream `main`; lockfile chỉ được cập nhật sau khi source build và deploy thành công. Với hệ thống đã cài, dùng `update --latest` để refresh lockfile rồi triển khai lại.
 
 Các build dependency gồm toolchain C/C++ (C++20/C++23 tùy component), Meson, Ninja, `just`, `pkg-config`, Wayland scanner và các thư viện phát triển liên quan đến Wayland, wlroots, libinput, xkbcommon, DRM, XCB, Cairo, Pango, GLib, PipeWire, Polkit, font/rendering, JSON và TOML. Danh sách version floor và package mapping chính xác nằm trong:
