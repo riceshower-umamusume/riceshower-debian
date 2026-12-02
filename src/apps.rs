@@ -1605,7 +1605,9 @@ mod tests {
                 fs::create_dir_all(root.join(".git"))?;
             }
             let stdout = if program == "git"
-                && args.windows(3).any(|window| window == ["remote", "get-url", "origin"])
+                && args
+                    .windows(3)
+                    .any(|window| window == ["remote", "get-url", "origin"])
             {
                 self.source_url.clone()
             } else if program == "git" && args.contains(&"rev-parse") {
@@ -1631,10 +1633,7 @@ mod tests {
         }
     }
 
-    fn saw_recipe(
-        calls: &[(String, Vec<String>)],
-        recipe: &str,
-    ) -> bool {
+    fn saw_recipe(calls: &[(String, Vec<String>)], recipe: &str) -> bool {
         calls.iter().any(|(program, args)| {
             program == "sh" && args.last().is_some_and(|value| value == recipe)
         })
