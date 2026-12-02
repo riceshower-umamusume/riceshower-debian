@@ -1224,6 +1224,150 @@ pub fn print(directory: &Path) -> Result<()> {
     }
     Ok(())
 }
+fn replace_staged_files_transactionally(files: &[(&Path, &Path)]) -> Result<()> {
+    use std::collections::BTreeSet;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
+    let mut destinations = BTreeSet::new();
+    let mut prepared: Vec<(PathBuf, PathBuf, PathBuf, PathBuf, bool, bool)> = Vec::new();
+
+    for (index, (staged, destination)) in files.iter().enumerate() {
+        let metadata = fs::symlink_metadata(staged)
+            .with_context(|| format!("checking staged file {}", staged.display()))?;
+        if !metadata.file_type().is_file() {
+            bail!("staged path is not a regular file: {}", staged.display());
+        }
+        if !destinations.insert(destination.to_path_buf()) {
+            bail!("duplicate transactional destination: {}", destination.display());
+        }
+        if staged == destination {
+            bail!("staged and destination paths must differ: {}", staged.display());
+        }
+        let parent = destination
+            .parent()
+            .filter(|path| !path.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        if !parent.is_dir() {
+            bail!("destination directory does not exist: {}", parent.display());
+        }
+        let name = destination
+            .file_name()
+            .context("transaction destination has no file name")?
+            .to_string_lossy();
+        let suffix = format!("{}-{nonce}-{index}", std::process::id());
+        let temporary = parent.join(format!(".{name}.riceshower-staged-{suffix}"));
+        let backup = parent.join(format!(".{name}.riceshower-backup-{suffix}"));
+        if temporary.exists() || backup.exists() {
+            bail!("transaction temporary path already exists for {}", destination.display());
+        }
+        prepared.push((
+            staged.to_path_buf(),
+            destination.to_path_buf(),
+            temporary,
+            backup,
+            false,
+            false,
+        ));
+    }
+
+    for index in 0..prepared.len() {
+        let (staged, _, temporary, _, _, _) = &prepared[index];
+        if let Err(error) = fs::copy(staged, temporary)
+            .with_context(|| format!("staging replacement for {}", staged.display()))
+        {
+            for (_, _, path, _, _, _) in &prepared {
+                let _ = fs::remove_file(path);
+            }
+            return Err(error);
+        }
+        if let Err(error) = fs::set_permissions(temporary, fs::metadata(staged)?.permissions()) {
+            for (_, _, path, _, _, _) in &prepared {
+                let _ = fs::remove_file(path);
+            }
+            return Err(error.into());
+        }
+    }
+
+    let mut failure = None;
+    for index in 0..prepared.len() {
+        let (_, destination, temporary, backup, had_destination, installed) =
+            &mut prepared[index];
+        match fs::symlink_metadata(destination) {
+            Ok(_) => {
+                if let Err(error) = fs::rename(&*destination, &*backup) {
+                    failure = Some(anyhow::Error::new(error).context(format!(
+                        "backing up existing destination {}",
+                        destination.display()
+                    )));
+                    break;
+                }
+                *had_destination = true;
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => {
+                failure = Some(anyhow::Error::new(error).context(format!(
+                    "checking destination {}",
+                    destination.display()
+                )));
+                break;
+            }
+        }
+        if let Err(error) = fs::rename(&*temporary, &*destination) {
+            if *had_destination {
+                let _ = fs::rename(&*backup, &*destination);
+                *had_destination = false;
+            }
+            failure = Some(anyhow::Error::new(error).context(format!(
+                "installing staged destination {}",
+                destination.display()
+            )));
+            break;
+        }
+        *installed = true;
+    }
+
+    if let Some(error) = failure {
+        let mut rollback_errors = Vec::new();
+        for (_, destination, temporary, backup, had_destination, installed) in
+            prepared.iter_mut().rev()
+        {
+            if *installed {
+                if let Err(rollback) = fs::remove_file(&*destination) {
+                    if rollback.kind() != std::io::ErrorKind::NotFound {
+                        rollback_errors.push(format!(
+                            "removing {}: {rollback}",
+                            destination.display()
+                        ));
+                    }
+                }
+            }
+            if *had_destination {
+                if let Err(rollback) = fs::rename(&*backup, &*destination) {
+                    rollback_errors.push(format!(
+                        "restoring {} from {}: {rollback}",
+                        destination.display(),
+                        backup.display()
+                    ));
+                }
+            }
+            let _ = fs::remove_file(&*temporary);
+        }
+        if rollback_errors.is_empty() {
+            return Err(error).context("transactional file replacement failed; previous files restored");
+        }
+        bail!("{error:#}; rollback was incomplete: {}", rollback_errors.join("; "));
+    }
+
+    for (staged, _, _, backup, had_destination, _) in &prepared {
+        let _ = fs::remove_file(staged);
+        if *had_destination {
+            let _ = fs::remove_file(backup);
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
