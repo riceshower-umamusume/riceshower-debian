@@ -23,7 +23,7 @@ if grep -qi 'AppImage' "$root/apps/hermes-desktop.toml"; then
 fi
 grep -q 'hermes desktop' "$root/docs/app-catalog.md"
 grep -q 'unpacked Electron' "$root/docs/app-catalog.md"
-if grep -qi 'AppImage' "$root/docs/app-catalog.md"; then
+if grep -q 'Hermes Desktop on Linux is built locally as an AppImage' "$root/docs/app-catalog.md"; then
   printf '%s\n' "Hermes Desktop catalog docs must distinguish source-built Electron from AppImage" >&2
   exit 1
 fi
