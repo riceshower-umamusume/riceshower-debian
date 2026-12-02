@@ -31,7 +31,6 @@ for chord, action in expected.items():
     if actual != action:
         raise SystemExit(f"{path}: expected {chord} = {action!r}, got {actual!r}")
 
-# Keep the existing tiling-oriented defaults intact.
 preserved = {
     "Mod": "spawn noctalia msg panel-toggle launcher",
     "Mod+Return": {"action": "spawn kitty", "repeat": False},
