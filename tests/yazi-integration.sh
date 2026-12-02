@@ -16,6 +16,7 @@ assert {"file", "ffmpeg", "7zip", "jq", "poppler-utils", "xdg-utils"} <= set(pro
 manifest = tomllib.loads((root / "manifest/tools/yazi.toml").read_text())
 assert manifest["repo"] == "https://github.com/sxyazi/yazi"
 assert manifest["build_system"] == "cargo"
+assert manifest["required"] is True
 assert set(manifest["cargo_packages"]) == {"yazi-fm", "yazi-cli"}
 assert set(manifest["artifacts"]) == {"bin/yazi", "bin/ya"}
 assert len(manifest["ref"]) == 40
