@@ -1,6 +1,6 @@
 schema = 1
 id = "terminal"
-name = "Zsh + Starship + Neovim terminal"
+name = "Zsh + Starship + Neovim + Yazi terminal"
 packages = [
   "zsh",
   "starship",
