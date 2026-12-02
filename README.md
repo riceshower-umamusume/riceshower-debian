@@ -225,6 +225,10 @@ Các dependency riêng không được cài đè vào `/usr`. Debian testing và
 | `opencode-desktop` | OpenCode Desktop (GUI, không phải CLI) | Kênh tải Desktop chính thức opencode.ai, `.deb` theo kiến trúc |
 | `oh-my-pi` | Oh My Pi (omp) | Installer chính thức, build source từ nhánh upstream main, Bun ≥1.4.4 |
 | `orca` | Orca Desktop | AppImage Linux chính thức x64/ARM64, tự cập nhật, cài user-local |
+| `hermes-agent` | Hermes Agent CLI | Installer source chính thức, upstream main |
+| `hermes-desktop` | Hermes Agent Desktop | Build AppImage Linux từ source bằng installer chính thức |
+| `harness2` | Google Research Harness² | CLI research/benchmark, source pin, Python 3.12 qua uv |
+| `deepseek-harness-desktop` | DeepSeek Harness Desktop | Electron desktop source-run trên Linux; upstream chưa có release target Linux |
 
 Cài OpenCode Desktop riêng sau khi clone repo:
 
@@ -455,6 +459,20 @@ bash scripts/install-opencode-desktop.sh
 ```
 
 OpenCode Desktop là ứng dụng GUI riêng, không phải OpenCode CLI. Gói được tải từ kênh desktop chính thức của OpenCode theo kiến trúc amd64/arm64; installer kiểm tra tên package, version và architecture trước khi giao cho APT cài dependency. Ứng dụng là tùy chọn trong Wizard, không tự cài trên mọi máy. Cần đăng nhập vào phiên đồ họa Noctalia/Wayland để mở giao diện.
+
+Hermes CLI và Hermes Desktop là hai lựa chọn độc lập. Cả hai theo upstream main và giữ nguyên dữ liệu `~/.hermes`; Desktop build AppImage tại máy Debian, không tải một Linux stable bundle không tồn tại. Harness² là CLI nghiên cứu, không phải GUI; cài package Python 3.12 nhưng không tự tải benchmark data, không yêu cầu đăng nhập Google Cloud và không khởi chạy Docker. Orca Desktop tiếp tục dùng AppImage chính thức có self-update.
+
+DeepSeek Harness Desktop hiện ở developer preview. Upstream chỉ khai báo package targets cho macOS và Windows; Linux chưa có release package chính thức. RiceShower tạo launcher user-local chạy Electron `dev:desktop` từ source đã pin, yêu cầu Node.js ≥24.22.3 và pnpm 11.28.5. Đây là desktop source-run, không được coi là gói Linux production. Xem [chi tiết app catalog](docs/app-catalog.md#agent-clis-and-desktop-applications).
+
+Cài thử riêng hoặc chọn trong bước Optional applications của Wizard:
+
+```bash
+./install.sh install-app hermes-agent --dry-run
+./install.sh install-app hermes-desktop --dry-run
+./install.sh install-app harness2 --dry-run
+./install.sh install-app orca --dry-run
+./install.sh install-app deepseek-harness-desktop --dry-run
+```
 
 Kiến trúc được lấy bằng `dpkg --print-architecture`. App install thành công được ghi vào:
 
