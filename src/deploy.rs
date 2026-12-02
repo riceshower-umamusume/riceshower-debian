@@ -424,6 +424,24 @@ pub fn deploy_components(
     }
 }
 
+pub fn deploy_components_preserving_host_state(
+    root: &Path,
+    components: &[DeployComponent],
+    state_path: &Path,
+    writer: &dyn DeployWriter,
+    dry_run: bool,
+) -> Result<()> {
+    deploy_components(
+        root,
+        components,
+        &[],
+        "private",
+        state_path,
+        writer,
+        dry_run,
+    )
+}
+
 fn track_missing_directories(
     path: &Path,
     applied: &mut Vec<Applied>,
@@ -691,6 +709,40 @@ mod tests {
         assert_eq!(saved.distro, "debian-sid");
         assert_eq!(saved.packages, vec!["flatpak", "fuse3"]);
         assert!(saved.package_ownership_tracked);
+    }
+
+    #[test]
+    fn private_component_deploy_preserves_host_distro_and_package_ownership() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().join("root");
+        let staging = directory.path().join("staging");
+        let state_path = directory.path().join("state/state.toml");
+        fs::create_dir_all(staging.join("usr/local/bin")).unwrap();
+        fs::write(staging.join("usr/local/bin/tool"), "private dependency").unwrap();
+
+        let original = state::State {
+            schema: 1,
+            distro: "debian-sid".to_string(),
+            packages: vec!["curl".to_string(), "nodejs".to_string()],
+            package_ownership_tracked: true,
+            ..state::State::default()
+        };
+        state::save(&state_path, &original).unwrap();
+
+        deploy_components_preserving_host_state(
+            &root,
+            &[component(&staging)],
+            &state_path,
+            &DirectWriter,
+            false,
+        )
+        .unwrap();
+
+        let saved = state::load(&state_path).unwrap().unwrap();
+        assert_eq!(saved.distro, "debian-sid");
+        assert_eq!(saved.packages, vec!["curl", "nodejs"]);
+        assert!(saved.package_ownership_tracked);
+        assert!(saved.components.contains_key("umbriel"));
     }
 
     #[test]
