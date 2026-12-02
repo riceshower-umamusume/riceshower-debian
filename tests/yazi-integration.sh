@@ -10,6 +10,7 @@ root = pathlib.Path(sys.argv[1])
 profile = tomllib.loads((root / "profiles/terminal.toml").read_text())
 tools = set(profile.get("source_tools", []))
 assert "yazi" in tools, "terminal profile is missing the Yazi source tool"
+assert {"file", "ffmpeg", "7zip", "jq", "poppler-utils", "xdg-utils"} <= set(profile["packages"])
 
 manifest = tomllib.loads((root / "manifest/tools/yazi.toml").read_text())
 assert manifest["repo"] == "https://github.com/sxyazi/yazi"
