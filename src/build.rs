@@ -139,7 +139,13 @@ pub fn build_component(
             if !manifest_path.is_file() {
                 bail!("Cargo workspace manifest {} does not exist", manifest_path.display());
             }
+            let release_config = source_dir.join(".cargo/release.toml");
+            if !release_config.is_file() {
+                bail!("Cargo release configuration {} does not exist", release_config.display());
+            }
             let mut args = vec![
+                "--config".to_string(),
+                path_string(&release_config)?,
                 "build".to_string(),
                 "--release".to_string(),
                 "--locked".to_string(),
@@ -153,6 +159,7 @@ pub fn build_component(
             let mut cargo_env = env.to_vec();
             cargo_env.retain(|(key, _)| key != "CARGO_TARGET_DIR");
             cargo_env.push(("CARGO_TARGET_DIR".to_string(), path_string(&build_dir)?));
+            cargo_env.push(("RUSTC_BOOTSTRAP".to_string(), "1".to_string()));
             run_program(runner, "cargo", &args, "cargo workspace build", &cargo_env)?;
             for artifact in &component.artifacts {
                 let relative = validate_relative_path(Path::new(artifact))?;
