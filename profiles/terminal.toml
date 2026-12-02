@@ -18,7 +18,6 @@ packages = [
   "btop",
   "fastfetch",
   "neovim",
-  "kitty",
   "tree-sitter-cli",
   "file",
   "ffmpeg",
