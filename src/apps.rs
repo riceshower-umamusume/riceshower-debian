@@ -525,7 +525,18 @@ fn install_apt(
                     run(
                         runner,
                         "curl",
-                        &["--fail", "--silent", "--show-error", "--location", "--proto", "=https", "--tlsv1.2", "--output", &temp_path, url],
+                        &[
+                            "--fail",
+                            "--silent",
+                            "--show-error",
+                            "--location",
+                            "--proto",
+                            "=https",
+                            "--tlsv1.2",
+                            "--output",
+                            &temp_path,
+                            url,
+                        ],
                         "downloading APT signing key",
                     )?;
                     let key_info = run(
@@ -534,15 +545,25 @@ fn install_apt(
                         &["--batch", "--show-keys", "--with-colons", &temp_path],
                         "inspecting APT signing key",
                     )?;
-                    let expected = app.apt_key_fingerprint.as_deref().unwrap_or_default().replace(' ', "").to_ascii_uppercase();
-                    let actual = key_info.lines()
+                    let expected = app
+                        .apt_key_fingerprint
+                        .as_deref()
+                        .unwrap_or_default()
+                        .replace(' ', "")
+                        .to_ascii_uppercase();
+                    let actual = key_info
+                        .lines()
                         .filter(|line| line.starts_with("fpr:"))
                         .filter_map(|line| line.split(':').nth(9))
                         .map(|fingerprint| fingerprint.to_ascii_uppercase())
                         .find(|fingerprint| fingerprint == &expected);
                     if expected.is_empty() || actual.is_none() {
                         let _ = runner.run("rm", &["-f", "--", &temp_path]);
-                        bail!("APT signing key fingerprint mismatch for '{}'; expected {}", app.id, expected);
+                        bail!(
+                            "APT signing key fingerprint mismatch for '{}'; expected {}",
+                            app.id,
+                            expected
+                        );
                     }
                     let install_result = run_sudo(
                         runner,
@@ -552,6 +573,8 @@ fn install_apt(
                     let _ = runner.run("rm", &["-f", "--", &temp_path]);
                     install_result?;
                 }
+            }
+
             }
 
             let source = source.replace("arch=amd64", &format!("arch={arch}"));
