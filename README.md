@@ -226,7 +226,7 @@ Các dependency riêng không được cài đè vào `/usr`. Debian testing và
 | `oh-my-pi` | Oh My Pi (omp) | Installer chính thức, build source từ nhánh upstream main, Bun ≥1.4.4 |
 | `orca` | Orca Desktop | AppImage Linux chính thức x64/ARM64, tự cập nhật, cài user-local |
 | `hermes-agent` | Hermes Agent CLI | Installer source chính thức, upstream main |
-| `hermes-desktop` | Hermes Agent Desktop | Build AppImage Linux từ source bằng installer chính thức |
+| `hermes-desktop` | Hermes Agent Desktop | Build Electron app unpacked từ source; mở bằng `hermes desktop` |
 | `harness2` | Google Research Harness² | CLI research/benchmark, source pin, Python 3.12 qua uv |
 | `deepseek-harness-desktop` | DeepSeek Harness Desktop | Electron desktop source-run trên Linux; upstream chưa có release target Linux |
 
@@ -460,7 +460,7 @@ bash scripts/install-opencode-desktop.sh
 
 OpenCode Desktop là ứng dụng GUI riêng, không phải OpenCode CLI. Gói được tải từ kênh desktop chính thức của OpenCode theo kiến trúc amd64/arm64; installer kiểm tra tên package, version và architecture trước khi giao cho APT cài dependency. Ứng dụng là tùy chọn trong Wizard, không tự cài trên mọi máy. Cần đăng nhập vào phiên đồ họa Noctalia/Wayland để mở giao diện.
 
-Hermes CLI và Hermes Desktop là hai lựa chọn độc lập. Cả hai theo upstream main và giữ nguyên dữ liệu `~/.hermes`; Desktop build AppImage tại máy Debian, không tải một Linux stable bundle không tồn tại. Harness² là CLI nghiên cứu, không phải GUI; cài package Python 3.12 nhưng không tự tải benchmark data, không yêu cầu đăng nhập Google Cloud và không khởi chạy Docker. Orca Desktop tiếp tục dùng AppImage chính thức có self-update.
+Hermes CLI và Hermes Desktop là hai lựa chọn độc lập. Cả hai theo upstream main và giữ nguyên dữ liệu `~/.hermes`. Desktop trên Linux được build thành Electron app unpacked trong source checkout, không phải AppImage hay stable bundle. Sau khi cài, chạy `hermes desktop` để mở; upstream CLI sẽ tự tạo application-menu entry sau lần mở thành công đầu tiên. Harness² là CLI nghiên cứu, không phải GUI; cài package Python 3.12 nhưng không tự tải benchmark data, không yêu cầu đăng nhập Google Cloud và không khởi chạy Docker. Orca Desktop tiếp tục dùng AppImage chính thức có self-update.
 
 DeepSeek Harness Desktop hiện ở developer preview. Upstream chỉ khai báo package targets cho macOS và Windows; Linux chưa có release package chính thức. RiceShower build artifacts và Electron shell từ source đã pin, rồi tạo launcher user-local dùng `start:desktop` để chạy lại artifacts đã build mà không compile lại mỗi lần mở; yêu cầu Node.js ^24.22.3 hoặc ≥26.13.1 và pnpm 11.28.5 qua npm/npx. Đây là desktop source-run, không được coi là gói Linux production. Xem [chi tiết app catalog](docs/app-catalog.md#agent-clis-and-desktop-applications).
 
