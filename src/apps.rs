@@ -751,7 +751,12 @@ fn install_upstream_installer(
         )?;
         let mut args = vec![script_path];
         args.extend(app.installer_args.iter().map(String::as_str));
-        run(runner, "sh", &args, "running reviewed upstream installer")?;
+        let shell = if app.id.starts_with("hermes-") {
+            "bash"
+        } else {
+            "sh"
+        };
+        run(runner, shell, &args, "running reviewed upstream installer")?;
         if app.id == "oh-my-pi" {
             let home = PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?);
             let bun_root = std::env::var_os("BUN_INSTALL")
@@ -1541,6 +1546,54 @@ mod tests {
     fn oh_my_pi_dry_run_uses_the_official_source_installer() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps");
         install(&root, "oh-my-pi", true, &DesktopDryRunRunner).unwrap();
+    }
+
+    struct InstallerRecordingRunner {
+        calls: std::cell::RefCell<Vec<(String, Vec<String>)>>,
+    }
+
+    impl Runner for InstallerRecordingRunner {
+        fn run(&self, program: &str, args: &[&str]) -> Result<crate::process::CommandOutput> {
+            self.calls.borrow_mut().push((
+                program.to_string(),
+                args.iter().map(|arg| arg.to_string()).collect(),
+            ));
+            Ok(crate::process::CommandOutput {
+                success: true,
+                code: Some(0),
+                stdout: String::new(),
+                stderr: String::new(),
+            })
+        }
+
+        fn run_with_stdin(
+            &self,
+            program: &str,
+            args: &[&str],
+            _input: &str,
+        ) -> Result<crate::process::CommandOutput> {
+            self.run(program, args)
+        }
+    }
+
+    #[test]
+    fn hermes_official_installers_run_under_bash_with_main_channel_flags() {
+        for id in ["hermes-agent", "hermes-desktop"] {
+            let app = load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("apps"))
+                .unwrap()
+                .into_iter()
+                .find(|app| app.id == id)
+                .unwrap();
+            let runner = InstallerRecordingRunner {
+                calls: std::cell::RefCell::new(Vec::new()),
+            };
+            install_upstream_installer(&app, false, &runner).unwrap();
+            let calls = runner.calls.borrow();
+            assert!(calls.iter().any(|(program, args)| {
+                program == "bash" && args.iter().any(|arg| arg.ends_with("/install.sh"))
+            }));
+            assert!(!calls.iter().any(|(program, _)| program == "sh"));
+        }
     }
 
     #[test]
