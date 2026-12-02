@@ -103,7 +103,9 @@ its fixed argument list directly, without shell interpolation. The allowlist is
 maintained in the Rust backend: Oh My Pi uses its reviewed POSIX-shell installer;
 Hermes Agent CLI and Hermes Desktop use the official NousResearch installer under
 Bash. Hermes Desktop adds the explicit `--include-desktop` flag to build the
-Linux AppImage. Arbitrary catalog entries cannot opt into this backend.
+unpacked Electron application. Launch it with `hermes desktop`; the upstream CLI
+reuses the prepared build and creates its Linux application-menu entry after the
+first successful launch. Arbitrary catalog entries cannot opt into this backend.
 
 
 
@@ -170,7 +172,7 @@ Selecting one app does not silently select another.
 | App ID | Upstream | Install behavior |
 | --- | --- | --- |
 | `hermes-agent` | `NousResearch/hermes-agent` | Official source installer, upstream `main`, CLI only |
-| `hermes-desktop` | `NousResearch/hermes-agent` | Official source installer with `--include-desktop`; builds the Linux AppImage locally |
+| `hermes-desktop` | `NousResearch/hermes-agent` | Official source installer with `--include-desktop`; builds an unpacked Electron app locally |
 | `harness2` | `google-research/harness2` | Pinned source checkout, uv-managed Python 3.12, Harness² CLI |
 | `orca` | `stablyai/orca` | Official Linux AppImage, self-updating |
 | `deepseek-harness-desktop` | `deepseek-ai/deepseek-harness` | Pinned source checkout and user-local Electron launcher |
@@ -186,7 +188,7 @@ Example:
 ./install.sh install-app deepseek-harness-desktop --dry-run
 ```
 
-Hermes CLI and Desktop are separate catalog entries. Both use the official installer and preserve the user's `~/.hermes` data. Hermes Desktop on Linux is built locally as an AppImage; upstream does not currently publish a normal stable Linux Desktop download channel.
+Hermes CLI and Desktop are separate catalog entries. Both use the official installer and preserve the user's `~/.hermes` data. On Linux, `--include-desktop` prepares an unpacked Electron app inside the Hermes source checkout; it does not produce an AppImage or a signed stable bundle. Run `hermes desktop` to launch the prepared app. The upstream CLI builds or reuses the unpacked artifact and registers the Linux application-menu entry after the first successful launch.
 
 Harness² is a research/benchmark CLI, not a desktop GUI. Its core Python package targets Python 3.12 or 3.13. Benchmark data, Google Cloud authentication, Docker, and benchmark-specific setup are deliberately not run during base installation. After installing the CLI, run `harness2-setup <bench>` only for the benchmark you intend to use.
 
