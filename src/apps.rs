@@ -908,12 +908,20 @@ fn install_latest_appimage(
             use std::os::unix::fs::PermissionsExt;
             fs::set_permissions(&temporary, fs::Permissions::from_mode(0o755))?;
         }
-        fs::rename(&temporary, &destination).context("atomically replacing the Orca AppImage")?;
+        fs::create_dir_all(&desktop_dir)?;
+        let temporary_desktop = desktop_dir.join(format!(
+            ".orca.desktop.download.{}-{nonce}",
+            std::process::id()
+        ));
         let executable = desktop_exec_path(&destination)?;
         let entry = format!(
             "[Desktop Entry]\nType=Application\nName=Orca\nComment=AI coding agent workspace\nExec=\"{executable}\" %U\nTryExec=\"{executable}\"\nIcon=applications-development\nTerminal=false\nCategories=Development;IDE;Utility;\nStartupWMClass=Orca\n"
         );
-        crate::atomic_file::write(&desktop_file, entry.as_bytes())?;
+        crate::atomic_file::write(&temporary_desktop, entry.as_bytes())?;
+        replace_staged_files_transactionally(&[
+            (temporary.as_path(), destination.as_path()),
+            (temporary_desktop.as_path(), desktop_file.as_path()),
+        ])?;
         Ok("latest-official-appimage".into())
     })();
     if result.is_err() {
@@ -1232,60 +1240,87 @@ fn replace_staged_files_transactionally(files: &[(&Path, &Path)]) -> Result<()> 
     let mut destinations = BTreeSet::new();
     let mut prepared: Vec<(PathBuf, PathBuf, PathBuf, PathBuf, bool, bool)> = Vec::new();
 
-    for (index, (staged, destination)) in files.iter().enumerate() {
-        let metadata = fs::symlink_metadata(staged)
-            .with_context(|| format!("checking staged file {}", staged.display()))?;
-        if !metadata.file_type().is_file() {
-            bail!("staged path is not a regular file: {}", staged.display());
+    let validation = (|| -> Result<()> {
+        for (index, (staged, destination)) in files.iter().enumerate() {
+            let metadata = fs::symlink_metadata(staged)
+                .with_context(|| format!("checking staged file {}", staged.display()))?;
+            if !metadata.file_type().is_file() {
+                bail!("staged path is not a regular file: {}", staged.display());
+            }
+            if !destinations.insert(destination.to_path_buf()) {
+                bail!("duplicate transactional destination: {}", destination.display());
+            }
+            if staged == destination {
+                bail!("staged and destination paths must differ: {}", staged.display());
+            }
+            let parent = destination
+                .parent()
+                .filter(|path| !path.as_os_str().is_empty())
+                .unwrap_or_else(|| Path::new("."));
+            if !parent.is_dir() {
+                bail!("destination directory does not exist: {}", parent.display());
+            }
+            let name = destination
+                .file_name()
+                .context("transaction destination has no file name")?
+                .to_string_lossy();
+            let suffix = format!("{}-{nonce}-{index}", std::process::id());
+            let temporary = parent.join(format!(".{name}.riceshower-staged-{suffix}"));
+            let backup = parent.join(format!(".{name}.riceshower-backup-{suffix}"));
+            if temporary.exists() || backup.exists() {
+                bail!("transaction temporary path already exists for {}", destination.display());
+            }
+            prepared.push((
+                staged.to_path_buf(),
+                destination.to_path_buf(),
+                temporary,
+                backup,
+                false,
+                false,
+            ));
         }
-        if !destinations.insert(destination.to_path_buf()) {
-            bail!("duplicate transactional destination: {}", destination.display());
+        Ok(())
+    })();
+
+    if let Err(error) = validation {
+        for (staged, _) in files {
+            let _ = fs::remove_file(staged);
         }
-        if staged == destination {
-            bail!("staged and destination paths must differ: {}", staged.display());
-        }
-        let parent = destination
-            .parent()
-            .filter(|path| !path.as_os_str().is_empty())
-            .unwrap_or_else(|| Path::new("."));
-        if !parent.is_dir() {
-            bail!("destination directory does not exist: {}", parent.display());
-        }
-        let name = destination
-            .file_name()
-            .context("transaction destination has no file name")?
-            .to_string_lossy();
-        let suffix = format!("{}-{nonce}-{index}", std::process::id());
-        let temporary = parent.join(format!(".{name}.riceshower-staged-{suffix}"));
-        let backup = parent.join(format!(".{name}.riceshower-backup-{suffix}"));
-        if temporary.exists() || backup.exists() {
-            bail!("transaction temporary path already exists for {}", destination.display());
-        }
-        prepared.push((
-            staged.to_path_buf(),
-            destination.to_path_buf(),
-            temporary,
-            backup,
-            false,
-            false,
-        ));
+        return Err(error);
     }
 
     for index in 0..prepared.len() {
         let (staged, _, temporary, _, _, _) = &prepared[index];
-        if let Err(error) = fs::copy(staged, temporary)
-            .with_context(|| format!("staging replacement for {}", staged.display()))
-        {
-            for (_, _, path, _, _, _) in &prepared {
-                let _ = fs::remove_file(path);
+        if let Err(error) = fs::rename(staged, temporary) {
+            if error.raw_os_error() == Some(libc::EXDEV) {
+                if let Err(copy_error) = fs::copy(staged, temporary) {
+                    for (source, _, path, _, _, _) in &prepared {
+                        let _ = fs::remove_file(path);
+                        let _ = fs::remove_file(source);
+                    }
+                    return Err(copy_error).with_context(|| {
+                        format!("staging replacement for {}", staged.display())
+                    });
+                }
+                if let Err(permission_error) =
+                    fs::set_permissions(temporary, fs::metadata(staged)?.permissions())
+                {
+                    for (source, _, path, _, _, _) in &prepared {
+                        let _ = fs::remove_file(path);
+                        let _ = fs::remove_file(source);
+                    }
+                    return Err(permission_error.into());
+                }
+                let _ = fs::remove_file(staged);
+            } else {
+                for (source, _, path, _, _, _) in &prepared {
+                    let _ = fs::remove_file(path);
+                    let _ = fs::remove_file(source);
+                }
+                return Err(error).with_context(|| {
+                    format!("staging replacement for {}", staged.display())
+                });
             }
-            return Err(error);
-        }
-        if let Err(error) = fs::set_permissions(temporary, fs::metadata(staged)?.permissions()) {
-            for (_, _, path, _, _, _) in &prepared {
-                let _ = fs::remove_file(path);
-            }
-            return Err(error.into());
         }
     }
 
@@ -1359,15 +1394,13 @@ fn replace_staged_files_transactionally(files: &[(&Path, &Path)]) -> Result<()> 
         bail!("{error:#}; rollback was incomplete: {}", rollback_errors.join("; "));
     }
 
-    for (staged, _, _, backup, had_destination, _) in &prepared {
-        let _ = fs::remove_file(staged);
+    for (_, _, _, backup, had_destination, _) in &prepared {
         if *had_destination {
             let _ = fs::remove_file(backup);
         }
     }
     Ok(())
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
