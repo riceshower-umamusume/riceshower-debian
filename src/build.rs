@@ -137,11 +137,17 @@ pub fn build_component(
         } else {
             let manifest_path = source_dir.join("Cargo.toml");
             if !manifest_path.is_file() {
-                bail!("Cargo workspace manifest {} does not exist", manifest_path.display());
+                bail!(
+                    "Cargo workspace manifest {} does not exist",
+                    manifest_path.display()
+                );
             }
             let release_config = source_dir.join(".cargo/release.toml");
             if !release_config.is_file() {
-                bail!("Cargo release configuration {} does not exist", release_config.display());
+                bail!(
+                    "Cargo release configuration {} does not exist",
+                    release_config.display()
+                );
             }
             let mut args = vec![
                 "--config".to_string(),
@@ -168,7 +174,10 @@ pub fn build_component(
                     .context("Cargo artifact has no filename")?;
                 let built_binary = build_dir.join("release").join(binary_name);
                 if !built_binary.is_file() {
-                    bail!("Cargo did not produce declared binary {}", built_binary.display());
+                    bail!(
+                        "Cargo did not produce declared binary {}",
+                        built_binary.display()
+                    );
                 }
                 let destination = prefix_dir.join(&relative);
                 if let Some(parent) = destination.parent() {
@@ -176,7 +185,11 @@ pub fn build_component(
                         .with_context(|| format!("creating {}", parent.display()))?;
                 }
                 fs::copy(&built_binary, &destination).with_context(|| {
-                    format!("staging {} as {}", built_binary.display(), destination.display())
+                    format!(
+                        "staging {} as {}",
+                        built_binary.display(),
+                        destination.display()
+                    )
                 })?;
             }
         }
@@ -654,11 +667,9 @@ mod tests {
             &["bin/yazi".to_string(), "bin/ya".to_string()]
         )
         .is_err());
-        assert!(validate_cargo_packages(
-            &["../escape".to_string()],
-            &["bin/yazi".to_string()]
-        )
-        .is_err());
+        assert!(
+            validate_cargo_packages(&["../escape".to_string()], &["bin/yazi".to_string()]).is_err()
+        );
     }
 
     fn output(success: bool, stdout: &str, stderr: &str) -> CommandOutput {
