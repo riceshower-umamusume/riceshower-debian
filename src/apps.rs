@@ -2206,6 +2206,8 @@ mod tests {
             packages_by_arch: BTreeMap::new(),
             apt_source: Some("deb [arch=amd64] https://example.invalid/debian stable main".into()),
             apt_key_file: Some("demo.gpg".into()),
+            apt_key_url: None,
+            apt_key_fingerprint: None,
             source_url: None,
             git_ref: None,
             git_commit: None,
