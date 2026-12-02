@@ -140,3 +140,38 @@ GitHub CLI and Cloudflare `cf` CLI, and OpenCode Desktop. Additional
 backend-specific apps are added by committing reviewed TOML manifests. The
 installer does not infer arbitrary build commands or download unverified
 AppImages.
+
+
+## Agent CLIs and desktop applications
+
+The optional agent catalog keeps command-line agents separate from desktop shells.
+Selecting one app does not silently select another.
+
+| App ID | Upstream | Install behavior |
+| --- | --- | --- |
+| `hermes-agent` | `NousResearch/hermes-agent` | Official source installer, upstream `main`, CLI only |
+| `hermes-desktop` | `NousResearch/hermes-agent` | Official source installer with `--include-desktop`; builds the Linux AppImage locally |
+| `harness2` | `google-research/harness2` | Pinned source checkout, uv-managed Python 3.12, Harness² CLI |
+| `orca` | `stablyai/orca` | Official Linux AppImage, self-updating |
+| `deepseek-harness-desktop` | `deepseek-ai/deepseek-harness` | Pinned source checkout and user-local Electron launcher |
+
+Example:
+
+```bash
+./install.sh list-apps
+./install.sh install-app hermes-agent --dry-run
+./install.sh install-app hermes-desktop --dry-run
+./install.sh install-app harness2 --dry-run
+./install.sh install-app orca --dry-run
+./install.sh install-app deepseek-harness-desktop --dry-run
+```
+
+Hermes CLI and Desktop are separate catalog entries. Both use the official installer and preserve the user's `~/.hermes` data. Hermes Desktop on Linux is built locally as an AppImage; upstream does not currently publish a normal stable Linux Desktop download channel.
+
+Harness² is a research/benchmark CLI, not a desktop GUI. Its core Python package targets Python 3.12 or 3.13. Benchmark data, Google Cloud authentication, Docker, and benchmark-specific setup are deliberately not run during base installation. After installing the CLI, run `harness2-setup <bench>` only for the benchmark you intend to use.
+
+Orca uses the official Linux AppImage release and does not build Electron from source. Its self-updater owns application updates.
+
+DeepSeek Harness Desktop is in developer preview. The upstream Electron package target currently lists macOS and Windows, not Linux. RiceShower therefore checks out a pinned upstream revision, installs its workspace dependencies, and adds a user-local launcher that runs the upstream Linux `dev:desktop` Electron path. This is a source-run development desktop, not an official Linux release package. The current upstream requires Node.js >=24.22.3 and pnpm 11.28.5. Re-check upstream compatibility before updating the pin.
+
+Source-backed applications use `~/.cache/noctalia-setup/apps/<id>`. Existing clean checkouts are fetched and reset to the requested immutable commit without deleting untracked build caches such as `node_modules`; tracked local edits or an unexpected origin cause the installer to stop rather than overwrite the checkout. uv and pnpm keep their own dependency caches. Re-running an install therefore avoids throwing away reusable build artifacts.
