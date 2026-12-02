@@ -1513,6 +1513,25 @@ mod tests {
     }
 
     #[test]
+    fn agent_integrations_load_and_plan_from_the_app_catalog() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps");
+        let manifests = load(&root).unwrap();
+        for id in [
+            "hermes-agent",
+            "hermes-desktop",
+            "harness2",
+            "orca",
+            "deepseek-harness-desktop",
+        ] {
+            assert!(manifests.iter().any(|app| app.id == id), "missing app manifest: {id}");
+            install(&root, id, true, &DesktopDryRunRunner).unwrap();
+        }
+        let deepseek = manifests.iter().find(|app| app.id == "deepseek-harness-desktop").unwrap();
+        assert!(deepseek.notes.as_deref().unwrap().contains("no official Linux release package"));
+        assert!(deepseek.build_command.iter().any(|command| command.contains("24.22.3")));
+    }
+
+    #[test]
     fn orca_dry_run_selects_the_official_self_updating_appimage() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps");
         install(&root, "orca", true, &DesktopDryRunRunner).unwrap();
