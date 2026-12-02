@@ -1,0 +1,18 @@
+[Default Applications]
+inode/directory=dev.noctalia.luciole.desktop;
+application/x-directory=dev.noctalia.luciole.desktop;
+text/plain=riceshower-neovim.desktop;
+text/markdown=riceshower-neovim.desktop;
+text/x-markdown=riceshower-neovim.desktop;
+text/x-shellscript=riceshower-neovim.desktop;
+text/x-python=riceshower-neovim.desktop;
+text/x-c=riceshower-neovim.desktop;
+text/x-c++=riceshower-neovim.desktop;
+text/x-rust=riceshower-neovim.desktop;
+text/x-lua=riceshower-neovim.desktop;
+text/x-toml=riceshower-neovim.desktop;
+text/x-yaml=riceshower-neovim.desktop;
+application/json=riceshower-neovim.desktop;
+application/xml=riceshower-neovim.desktop;
+text/xml=riceshower-neovim.desktop;
+application/yaml=riceshower-neovim.desktop;
