@@ -521,8 +521,15 @@ fn install_apt(
                     if !url.starts_with("https://") {
                         bail!("APT signing key URL must use HTTPS");
                     }
-                    let temp_path = format!("/tmp/noctalia-{}-apt-key.asc", app.id);
-                    run(
+                    let temp_path = run(
+                        runner,
+                        "mktemp",
+                        &["/tmp/noctalia-apt-key.XXXXXX"],
+                        "creating temporary APT signing key file",
+                    )?
+                    .trim()
+                    .to_string();
+                    let download = run(
                         runner,
                         "curl",
                         &[
@@ -538,13 +545,23 @@ fn install_apt(
                             url,
                         ],
                         "downloading APT signing key",
-                    )?;
-                    let key_info = run(
+                    );
+                    if let Err(error) = download {
+                        let _ = runner.run("rm", &["-f", "--", &temp_path]);
+                        return Err(error);
+                    }
+                    let key_info = match run(
                         runner,
                         "gpg",
                         &["--batch", "--show-keys", "--with-colons", &temp_path],
                         "inspecting APT signing key",
-                    )?;
+                    ) {
+                        Ok(info) => info,
+                        Err(error) => {
+                            let _ = runner.run("rm", &["-f", "--", &temp_path]);
+                            return Err(error);
+                        }
+                    };
                     let expected = app
                         .apt_key_fingerprint
                         .as_deref()
