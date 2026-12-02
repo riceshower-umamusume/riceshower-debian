@@ -1729,6 +1729,18 @@ mod tests {
     }
 
     #[test]
+    fn upstream_installer_shell_matches_the_script_contract() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps");
+        let apps = load(&root).unwrap();
+        for id in ["hermes-agent", "hermes-desktop"] {
+            let app = apps.iter().find(|app| app.id == id).unwrap();
+            assert_eq!(upstream_installer_shell(app), "bash");
+        }
+        let omp = apps.iter().find(|app| app.id == "oh-my-pi").unwrap();
+        assert_eq!(upstream_installer_shell(omp), "sh");
+    }
+
+    #[test]
     fn hermes_official_installers_run_under_bash_with_main_channel_flags() {
         for id in ["hermes-agent", "hermes-desktop"] {
             let app = load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("apps"))
