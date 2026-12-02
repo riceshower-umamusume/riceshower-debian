@@ -51,6 +51,11 @@ source = "nvim/lua/riceshower/lsp.lua"
 target = ".config/nvim/lua/riceshower/lsp.lua"
 
 [[files]]
+id = "yazi-config"
+source = "yazi/yazi.toml"
+target = ".config/yazi/yazi.toml"
+
+[[files]]
 id = "gaming-environment"
 source = "environment.d/90-gaming.conf"
 target = ".config/environment.d/90-gaming.conf"
