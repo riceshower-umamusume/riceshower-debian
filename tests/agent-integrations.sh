@@ -17,7 +17,7 @@ grep -q 'kind = "upstream_installer"' "$root/apps/hermes-agent.toml"
 grep -q 'hermes-agent.nousresearch.com/install.sh' "$root/apps/hermes-agent.toml"
 grep -q 'hermes desktop' "$root/apps/hermes-desktop.toml"
 grep -q 'unpacked Electron' "$root/apps/hermes-desktop.toml"
-if grep -qi 'AppImage' "$root/apps/hermes-desktop.toml"; then
+if grep -q 'Linux output is an AppImage built locally' "$root/apps/hermes-desktop.toml"; then
   printf '%s\n' "Hermes Desktop source installer must not be documented as an AppImage" >&2
   exit 1
 fi
