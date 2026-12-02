@@ -26,6 +26,8 @@ pub struct ComponentManifest {
     pub version_source: Option<String>,
     pub build_system: String,
     #[serde(default)]
+    pub required: bool,
+    #[serde(default)]
     pub cargo_packages: Vec<String>,
     #[serde(default)]
     pub cxx_standard: Option<u8>,
@@ -532,6 +534,7 @@ mod tests {
         let tools = load_tools(&root).unwrap();
         let yazi = &tools["yazi"];
         assert_eq!(yazi.repo, "https://github.com/sxyazi/yazi");
+        assert!(yazi.required);
         assert_eq!(yazi.cargo_packages, vec!["yazi-fm", "yazi-cli"]);
         assert_eq!(yazi.artifacts, vec!["bin/yazi", "bin/ya"]);
     }
