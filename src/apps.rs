@@ -703,6 +703,14 @@ fn install_appimage(
     let _ = arch;
     Ok(sha.into())
 }
+fn upstream_installer_shell(app: &AppManifest) -> &'static str {
+    if app.id.starts_with("hermes-") {
+        "bash"
+    } else {
+        "sh"
+    }
+}
+
 fn install_upstream_installer(
     app: &AppManifest,
     dry_run: bool,
@@ -718,7 +726,10 @@ fn install_upstream_installer(
             "dry-run: download reviewed upstream installer for {} from {url} over HTTPS",
             app.id
         );
-        println!("dry-run: sh <downloaded-installer> {arguments}");
+        println!(
+            "dry-run: {} <downloaded-installer> {arguments}",
+            upstream_installer_shell(app)
+        );
         return Ok("upstream-main-source".into());
     }
 
@@ -752,12 +763,12 @@ fn install_upstream_installer(
         )?;
         let mut args = vec![script_path];
         args.extend(app.installer_args.iter().map(String::as_str));
-        let shell = if app.id.starts_with("hermes-") {
-            "bash"
-        } else {
-            "sh"
-        };
-        run(runner, shell, &args, "running reviewed upstream installer")?;
+        run(
+            runner,
+            upstream_installer_shell(app),
+            &args,
+            "running reviewed upstream installer",
+        )?;
         if app.id == "oh-my-pi" {
             let home = PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?);
             let bun_root = std::env::var_os("BUN_INSTALL")
