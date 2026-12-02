@@ -3,4 +3,4 @@ name = "Orca Desktop"
 kind = "appimage_latest"
 repo = "https://github.com/stablyai/orca"
 appimage_url_by_arch = { amd64 = "https://github.com/stablyai/orca/releases/latest/download/orca-linux.AppImage", arm64 = "https://github.com/stablyai/orca/releases/latest/download/orca-linux-arm64.AppImage" }
-notes = "Official Orca Linux AppImage installed user-locally at ~/.local/opt/noctalia-apps/orca.AppImage with a desktop entry. The AppImage self-updates. Orca officially lists oh-my-pi as a supported CLI agent; install both and select oh-my-pi in Orca's agent picker. Linux CLI is named orca-ide, not orca, to avoid GNOME Orca screen-reader collisions."
+notes = "Official Orca Linux AppImage installed user-locally at ~/.local/opt/noctalia-apps/orca.AppImage with a desktop entry. The AppImage self-updates. Orca officially lists both Hermes Agent and oh-my-pi as supported CLI agents; install the matching CLI and select it in Orca's agent picker. Linux CLI is named orca-ide, not orca, to avoid GNOME Orca screen-reader collisions."
