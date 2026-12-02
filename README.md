@@ -123,7 +123,7 @@ Cấu hình mặc định trong `dotfiles/files/umbriel/config.toml` kết hợp
 | `Alt + Tab` / `Alt + Shift + Tab` | Chuyển ứng dụng tiến/lùi (giữ phím để chọn) |
 | `Alt + F4` / `Super + Q` | Đóng cửa sổ |
 | `Super + S` | Control Center |
-| `Super + ,` | Noctalia Settings |
+| `Super + Shift + ,` | Noctalia Settings |
 | `Super + V` | Clipboard history |
 | `Super + Shift + W` | Wallpaper picker |
 | `Print` | Chụp vùng màn hình |
