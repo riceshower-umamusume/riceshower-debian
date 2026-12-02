@@ -453,10 +453,16 @@ fn install_apt(
     }
 
     if app.apt_key_file.is_some() && app.apt_key_url.is_some() {
-        bail!("app '{}' cannot set both apt_key_file and apt_key_url", app.id);
+        bail!(
+            "app '{}' cannot set both apt_key_file and apt_key_url",
+            app.id
+        );
     }
     if app.apt_key_url.is_some() && app.apt_key_fingerprint.is_none() {
-        bail!("app '{}' requires apt_key_fingerprint with apt_key_url", app.id);
+        bail!(
+            "app '{}' requires apt_key_fingerprint with apt_key_url",
+            app.id
+        );
     }
     let key_source = if app.apt_source.is_some() {
         app.apt_key_file
@@ -491,7 +497,11 @@ fn install_apt(
 
             let list_path = format!("/etc/apt/sources.list.d/noctalia-{}.list", app.id);
             let key_path = (key_source.is_some() || app.apt_key_url.is_some()).then(|| {
-                let extension = if app.apt_key_url.is_some() { "asc" } else { "gpg" };
+                let extension = if app.apt_key_url.is_some() {
+                    "asc"
+                } else {
+                    "gpg"
+                };
                 format!("/etc/apt/keyrings/{}.{}", app.id, extension)
             });
             source_backup = Some(backup_apt_sources(
