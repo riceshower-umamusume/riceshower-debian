@@ -39,12 +39,10 @@ fn github_cli_is_built_from_pinned_source_and_installed_user_locally() {
             .is_some_and(|command| command.contains("make install prefix="))
     }));
     assert_eq!(app["verify_command"][0].as_str(), Some("sh"));
-    assert!(
-        app["verify_command"][1]
-            .as_str()
-            .unwrap()
-            .contains("$HOME/.local/bin/gh")
-    );
+    assert!(app["verify_command"][1]
+        .as_str()
+        .unwrap()
+        .contains("$HOME/.local/bin/gh"));
 }
 
 #[test]
