@@ -202,3 +202,19 @@ Orca uses the official Linux AppImage release and does not build Electron from s
 DeepSeek Harness Desktop is in developer preview. The upstream Electron package target currently lists macOS and Windows, not Linux. RiceShower therefore checks out a pinned upstream revision, installs its workspace dependencies, builds the upstream artifacts and Electron shell, then adds a user-local launcher that runs `start:desktop` against those prepared artifacts. Launching the app does not rebuild the source each time. This is a source-run development desktop, not an official Linux release package. The current upstream requires Node.js ^24.22.3 or >=26.13.1; the launcher obtains pinned pnpm 11.28.5 through npm/npx. Re-check upstream compatibility before updating the pin.
 
 Source-backed applications use `~/.cache/noctalia-setup/apps/<id>`. Existing clean checkouts are fetched and reset to the requested immutable commit without deleting untracked build caches such as `node_modules`; tracked local edits or an unexpected origin cause the installer to stop rather than overwrite the checkout. Build recipes are keyed by a SHA-256 fingerprint of source URL, commit and ordered build commands. A matching marker at `~/.cache/noctalia-setup/apps/<id>.build-fingerprint` skips expensive build recipes, while install recipes still run so launchers and registrations can be repaired. Remove that marker to force a rebuild. uv and pnpm keep their own dependency caches. The interactive Wizard defaults the Noctalia ecosystem to the latest upstream `main` branch (nightly); non-interactive users can select the same behavior with `./install.sh install --latest`.
+
+## NeoHtop Desktop
+
+The `neohtop` app is built from the pinned upstream Rust/Tauri 2 and Svelte
+source revision. The build uses Debian APT for Tauri/WebKitGTK native
+prerequisites, npm's lockfile-driven `npm ci`, the upstream Svelte type check
+and metrics test, and a Rust stable toolchain. It installs a user-local
+executable at `~/.local/bin/neohtop` plus a desktop entry; it does not download
+the upstream prebuilt .deb or AppImage. Build recipes are fingerprinted, so
+unchanged source and build instructions reuse the existing build cache.
+
+NeoHtop is a desktop system monitor, not a replacement for the terminal tools
+already in RiceShower. Its GPU telemetry depends on what the Linux driver
+exposes: AMD amdgpu sysfs and NVIDIA NVML provide richer counters, while other
+adapters may be limited to DRM inventory. Do not run it as root to obtain
+additional process visibility.
