@@ -269,10 +269,10 @@ setup_ssh_key() {
 setup_ssh_pqc_key() {
   local key="$HOME/.ssh/id_mldsa44_ed25519_riceshower"
   local public_key key_algorithms
-  command -v ssh >/dev/null 2>&1 && command -v ssh-keygen >/dev/null 2>&1 || {
+  if ! command -v ssh >/dev/null 2>&1 || ! command -v ssh-keygen >/dev/null 2>&1; then
     printf '%s\n' "OpenSSH client and ssh-keygen are required." >&2
     return 1
-  }
+  fi
   key_algorithms=$(ssh -Q key 2>/dev/null || true)
   if ! grep -Fxq 'ssh-mldsa44-ed25519' <<< "$key_algorithms"; then
     printf '%s\n' "This OpenSSH build does not support ssh-mldsa44-ed25519; use OpenSSH 10.5+ when available." >&2
