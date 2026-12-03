@@ -431,7 +431,7 @@ pub(super) fn install_plan(
             let script_path = script.to_string_lossy();
             match SystemRunner.run_streaming(
                 "bash",
-                &[script_path.as_ref(), "ssh-key", "--github"],
+                &[script_path.as_ref(), "ssh-key"],
                 Duration::from_secs(300),
             ) {
                 Ok(result) if result.success => {}
