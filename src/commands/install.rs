@@ -15,6 +15,8 @@ use crate::system;
 use anyhow::{bail, Context, Result};
 use std::collections::BTreeMap;
 use std::path::Path;
+use std::io::IsTerminal;
+use std::time::Duration;
 
 pub(super) struct InstallOptions<'a> {
     pub requested: &'a [String],
@@ -420,6 +422,31 @@ pub(super) fn install_plan(
     }
     if !options.no_greeter {
         crate::greetd::configure(&sudo, false)?;
+    }
+    let security_script = dotfiles_dir
+        .parent()
+        .map(|root| root.join("scripts/riceshower-security-pqc"));
+    if let Some(script) = security_script.filter(|path| path.is_file()) {
+        if std::io::stdin().is_terminal() && std::io::stdout().is_terminal() {
+            println!("GitHub SSH authentication key setup:");
+            let script_path = script.to_string_lossy();
+            match SystemRunner.run_streaming(
+                "bash",
+                &[script_path.as_ref(), "ssh-key", "--github"],
+                Duration::from_secs(300),
+            ) {
+                Ok(result) if result.success => {}
+                Ok(result) => eprintln!(
+                    "warning: SSH key setup was not completed: {}",
+                    result.stderr.trim()
+                ),
+                Err(error) => eprintln!("warning: SSH key setup could not start: {error:#}"),
+            }
+        } else {
+            println!(
+                "SSH key setup was skipped without an interactive terminal; run './install.sh security-pqc ssh-key --github' after logging in."
+            );
+        }
     }
     println!("install complete");
     Ok(())
