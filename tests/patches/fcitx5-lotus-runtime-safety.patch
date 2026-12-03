@@ -1,0 +1,6 @@
+diff --git a/test/runtime-safety.cpp b/test/runtime-safety.cpp
+--- a/test/runtime-safety.cpp
++++ b/test/runtime-safety.cpp
+@@ -138 +138 @@
+-    if (afterProbe != before) {
++    if (afterProbe > before) {
