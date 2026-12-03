@@ -2,7 +2,6 @@
 set -eu
 repository="https://github.com/LotusInputMethod/fcitx5-lotus.git"
 commit="e87b261c66b66d8241d26fe310a3708db1c68605"
-packages="acl build-essential cmake dbus-daemon extra-cmake-modules fcitx5 fcitx5-modules-dev gettext hicolor-icon-theme libdbus-1-dev libevdev-dev libfcitx5config-dev libfcitx5core-dev libfcitx5utils-dev libgl-dev libinput-dev libnotify-dev libqt6opengl6-dev libudev-dev libwayland-bin libwayland-dev libxcb-xtest0-dev libxcb1-dev ninja-build pkg-config qt6-base-dev qt6-declarative-dev qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-dialogs qml6-module-qtquick-layouts qml6-module-qtquick-templates qml6-module-qtquick-window qml6-module-qtqml qml6-module-qtqml-models qml6-module-qtqml-workerscript libqt6svg6 xauth xvfb"
 case "${1:-}" in
   --install-deps)
     if [ "$(id -u)" -ne 0 ]; then
@@ -10,7 +9,17 @@ case "${1:-}" in
       exit 1
     fi
     apt-get update
-    apt-get install -y --no-install-recommends $packages
+    apt-get install -y --no-install-recommends \
+      acl build-essential cmake dbus-daemon extra-cmake-modules fcitx5 \
+      fcitx5-modules-dev gettext hicolor-icon-theme libdbus-1-dev \
+      libevdev-dev libfcitx5config-dev libfcitx5core-dev libfcitx5utils-dev \
+      libgl-dev libinput-dev libnotify-dev libqt6opengl6-dev libudev-dev \
+      libwayland-bin libwayland-dev libxcb-xtest0-dev libxcb1-dev ninja-build \
+      pkg-config qt6-base-dev qt6-declarative-dev qml6-module-qtquick \
+      qml6-module-qtquick-controls qml6-module-qtquick-dialogs \
+      qml6-module-qtquick-layouts qml6-module-qtquick-templates \
+      qml6-module-qtquick-window qml6-module-qtqml qml6-module-qtqml-models \
+      qml6-module-qtqml-workerscript libqt6svg6 xauth xvfb
     exit 0
     ;;
   --help|-h)
