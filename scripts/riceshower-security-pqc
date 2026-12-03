@@ -231,14 +231,16 @@ setup_ssh_key() {
   local public_key
   command -v ssh-keygen >/dev/null 2>&1 || { printf '%s\n' "ssh-keygen is required; install openssh-client first." >&2; return 1; }
   install -d -m 700 "$HOME/.ssh"
-  if [[ -e $key && ! -s $key ]]; then
-    printf 'Refusing to replace an existing empty key file: %s\n' "$key" >&2
-    return 1
-  fi
-  if [[ -e $key && ! -s $key.pub ]]; then
-    printf 'Private key exists but its public key is missing: %s.pub\n' "$key" >&2
-    printf '%s\n' "Recover the public key from the existing private key; no new key was generated." >&2
-    return 1
+  if [[ -e $key || -e $key.pub ]]; then
+    if [[ ! -s $key ]]; then
+      printf 'Refusing to generate a private key while existing key material is present: %s\\n' "$key" >&2
+      return 1
+    fi
+    if [[ ! -s $key.pub ]]; then
+      printf 'Private key exists but its public key is missing: %s.pub\\n' "$key" >&2
+      printf '%s\\n' "Recover the public key from the existing private key; no new key was generated." >&2
+      return 1
+    fi
   fi
   if [[ ! -e $key ]]; then
     if [[ ! -t 0 && ${RICESHOWER_TEST_NONINTERACTIVE:-0} != 1 ]]; then
