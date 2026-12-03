@@ -121,6 +121,7 @@ pqc_status() {
   printf '%s\n' "Live SSH/TLS negotiation is endpoint-specific; use probe-ssh or probe-tls."
   printf '%s\n' "This report does not change system crypto policy, VPN configuration, DNS, Secure Boot, GRUB, TPM, or disk encryption."
   printf '%s\n' "A capability result is not proof of negotiated PQC or end-to-end quantum safety."
+  printf '%s\n' "Note: local capability is not proof that a live TLS/SSH connection negotiated PQC."
 }
 
 probe_ssh() {
