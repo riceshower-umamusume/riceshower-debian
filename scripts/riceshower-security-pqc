@@ -99,17 +99,25 @@ setup_ssh_key() {
     printf '%s\n' "GitHub registration skipped; pass --github to upload only the public key."
     return 0
   fi
-  if command -v gh >/dev/null 2>&1; then
-    gh_cli=$(command -v gh)
-  elif [[ -x $HOME/.local/bin/gh ]]; then
+  if [[ -x $HOME/.local/bin/gh ]]; then
     gh_cli="$HOME/.local/bin/gh"
+  elif command -v gh >/dev/null 2>&1; then
+    gh_cli=$(command -v gh)
   else
     printf '%s\n' "GitHub CLI is not installed. Install gh, run 'gh auth login', then rerun this command."
     return 0
   fi
   if ! "$gh_cli" auth status >/dev/null 2>&1; then
-    printf '%s\n' "GitHub CLI is not authenticated. Run 'gh auth login', then rerun this command."
-    return 0
+    if [[ -t 0 && -t 1 ]]; then
+      printf '%s\n' "Starting GitHub's interactive device login. Approve access in your browser to register the public key."
+      "$gh_cli" auth login --hostname github.com --git-protocol ssh --web || {
+        printf '%s\n' "GitHub login was not completed; the local SSH key is ready and can be registered later."
+        return 0
+      }
+    else
+      printf '%s\n' "GitHub CLI is not authenticated. Run 'gh auth login', then rerun this command."
+      return 0
+    fi
   fi
 
   remote_keys=$("$gh_cli" api user/keys --jq '.[].key')
