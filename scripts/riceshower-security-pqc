@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+usage() {
+  printf '%s\n' "Usage: riceshower-security-pqc {status|ssh-key [--github]}"
+}
+
+pqc_status() {
+  if command -v openssl >/dev/null 2>&1; then
+    printf 'OpenSSL: %s\n' "$(openssl version)"
+    if openssl list -kem-algorithms 2>/dev/null | grep -Eiq 'ML-KEM|mlkem'; then
+      printf '%s\n' "ML-KEM provider support: available"
+    else
+      printf '%s\n' "ML-KEM provider support: not detected"
+    fi
+    if openssl list -signature-algorithms 2>/dev/null | grep -Eiq 'ML-DSA|mldsa|SLH-DSA|slh-dsa'; then
+      printf '%s\n' "PQC signature provider support: available"
+    else
+      printf '%s\n' "PQC signature provider support: not detected"
+    fi
+  else
+    printf '%s\n' "OpenSSL: unavailable"
+  fi
+  if command -v ssh >/dev/null 2>&1 && ssh -Q kex 2>/dev/null | grep -Fxq 'mlkem768x25519-sha256'; then
+    printf '%s\n' "OpenSSH hybrid KEX capability: mlkem768x25519-sha256 available"
+  else
+    printf '%s\n' "OpenSSH hybrid KEX capability: not detected"
+  fi
+  printf '%s\n' "Note: local capability is not proof that a live TLS/SSH connection negotiated PQC."
+  printf '%s\n' "Note: this command is read-only; it does not change OpenSSL, SSH, TLS, VPN, DNS, boot, or disk settings."
+}
+
+setup_ssh_key() {
+  local key="$HOME/.ssh/id_ed25519_riceshower"
+  local public_key
+  local title
+  local remote_keys
+
+  command -v ssh-keygen >/dev/null 2>&1 || {
+    printf '%s\n' "ssh-keygen is required; install openssh-client first." >&2
+    return 1
+  }
+
+  install -d -m 700 "$HOME/.ssh"
+  if [[ -e $key && ! -s $key ]]; then
+    printf 'Refusing to replace an existing empty key file: %s\n' "$key" >&2
+    return 1
+  fi
+  if [[ -e $key && ! -s $key.pub ]]; then
+    printf 'Private key exists but its public key is missing: %s.pub\n' "$key" >&2
+    printf '%s\n' "Recover the public key from the existing private key; no new key was generated." >&2
+    return 1
+  fi
+  if [[ ! -e $key ]]; then
+    if [[ ! -t 0 && ${RICESHOWER_TEST_NONINTERACTIVE:-0} != 1 ]]; then
+      printf '%s\n' "SSH key generation needs an interactive terminal so ssh-keygen can request a passphrase."
+      printf '%s\n' "Run: ./install.sh security-pqc ssh-key --github"
+      return 0
+    fi
+    printf '%s\n' "Creating a dedicated GitHub authentication key. Choose a strong passphrase when prompted."
+    ssh-keygen -t ed25519 -a 64 -f "$key" -C "RiceShower $(hostname)"
+  fi
+
+  chmod 600 "$key"
+  chmod 644 "$key.pub"
+  public_key=$(cat "$key.pub")
+  [[ $public_key == ssh-ed25519\ * ]] || {
+    printf '%s\n' "The existing public key is not an Ed25519 SSH key; refusing GitHub registration." >&2
+    return 1
+  }
+  printf 'SSH key: %s\n' "$key"
+  printf 'Public key: %s.pub\n' "$key"
+
+  if [[ ${1:-} != --github ]]; then
+    printf '%s\n' "GitHub registration skipped; pass --github to upload only the public key."
+    return 0
+  fi
+  if ! command -v gh >/dev/null 2>&1; then
+    printf '%s\n' "GitHub CLI is not installed. Install gh, run 'gh auth login', then rerun this command."
+    return 0
+  fi
+  if ! gh auth status >/dev/null 2>&1; then
+    printf '%s\n' "GitHub CLI is not authenticated. Run 'gh auth login', then rerun this command."
+    return 0
+  fi
+
+  remote_keys=$(gh api user/keys --jq '.[].key')
+  if printf '%s\n' "$remote_keys" | grep -Fxq -- "$public_key"; then
+    printf '%s\n' "This public key is already registered with the authenticated GitHub account."
+    return 0
+  fi
+  title="RiceShower $(hostname) $(date +%Y-%m-%d)"
+  gh ssh-key add "$key.pub" --title "$title"
+  printf '%s\n' "Public key registered with GitHub. Private key remains on this machine."
+}
+
+main() {
+  local action=${1:-status}
+  if [[ $# -gt 0 ]]; then
+    shift
+  fi
+  case "$action" in
+    status)
+      [[ $# -eq 0 ]] || { usage >&2; return 2; }
+      pqc_status
+      ;;
+    ssh-key)
+      local github=0
+      while [[ $# -gt 0 ]]; do
+        case "$1" in
+          --github) github=1 ;;
+          -h|--help) usage; return 0 ;;
+          *) printf 'Unknown option: %s\n' "$1" >&2; usage >&2; return 2 ;;
+        esac
+        shift
+      done
+      if [[ $github -eq 1 ]]; then
+        setup_ssh_key --github
+      else
+        setup_ssh_key
+      fi
+      ;;
+    -h|--help)
+      usage
+      ;;
+    *)
+      printf 'Unknown action: %s\n' "$action" >&2
+      usage >&2
+      return 2
+      ;;
+  esac
+}
+
+main "$@"
