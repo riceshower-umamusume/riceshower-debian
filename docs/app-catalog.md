@@ -163,6 +163,12 @@ headless test suite. Debian APT supplies the compiler and native development /
 runtime dependencies only; the Lotus application itself is not installed from
 the third-party APT repository.
 
+The source-build smoke test applies a narrowly scoped patch to the upstream
+`runtime_safety` test only: descriptor growth still fails, while a one-off
+reduction in `/proc/self/fd` counts does not fail the leak check. This avoids a
+false failure when the process closes an unrelated transient descriptor. The
+patch does not modify the Lotus production source or disable the test.
+
 CMake is configured with `CMAKE_INSTALL_PREFIX=/usr/local` and
 `FCITX_INSTALL_USE_FCITX_SYS_PATHS=OFF`. This is important: Fcitx's CMake
 package otherwise adopts its system `/usr` paths when installed alongside the
