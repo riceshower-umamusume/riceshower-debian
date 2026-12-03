@@ -1,7 +1,17 @@
 id = "gh-cli"
 name = "GitHub CLI"
-kind = "apt"
-repo = "https://cli.github.com/"
-packages = ["gh"]
-verify_command = ["gh", "--version"]
-notes = "GitHub's official CLI packaged by Debian. Uses the configured Debian APT sources; does not add a third-party APT repository or authenticate automatically."
+kind = "source"
+repo = "https://github.com/cli/cli"
+source_url = "https://github.com/cli/cli.git"
+git_commit = "529111a21612ff1e29dc45e567a157df24e0e243"
+build_command = [
+  '''sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential ca-certificates golang-go make''',
+  '''cd "{source}" && GOTOOLCHAIN=auto go mod download''',
+  '''cd "{source}" && GOTOOLCHAIN=auto go test ./...''',
+  '''cd "{source}" && GOTOOLCHAIN=auto GH_VERSION=2.106.0 make bin/gh manpages completions'''
+]
+install_command = [
+  '''cd "{source}" && GOTOOLCHAIN=auto GH_VERSION=2.106.0 make install prefix="$HOME/.local"'''
+]
+verify_command = ["sh", "-c", "test -x \"$HOME/.local/bin/gh\" && \"$HOME/.local/bin/gh\" --version | grep -F 'gh version 2.106.0'"]
+notes = "Builds GitHub CLI v2.106.0 from the pinned upstream Go source commit. Debian APT provides the Go bootstrap compiler and Make; Go's toolchain selection downloads the exact Go 1.27.4 toolchain declared by upstream go.mod. Runs the upstream Go test suite, builds the CLI, man pages and shell completions, then installs them user-locally under ~/.local. No GitHub CLI third-party APT repository is added and authentication is never run automatically."
