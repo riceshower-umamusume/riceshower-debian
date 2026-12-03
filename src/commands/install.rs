@@ -5,8 +5,7 @@ use crate::manifest::{DistroManifest, Manifest};
 use crate::plan::resolve_install_plan;
 use crate::preflight;
 use crate::private;
-use crate::process::SudoRunner;
-use crate::process::SystemRunner;
+use crate::process::{Runner, SudoRunner, SystemRunner};
 use crate::profile;
 use crate::source;
 use crate::source::resolve_commit;
@@ -14,8 +13,8 @@ use crate::state;
 use crate::system;
 use anyhow::{bail, Context, Result};
 use std::collections::BTreeMap;
-use std::path::Path;
 use std::io::IsTerminal;
+use std::path::Path;
 use std::time::Duration;
 
 pub(super) struct InstallOptions<'a> {
