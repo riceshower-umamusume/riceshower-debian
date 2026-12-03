@@ -5,7 +5,7 @@ repo = "https://github.com/Abdenasser/neohtop"
 source_url = "https://github.com/Abdenasser/neohtop.git"
 git_commit = "dab34f5ccd2b1bf3df5d27be60d54301d9953bd2"
 build_command = [
-  "sudo apt-get install -y --no-install-recommends build-essential curl wget file pkg-config libssl-dev libwebkit2gtk-4.1-dev libxdo-dev librsvg2-dev libayatana-appindicator3-dev",
+  "sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential curl wget file pkg-config libssl-dev libwebkit2gtk-4.1-dev libxdo-dev librsvg2-dev libayatana-appindicator3-dev",
   "node -e 'const major = Number(process.versions.node.split(".")[0]); if (major < 22) { console.error("NeoHtop requires Node.js 22 or newer"); process.exit(1); }'",
   "if ! command -v rustup >/dev/null 2>&1; then curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal; fi",
   "\"$HOME/.cargo/bin/rustup\" toolchain install stable --profile minimal",
