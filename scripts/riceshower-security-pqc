@@ -2,7 +2,20 @@
 set -Eeuo pipefail
 
 usage() {
-  printf '%s\n' "Usage: riceshower-security-pqc {status|ssh-key}"
+  printf '%s\n' "Usage: riceshower-security-pqc {status|ssh-key|probe-ssh HOST [PORT]|probe-tls HOST [PORT]}"
+}
+
+valid_host() {
+  local host=$1
+  [[ $host =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]] &&
+    [[ $host != *..* ]] &&
+    [[ $host != -* ]] &&
+    [[ $host != *.-* ]] &&
+    [[ $host != *-. ]]
+}
+
+valid_port() {
+  [[ $1 =~ ^[0-9]{1,5}$ ]] && (( 10#$1 >= 1 && 10#$1 <= 65535 ))
 }
 
 pqc_status() {
@@ -21,13 +34,121 @@ pqc_status() {
   else
     printf '%s\n' "OpenSSL: unavailable"
   fi
-  if command -v ssh >/dev/null 2>&1 && ssh -Q kex 2>/dev/null | grep -Fxq 'mlkem768x25519-sha256'; then
-    printf '%s\n' "OpenSSH hybrid KEX capability: mlkem768x25519-sha256 available"
+  if command -v ssh >/dev/null 2>&1; then
+    local kex
+    kex=$(ssh -Q kex 2>/dev/null || true)
+    if grep -Fxq 'mlkem768x25519-sha256' <<< "$kex"; then
+      printf '%s\n' "OpenSSH hybrid KEX capability: mlkem768x25519-sha256 available"
+    elif grep -Fxq 'sntrup761x25519-sha512@openssh.com' <<< "$kex"; then
+      printf '%s\n' "OpenSSH hybrid KEX capability: sntrup761x25519-sha512@openssh.com available"
+    else
+      printf '%s\n' "OpenSSH hybrid KEX capability: not detected"
+    fi
   else
-    printf '%s\n' "OpenSSH hybrid KEX capability: not detected"
+    printf '%s\n' "OpenSSH: unavailable"
   fi
   printf '%s\n' "Note: local capability is not proof that a live TLS/SSH connection negotiated PQC."
+  printf '%s\n' "Use 'probe-ssh HOST' or 'probe-tls HOST' to inspect a specific live endpoint."
   printf '%s\n' "Note: this command is read-only; it does not change OpenSSL, SSH, TLS, VPN, DNS, boot, or disk settings."
+}
+
+probe_ssh() {
+  local host=${1:?SSH probe requires a hostname}
+  local port=${2:-22}
+  local output algorithm
+
+  valid_host "$host" || {
+    printf 'Invalid hostname: %s\n' "$host" >&2
+    return 2
+  }
+  valid_port "$port" || {
+    printf 'Invalid TCP port: %s\n' "$port" >&2
+    return 2
+  }
+  command -v ssh >/dev/null 2>&1 || {
+    printf '%s\n' "OpenSSH client is unavailable." >&2
+    return 1
+  }
+
+  printf 'Probing SSH key exchange: %s:%s\n' "$host" "$port"
+  printf '%s\n' "No user SSH config, identities, agent, or known_hosts entries are used."
+  output=$(ssh -F /dev/null \
+    -o StrictHostKeyChecking=no \
+    -o UserKnownHostsFile=/dev/null \
+    -o IdentityAgent=none \
+    -o IdentitiesOnly=yes \
+    -o BatchMode=yes \
+    -o PreferredAuthentications=none \
+    -o PubkeyAuthentication=no \
+    -o PasswordAuthentication=no \
+    -o KbdInteractiveAuthentication=no \
+    -o ConnectTimeout=8 \
+    -vv -p "$port" "pqc-probe@$host" 2>&1) || true
+
+  algorithm=$(sed -n 's/.*kex: algorithm: //p' <<< "$output" | head -n 1)
+  if [[ -z $algorithm ]]; then
+    printf '%s\n' "SSH negotiation could not be verified. Check DNS, firewall, port, and server availability."
+    return 1
+  fi
+  case "$algorithm" in
+    mlkem768x25519-sha256|sntrup761x25519-sha512@openssh.com)
+      printf 'PQC hybrid key exchange negotiated: %s\n' "$algorithm"
+      ;;
+    *)
+      printf 'Classical-only SSH key exchange negotiated: %s\n' "$algorithm"
+      printf '%s\n' "The server did not negotiate one of the recognized PQ hybrid KEX algorithms."
+      return 2
+      ;;
+  esac
+}
+
+probe_tls() {
+  local host=${1:?TLS probe requires a hostname}
+  local port=${2:-443}
+  local output group
+
+  valid_host "$host" || {
+    printf 'Invalid hostname: %s\n' "$host" >&2
+    return 2
+  }
+  valid_port "$port" || {
+    printf 'Invalid TCP port: %s\n' "$port" >&2
+    return 2
+  }
+  command -v openssl >/dev/null 2>&1 || {
+    printf '%s\n' "OpenSSL is unavailable." >&2
+    return 1
+  }
+  command -v timeout >/dev/null 2>&1 || {
+    printf '%s\n' "The timeout utility is required for a bounded TLS probe." >&2
+    return 1
+  }
+
+  printf 'Probing TLS 1.3 key exchange: %s:%s\n' "$host" "$port"
+  output=$(timeout 12 openssl s_client \
+    -connect "${host}:${port}" \
+    -servername "$host" \
+    -tls1_3 \
+    -brief \
+    -groups X25519MLKEM768:X25519 \
+    </dev/null 2>&1) || true
+
+  group=$(sed -n 's/.*Peer Temp Key: //p' <<< "$output" | head -n 1)
+  if [[ -z $group ]]; then
+    printf '%s\n' "TLS 1.3 key exchange could not be verified."
+    printf '%s\n' "The endpoint may be unavailable, lack TLS 1.3, or use an OpenSSL build without the requested hybrid group."
+    return 1
+  fi
+  case "$group" in
+    X25519MLKEM768|X25519MLKEM768*)
+      printf 'PQC hybrid TLS key exchange negotiated: %s\n' "$group"
+      ;;
+    *)
+      printf 'Classical-only TLS key exchange negotiated: %s\n' "$group"
+      printf '%s\n' "The endpoint did not negotiate the requested ML-KEM hybrid group."
+      return 2
+      ;;
+  esac
 }
 
 configure_ssh_client() {
@@ -112,6 +233,14 @@ main() {
     status)
       [[ $# -eq 0 ]] || { usage >&2; return 2; }
       pqc_status
+      ;;
+    probe-ssh)
+      [[ $# -ge 1 && $# -le 2 ]] || { usage >&2; return 2; }
+      probe_ssh "$@"
+      ;;
+    probe-tls)
+      [[ $# -ge 1 && $# -le 2 ]] || { usage >&2; return 2; }
+      probe_tls "$@"
       ;;
     ssh-key)
       [[ $# -eq 0 ]] || { usage >&2; return 2; }
