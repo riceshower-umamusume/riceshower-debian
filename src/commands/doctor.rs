@@ -6,6 +6,7 @@ use crate::process::SystemRunner;
 use crate::state;
 use anyhow::Result;
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 pub(super) fn doctor(
     manifest: &Manifest,
@@ -121,6 +122,23 @@ pub(super) fn doctor(
     if greeter_installed {
         println!("Noctalia Greeter integration:");
         crate::greetd::doctor(&SystemRunner)?;
+    }
+    let security_script = manifest
+        .root
+        .parent()
+        .map(|root| root.join("scripts/riceshower-security-pqc"));
+    if let Some(script) = security_script.filter(|path| path.is_file()) {
+        println!("Quantum-ready security capability audit:");
+        let script_path = script.to_string_lossy();
+        let result = SystemRunner.run_with_timeout(
+            "bash",
+            &[script_path.as_ref(), "status"],
+            Duration::from_secs(20),
+        )?;
+        print!("{}", result.stdout);
+        if !result.success && !result.stderr.trim().is_empty() {
+            println!("PQC audit warning: {}", result.stderr.trim());
+        }
     }
     Ok(())
 }
