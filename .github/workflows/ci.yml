@@ -36,6 +36,7 @@ jobs:
       - run: sh tests/yazi-integration.sh
       - run: sh tests/opencode-desktop.sh
       - run: sh tests/omp-orca.sh
+      - run: sh tests/app-catalog-manifests.sh
       - run: sh tests/agent-integrations.sh
       - run: sh tests/audit-regressions.sh
       - run: sh tests/umbriel-keybinds.sh
