@@ -1,0 +1,56 @@
+#!/bin/sh
+set -eu
+repository="https://github.com/LotusInputMethod/fcitx5-lotus.git"
+commit="e87b261c66b66d8241d26fe310a3708db1c68605"
+packages="acl build-essential cmake dbus-daemon extra-cmake-modules fcitx5 fcitx5-modules-dev gettext hicolor-icon-theme libdbus-1-dev libevdev-dev libfcitx5config-dev libfcitx5core-dev libfcitx5utils-dev libgl-dev libinput-dev libnotify-dev libqt6opengl6-dev libudev-dev libwayland-bin libwayland-dev libxcb-xtest0-dev libxcb1-dev ninja-build pkg-config qt6-base-dev qt6-declarative-dev qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-dialogs qml6-module-qtquick-layouts qml6-module-qtquick-templates qml6-module-qtquick-window qml6-module-qtqml qml6-module-qtqml-models qml6-module-qtqml-workerscript libqt6svg6 xauth xvfb"
+case "${1:-}" in
+  --install-deps)
+    if [ "$(id -u)" -ne 0 ]; then
+      printf '%s\n' "Run --install-deps as root" >&2
+      exit 1
+    fi
+    apt-get update
+    apt-get install -y --no-install-recommends $packages
+    exit 0
+    ;;
+  --help|-h)
+    printf '%s\n' "Usage: $0 [--install-deps]" "Without arguments, build and test the pinned source, then verify the staged /usr/local installation layout."
+    exit 0
+    ;;
+  "")
+    ;;
+  *)
+    printf 'Unknown option: %s\n' "$1" >&2
+    exit 2
+    ;;
+esac
+for command in cmake ninja git xvfb-run dbus-run-session wayland-scanner setfacl fcitx5; do
+  command -v "$command" >/dev/null 2>&1 || {
+    printf 'Missing build dependency: %s\n' "$command" >&2
+    exit 1
+  }
+done
+build_root=$(mktemp -d "${TMPDIR:-/tmp}/riceshower-lotus.XXXXXX")
+trap 'rm -rf "$build_root"' EXIT HUP INT TERM
+source_dir="$build_root/source"
+stage="$build_root/stage"
+mkdir -p "$source_dir" "$stage"
+git -C "$source_dir" init -q
+git -C "$source_dir" remote add origin "$repository"
+git -C "$source_dir" fetch --depth=1 origin "$commit"
+git -C "$source_dir" checkout --detach FETCH_HEAD
+cmake -S "$source_dir" -B "$source_dir/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local -DCMAKE_INSTALL_LIBDIR=lib -DFCITX_INSTALL_USE_FCITX_SYS_PATHS=OFF -DBUILD_TESTING=ON -DBUILD_UINPUT=ON -DBUILD_QML_SETTING=ON -DLOTUS_FCITX5_EXECUTABLE=/usr/bin/fcitx5 -DLOTUS_SERVER_EXECUTABLE=/usr/local/bin/fcitx5-lotus-server -DLOTUS_SETFACL_EXECUTABLE=/usr/bin/setfacl
+cmake --build "$source_dir/build" --parallel "$(nproc)"
+xvfb-run -a dbus-run-session -- ctest --test-dir "$source_dir/build" --output-on-failure
+DESTDIR="$stage" cmake --install "$source_dir/build"
+test -s "$stage/usr/local/lib/fcitx5/liblotus.so"
+test -s "$stage/usr/local/share/fcitx5/addon/lotus.conf"
+test -s "$stage/usr/local/share/fcitx5/inputmethod/lotus.conf"
+test -s "$stage/usr/local/share/fcitx5/lotus/vietnamese.cm.dict"
+test -x "$stage/usr/local/bin/fcitx5-lotus-server"
+test -x "$stage/usr/local/bin/fcitx5-lotus-settings"
+test -s "$stage/usr/local/lib/systemd/system/fcitx5-lotus-server@.service"
+test -s "$stage/usr/local/lib/udev/rules.d/99-lotus.rules"
+test -s "$stage/usr/local/lib/sysusers.d/lotus.conf"
+test -s "$stage/usr/local/lib/modules-load.d/fcitx5-lotus.conf"
+printf '%s\n' "Fcitx5 Lotus source build, tests, and /usr/local staging passed"
