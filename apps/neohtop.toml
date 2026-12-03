@@ -6,7 +6,7 @@ source_url = "https://github.com/Abdenasser/neohtop.git"
 git_commit = "dab34f5ccd2b1bf3df5d27be60d54301d9953bd2"
 build_command = [
   "sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential curl wget file pkg-config libssl-dev libwebkit2gtk-4.1-dev libxdo-dev librsvg2-dev libayatana-appindicator3-dev",
-  "node -e 'const major = Number(process.versions.node.split(".")[0]); if (major < 22) { console.error("NeoHtop requires Node.js 22 or newer"); process.exit(1); }'",
+  "node -e 'if (Number(process.versions.node.split(String.fromCharCode(46))[0]) < 22) process.exit(1);'",
   "if ! command -v rustup >/dev/null 2>&1; then curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal; fi",
   "\"$HOME/.cargo/bin/rustup\" toolchain install stable --profile minimal",
   "cd \"{source}\" && npm ci",
@@ -21,4 +21,4 @@ install_command = [
   "printf '[Desktop Entry]\\nType=Application\\nName=NeoHtop\\nComment=System monitor for CPU, memory, GPU, storage, network and processes\\nExec=%s/.local/bin/neohtop\\nIcon=neohtop\\nTerminal=false\\nCategories=System;Monitor;\\n' \"$HOME\" > \"$HOME/.local/share/applications/neohtop.desktop\""
 ]
 verify_command = ["sh", "-c", "test -x \"$HOME/.local/bin/neohtop\" && test -f \"$HOME/.local/share/applications/neohtop.desktop\""]
-notes = "Builds NeoHtop Desktop from the pinned upstream Rust/Tauri 2 and Svelte source. Requires Node.js 22+, Rust 1.88+ via rustup stable, and Debian Tauri/WebKitGTK development packages. Installs a user-local executable and desktop entry; no upstream prebuilt binary is downloaded. Build cache is reused when the source commit and build recipe fingerprint are unchanged."
+notes = "Builds NeoHtop Desktop from the pinned upstream Rust/Tauri 2 and Svelte source. Requires Node.js 22 or newer, Rust 1.88+ via rustup stable, and Debian Tauri/WebKitGTK development packages. Installs a user-local executable and desktop entry; no upstream prebuilt binary is downloaded. Build cache is reused when the source commit and build recipe fingerprint are unchanged."
