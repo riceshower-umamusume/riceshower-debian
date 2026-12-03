@@ -252,7 +252,7 @@ Các dependency riêng không được cài đè vào `/usr`. Debian testing và
 | `fcitx5-lotus` | Fcitx5 Lotus | APT repository của Fcitx5 Lotus |
 | `gh-cli` | GitHub CLI (`gh`) | Package `gh` từ Debian APT, không thêm repository bên thứ ba |
 | `cloudflare-cli` | Cloudflare CLI (`cf`) | npm package chính thức `cf`, cần Node.js ≥22, cài trong `~/.local` |
-| `opencode-desktop` | OpenCode Desktop (GUI, không phải CLI) | Kênh tải Desktop chính thức opencode.ai, `.deb` theo kiến trúc |
+| `opencode-desktop` | OpenCode Desktop (GUI, không phải CLI) | Build source pin bằng Bun; tạo `.deb` cục bộ theo kiến trúc, Electron runtime dùng binary upstream |
 | `oh-my-pi` | Oh My Pi (omp) | Installer chính thức, build source từ nhánh upstream main, Bun ≥1.4.4 |
 | `orca` | Orca Desktop | AppImage Linux chính thức x64/ARM64, tự cập nhật, cài user-local |
 | `hermes-agent` | Hermes Agent CLI | Installer source chính thức, upstream main |
@@ -268,7 +268,7 @@ sh scripts/install-opencode-desktop.sh --dry-run
 sh scripts/install-opencode-desktop.sh
 ```
 
-Hoặc chọn **OpenCode Desktop** trong bước Optional applications của Wizard. Bản cài tải `.deb` Desktop mới nhất từ endpoint chính thức opencode.ai, kiểm tra package name, version và architecture bằng `dpkg-deb`, rồi dùng APT để xử lý dependencies. Desktop hiện là bản beta theo trang phát hành chính thức.
+Hoặc chọn **OpenCode Desktop** trong bước Optional applications của Wizard. Installer checkout commit pin, build CLI và desktop shell từ source bằng Bun 1.4.4, tạo `.deb` cục bộ rồi kiểm tra package name và architecture trước khi dùng APT cài dependencies. Electron/Chromium runtime vẫn là binary upstream theo lockfile; RiceShower không biên dịch Chromium.
 
 Có thể cài riêng hai developer CLI bằng `./install.sh install-app gh-cli` và `./install.sh install-app cloudflare-cli`, hoặc chọn trong bước Optional applications của Wizard. `gh` dùng package Debian; Cloudflare `cf` dùng Node.js ≥22 và cài user-local, không chạy lệnh đăng nhập hay ghi token.
 
@@ -481,7 +481,7 @@ Wizard mặc định chọn Noctalia Greeter; bỏ tick để không cài hoặc
 # Xem trước OpenCode Desktop (GUI, không phải CLI)
 ./install.sh install-app opencode-desktop --dry-run
 
-# Cài OpenCode Desktop GUI từ kênh Debian chính thức
+# Build và cài OpenCode Desktop GUI từ source pin
 ./install.sh install-app opencode-desktop
 
 # Script tiện ích tương đương
@@ -489,7 +489,7 @@ bash scripts/install-opencode-desktop.sh --dry-run
 bash scripts/install-opencode-desktop.sh
 ```
 
-OpenCode Desktop là ứng dụng GUI riêng, không phải OpenCode CLI. Gói được tải từ kênh desktop chính thức của OpenCode theo kiến trúc amd64/arm64; installer kiểm tra tên package, version và architecture trước khi giao cho APT cài dependency. Ứng dụng là tùy chọn trong Wizard, không tự cài trên mọi máy. Cần đăng nhập vào phiên đồ họa Noctalia/Wayland để mở giao diện.
+OpenCode Desktop là ứng dụng GUI riêng, không phải OpenCode CLI. RiceShower build ứng dụng và CLI từ commit OpenCode đã pin, chỉ đóng gói `.deb` cho amd64/arm64 đang chạy; package được kiểm tra tên và kiến trúc trước khi cài qua APT. Electron/Chromium runtime vẫn là binary upstream, không build Chromium từ source. Ứng dụng là tùy chọn trong Wizard, không tự cài trên mọi máy. Cần đăng nhập vào phiên đồ họa Noctalia/Wayland để mở giao diện.
 
 Hermes CLI và Hermes Desktop là hai lựa chọn độc lập. Cả hai theo upstream main và giữ nguyên dữ liệu `~/.hermes`. Desktop trên Linux được build thành Electron app unpacked trong source checkout, không phải AppImage hay stable bundle. Sau khi cài, chạy `hermes desktop` để mở; upstream CLI sẽ tự tạo application-menu entry sau lần mở thành công đầu tiên. Harness² là CLI nghiên cứu, không phải GUI; cài package Python 3.12 nhưng không tự tải benchmark data, không yêu cầu đăng nhập Google Cloud và không khởi chạy Docker. Orca Desktop tiếp tục dùng AppImage chính thức có self-update.
 
