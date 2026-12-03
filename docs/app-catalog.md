@@ -146,6 +146,25 @@ run `cf login`, write API tokens, or install Wrangler / cloudflared. If the
 installed Node.js is older than 22, the app install stops with an actionable
 error; it does not silently add a third-party Node.js repository.
 
+## Fcitx5 Lotus source build
+
+The `fcitx5-lotus` app checks out a pinned upstream revision and builds its
+Fcitx addon, Vietnamese dictionary, Qt6 settings GUI, uinput server and upstream
+headless test suite. Debian APT supplies the compiler and native development /
+runtime dependencies only; the Lotus application itself is not installed from
+the third-party APT repository.
+
+CMake is configured with `CMAKE_INSTALL_PREFIX=/usr/local` and
+`FCITX_INSTALL_USE_FCITX_SYS_PATHS=OFF`. This is important: Fcitx's CMake
+package otherwise adopts its system `/usr` paths when installed alongside the
+distribution's Fcitx. The app therefore installs its addon, metadata,
+dictionary, binaries, systemd unit, udev rule, sysusers file and module-load
+configuration under `/usr/local`, outside APT's package-owned files. It then
+creates the Lotus uinput proxy account, reloads udev/systemd, enables the
+`fcitx5-lotus-server@<user>.service` instance and adds
+`/usr/local/lib/fcitx5` to the user's Fcitx addon search path. Log out and
+back in and restart Fcitx5 to load the newly installed addon.
+
 ## OpenCode Desktop source build
 
 The `opencode-desktop` catalog entry checks out a pinned OpenCode commit and
@@ -171,7 +190,7 @@ detected architecture, and install timestamp. This state is separate from the
 system component state.
 
 The app catalog contains Brave Origin Nightly, official Mozilla Firefox Nightly,
-and Fcitx5 Lotus, the optional GitHub CLI and Cloudflare `cf` CLI, and OpenCode Desktop. Additional
+and Fcitx5 Lotus (built from source), the optional GitHub CLI and Cloudflare `cf` CLI, and OpenCode Desktop. Additional
 backend-specific apps are added by committing reviewed TOML manifests. The
 installer does not infer arbitrary build commands or download unverified
 AppImages.
