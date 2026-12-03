@@ -72,6 +72,19 @@ if grep -Fq 'PRIVATE-KEY-MATERIAL' "$HOME/.ssh/config" "$key.pub"; then
   fail "private key material must never be exposed in public files"
 fi
 
+# An orphaned public key must never be replaced by ssh-keygen.
+orphan_home="$tmp/orphan-home"
+mkdir -p "$orphan_home/.ssh"
+printf '%s\\n' 'ssh-ed25519 AAAAexisting-orphan-key keep-me' > "$orphan_home/.ssh/id_ed25519_riceshower.pub"
+export HOME="$orphan_home"
+if bash "$script" ssh-key >/dev/null 2>&1; then
+  fail "orphaned public key must be preserved and reported, not overwritten"
+fi
+test "$(cat "$HOME/.ssh/id_ed25519_riceshower.pub")" = 'ssh-ed25519 AAAAexisting-orphan-key keep-me' || fail "orphaned public key was modified"
+if [ -e "$HOME/.ssh/id_ed25519_riceshower" ]; then
+  fail "a private key must not be generated over an orphaned public key"
+fi
+
 status_output=$(bash "$script" status)
 printf '%s\n' "$status_output" | grep -Fq "local capability is not proof" || fail "PQC status must distinguish local support from negotiated PQC"
 
