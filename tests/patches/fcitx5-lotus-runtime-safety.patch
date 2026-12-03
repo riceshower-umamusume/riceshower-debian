@@ -1,6 +1,13 @@
 diff --git a/test/runtime-safety.cpp b/test/runtime-safety.cpp
 --- a/test/runtime-safety.cpp
 +++ b/test/runtime-safety.cpp
-@@ -138 +138 @@
+@@ -134,8 +134,8 @@
+     // Step 3: the icon of the status area probes the dark mode with popen, whose pipe must be
+     // closed. The default "Icon Color = Auto" configuration reaches the probe.
+     (void)engine.subModeIcon(entry, *context);
+     const std::size_t afterProbe = openDescriptorCount();
 -    if (afterProbe != before) {
 +    if (afterProbe > before) {
+         reportFailure("descriptor count over the theme probe", std::to_string(before) + " open descriptors", std::to_string(afterProbe) + " open descriptors",
+                       "the dark-mode probe must close the pipe of the subprocess it spawns");
+     }
