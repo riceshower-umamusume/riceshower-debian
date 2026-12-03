@@ -11,13 +11,13 @@ Run a read-only capability report:
 ./install.sh doctor
 ```
 
-Create a dedicated GitHub authentication key and register its public half:
+Create a dedicated GitHub authentication key. The installer offers this step after a successful interactive installation; you can also run it manually:
 
 ```sh
-./install.sh security-pqc ssh-key --github
+./install.sh security-pqc ssh-key
 ```
 
-The installer also offers this step after a successful interactive installation. In non-interactive sessions it prints the command instead of creating an unencrypted key or blocking the install.
+The command creates local key files and prints the public key for manual registration. It does not authenticate to GitHub, invoke GitHub CLI, or upload anything.
 
 ## GitHub SSH key handling
 
@@ -27,10 +27,9 @@ The installer also offers this step after a successful interactive installation.
 - Refuses to regenerate when a private key exists but its public key is missing.
 - Sets the private key to mode `0600` and the public key to `0644`.
 - Adds a `github.com` SSH host block selecting the dedicated key only when no existing matching host block is present; otherwise it preserves the user's existing SSH configuration.
-- Uses the Debian GitHub CLI package as the bootstrap, preferring a source-built `~/.local/bin/gh` when present; uploads only the `.pub` file.
-- Starts GitHub's interactive device login when needed, so account authorization remains in the user's hands.
-- Checks the authenticated account's existing SSH keys first, making registration idempotent.
-- Never prints, uploads, or stores the private key in the repository.
+- Prints the public key and directs the user to https://github.com/settings/keys to add it manually as an **Authentication Key**.
+- Never invokes `gh auth login`, `gh ssh-key add`, or any GitHub API. Only the public key is intended to be copied into GitHub; the private key remains on the machine.
+- To verify after manual registration, run `ssh -T git@github.com`.
 
 Ed25519 is the current SSH authentication key used for GitHub compatibility. It is **not** a post-quantum signature algorithm. Do not interpret successful GitHub SSH authentication as PQC protection.
 
