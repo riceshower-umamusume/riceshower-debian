@@ -78,3 +78,6 @@ grep -q 'npm run tauri build' "$root/apps/neohtop.toml"
 grep -q 'libwebkit2gtk-4.1-dev' "$root/apps/neohtop.toml"
 grep -q 'libayatana-appindicator3-dev' "$root/apps/neohtop.toml"
 grep -q 'neohtop' "$root/docs/app-catalog.md"
+
+grep -Fq 'String.fromCharCode(46)' "$root/apps/neohtop.toml"
+grep -Fq 'Node.js 22 or newer' "$root/apps/neohtop.toml"
