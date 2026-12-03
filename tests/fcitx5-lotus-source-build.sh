@@ -50,6 +50,10 @@ git -C "$source_dir" fetch --depth=1 origin "$commit"
 git -C "$source_dir" checkout --detach FETCH_HEAD
 cmake -S "$source_dir" -B "$source_dir/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local -DCMAKE_INSTALL_LIBDIR=lib -DFCITX_INSTALL_USE_FCITX_SYS_PATHS=OFF -DBUILD_TESTING=ON -DBUILD_UINPUT=ON -DBUILD_QML_SETTING=ON -DLOTUS_FCITX5_EXECUTABLE=/usr/bin/fcitx5 -DLOTUS_SERVER_EXECUTABLE=/usr/local/bin/fcitx5-lotus-server -DLOTUS_SETFACL_EXECUTABLE=/usr/bin/setfacl
 cmake --build "$source_dir/build" --parallel "$(nproc)"
+runtime_dir="$build_root/runtime"
+mkdir -m 700 "$runtime_dir"
+chmod 700 "$runtime_dir"
+export XDG_RUNTIME_DIR="$runtime_dir"
 xvfb-run -a dbus-run-session -- ctest --test-dir "$source_dir/build" --output-on-failure
 DESTDIR="$stage" cmake --install "$source_dir/build"
 test -s "$stage/usr/local/lib/fcitx5/liblotus.so"
