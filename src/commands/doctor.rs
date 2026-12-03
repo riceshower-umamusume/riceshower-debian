@@ -2,7 +2,7 @@ use super::version::matching_version;
 use crate::manifest::{DistroManifest, Manifest};
 use crate::plan::resolve_install_plan;
 use crate::preflight;
-use crate::process::SystemRunner;
+use crate::process::{Runner, SystemRunner};
 use crate::state;
 use anyhow::Result;
 use std::collections::BTreeMap;
