@@ -30,6 +30,28 @@ pqc_status() {
   printf '%s\n' "Note: this command is read-only; it does not change OpenSSL, SSH, TLS, VPN, DNS, boot, or disk settings."
 }
 
+configure_ssh_client() {
+  local config="$HOME/.ssh/config"
+  if [[ -e $config ]]; then
+    if grep -Eq '^[[:space:]]*Host[[:space:]]+([^#]*[[:space:]])?github\\.com([[:space:]]|$)' "$config"; then
+      printf '%s\\n' "An existing GitHub SSH host block was found; preserving your SSH config."
+      return 0
+    fi
+    printf '\\nHost github.com\\n    HostName github.com\\n    User git\\n    IdentityFile ~/.ssh/id_ed25519_riceshower\\n    IdentitiesOnly yes\\n' >> "$config"
+  else
+    umask 077
+    cat > "$config" <<'CONFIG'
+Host github.com
+    HostName github.com
+    User git
+    IdentityFile ~/.ssh/id_ed25519_riceshower
+    IdentitiesOnly yes
+CONFIG
+  fi
+  chmod 600 "$config"
+  printf '%s\\n' "SSH client configured to use the dedicated RiceShower key for github.com."
+}
+
 setup_ssh_key() {
   local key="$HOME/.ssh/id_ed25519_riceshower"
   local public_key
@@ -63,6 +85,7 @@ setup_ssh_key() {
 
   chmod 600 "$key"
   chmod 644 "$key.pub"
+  configure_ssh_client
   public_key=$(cat "$key.pub")
   [[ $public_key == ssh-ed25519\ * ]] || {
     printf '%s\n' "The existing public key is not an Ed25519 SSH key; refusing GitHub registration." >&2
