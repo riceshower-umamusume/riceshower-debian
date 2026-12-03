@@ -54,8 +54,7 @@ fn lotus_runtime_contract_checks_plugin_and_service() {
 #[test]
 fn lotus_headless_tests_use_a_private_xdg_runtime_directory() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let script =
-        fs::read_to_string(root.join("tests/fcitx5-lotus-source-build.sh")).unwrap();
+    let script = fs::read_to_string(root.join("tests/fcitx5-lotus-source-build.sh")).unwrap();
     assert!(script.contains("XDG_RUNTIME_DIR"));
     assert!(script.contains("chmod 700"));
     assert!(script.contains("dbus-run-session -- ctest"));
