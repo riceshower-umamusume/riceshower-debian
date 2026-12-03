@@ -14,6 +14,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 mkdir -p "$tmp/bin" "$tmp/home/.ssh"
 export HOME="$tmp/home"
+export RICESHOWER_TEST_NONINTERACTIVE=1
 export PATH="$tmp/bin:$PATH"
 export FAKE_GH_KEYS="$tmp/gh-keys"
 export FAKE_GH_CALLS="$tmp/gh-calls"
