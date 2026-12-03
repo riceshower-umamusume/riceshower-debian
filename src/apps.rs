@@ -1703,8 +1703,30 @@ mod tests {
     }
 
     #[test]
-    fn opencode_desktop_dry_run_uses_the_official_deb_backend() {
+    fn opencode_desktop_dry_run_uses_the_pinned_source_build() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps");
+        let app = load(&root)
+            .unwrap()
+            .into_iter()
+            .find(|app| app.id == "opencode-desktop")
+            .unwrap();
+        assert_eq!(app.kind, "source");
+        assert_eq!(
+            app.git_commit.as_deref(),
+            Some("6a441e6934d2f124e65394fa489f5650b2223859")
+        );
+        assert!(app
+            .build_command
+            .iter()
+            .any(|command| command.contains("bun install --frozen-lockfile")));
+        assert!(app
+            .build_command
+            .iter()
+            .any(|command| command.contains("packages/cli build")));
+        assert!(app
+            .build_command
+            .iter()
+            .any(|command| command.contains("electron-builder --linux deb")));
         install(&root, "opencode-desktop", true, &DesktopDryRunRunner).unwrap();
     }
 
