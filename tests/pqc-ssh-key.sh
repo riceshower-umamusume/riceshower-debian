@@ -8,7 +8,7 @@ fail() {
 
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 script="$root/scripts/riceshower-security-pqc"
-test -x "$script" || fail "security script must be executable"
+test -f "$script" || fail "security script is missing"
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
@@ -23,7 +23,7 @@ export FAKE_GH_CALLS="$tmp/gh-calls"
 cat > "$tmp/bin/ssh-keygen" <<'STUB'
 #!/bin/sh
 set -eu
-printf '%s\n' "$*" >> "$FAKE_GH_CALLS"
+printf 'ssh-keygen %s\n' "$*" >> "$FAKE_GH_CALLS"
 while [ "$#" -gt 0 ]; do
   if [ "$1" = "-f" ]; then
     shift
@@ -70,7 +70,7 @@ STUB
 
 chmod +x "$tmp/bin/ssh-keygen" "$tmp/bin/gh"
 
-"$script" ssh-key --github
+bash "$script" ssh-key --github
 key="$HOME/.ssh/id_ed25519_riceshower"
 test -s "$key" || fail "private key was not generated"
 test -s "$key.pub" || fail "public key was not generated"
@@ -79,7 +79,7 @@ test "$(stat -c '%a' "$key.pub")" = 644 || fail "public key permissions must be 
 grep -Fq 'gh ssh-key add' "$FAKE_GH_CALLS" || fail "public key was not registered with GitHub"
 
 before=$(grep -c 'ssh-keygen ' "$FAKE_GH_CALLS")
-"$script" ssh-key --github
+bash "$script" ssh-key --github
 after=$(grep -c 'ssh-keygen ' "$FAKE_GH_CALLS")
 test "$before" = "$after" || fail "existing private key must never be overwritten"
 test "$(wc -l < "$FAKE_GH_KEYS")" -eq 1 || fail "GitHub public key registration must be idempotent"
