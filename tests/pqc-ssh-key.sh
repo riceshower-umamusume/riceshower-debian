@@ -72,7 +72,6 @@ if grep -Fq 'PRIVATE-KEY-MATERIAL' "$HOME/.ssh/config" "$key.pub"; then
   fail "private key material must never be exposed in public files"
 fi
 
-# An orphaned public key must never be replaced by ssh-keygen.
 orphan_home="$tmp/orphan-home"
 mkdir -p "$orphan_home/.ssh"
 printf '%s\\n' 'ssh-ed25519 AAAAexisting-orphan-key keep-me' > "$orphan_home/.ssh/id_ed25519_riceshower.pub"
