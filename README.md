@@ -249,7 +249,7 @@ Các dependency riêng không được cài đè vào `/usr`. Debian testing và
 | --- | --- | --- |
 | `brave-origin-nightly` | Brave Origin Nightly | APT repository Nightly của Brave |
 | `firefox-nightly` | Firefox Nightly | APT repository chính thức của Mozilla, xác minh fingerprint khóa ký |
-| `fcitx5-lotus` | Fcitx5 Lotus | APT repository của Fcitx5 Lotus |
+| `fcitx5-lotus` | Fcitx5 Lotus | Build source C++20/Qt6, cài module dưới `/usr/local`; APT chỉ cung cấp build/runtime dependencies |
 | `gh-cli` | GitHub CLI (`gh`) | Package `gh` từ Debian APT, không thêm repository bên thứ ba |
 | `cloudflare-cli` | Cloudflare CLI (`cf`) | npm package chính thức `cf`, cần Node.js ≥22, cài trong `~/.local` |
 | `opencode-desktop` | OpenCode Desktop (GUI, không phải CLI) | Build source pin bằng Bun; tạo `.deb` cục bộ theo kiến trúc, Electron runtime dùng binary upstream |
@@ -512,6 +512,9 @@ Kiến trúc được lấy bằng `dpkg --print-architecture`. App install thà
 ```
 
 Các backend source/Cargo/AppImage có quy tắc pin commit hoặc kiểm tra SHA-256. Source build recipe là lệnh shell tin cậy được duy trì trong repository, không phải sandbox.
+
+
+Fcitx5 Lotus được build từ commit upstream pin, gồm Fcitx addon, dictionary, Qt6 settings GUI và uinput server. Toàn bộ file do Lotus cài đặt nằm dưới `/usr/local`; installer tạo sysuser, nạp uinput/udev, bật `fcitx5-lotus-server@<user>` và thêm `/usr/local/lib/fcitx5` vào addon search path riêng của user. Sau cài đặt cần đăng xuất/đăng nhập lại rồi restart Fcitx5 để nhận addon.
 
 ## Package managers
 
