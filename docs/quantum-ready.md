@@ -26,6 +26,7 @@ The installer also offers this step after a successful interactive installation.
 - Creates the key only when neither key file exists; it never overwrites an existing key.
 - Refuses to regenerate when a private key exists but its public key is missing.
 - Sets the private key to mode `0600` and the public key to `0644`.
+- Adds a `github.com` SSH host block selecting the dedicated key only when no existing matching host block is present; otherwise it preserves the user's existing SSH configuration.
 - Uses GitHub CLI authentication and uploads only the `.pub` file.
 - Checks the authenticated account's existing SSH keys first, making registration idempotent.
 - Never prints, uploads, or stores the private key in the repository.
