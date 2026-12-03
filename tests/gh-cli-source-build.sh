@@ -42,7 +42,7 @@ cd "$source_dir"
 GOTOOLCHAIN=auto go mod download
 GOTOOLCHAIN=auto go test ./...
 GOTOOLCHAIN=auto GH_VERSION=2.106.0 make bin/gh manpages completions
-DESTDIR="$stage" GOTOOLCHAIN=auto GH_VERSION=2.106.0 make install prefix=/usr/local
+GOTOOLCHAIN=auto GH_VERSION=2.106.0 make install prefix="$stage/usr/local"
 test -x "$stage/usr/local/bin/gh"
 version_output=$("$stage/usr/local/bin/gh" --version)
 printf '%s\n' "$version_output"
