@@ -57,6 +57,7 @@ setup_ssh_key() {
   local public_key
   local title
   local remote_keys
+  local gh_cli
 
   command -v ssh-keygen >/dev/null 2>&1 || {
     printf '%s\n' "ssh-keygen is required; install openssh-client first." >&2
@@ -98,22 +99,26 @@ setup_ssh_key() {
     printf '%s\n' "GitHub registration skipped; pass --github to upload only the public key."
     return 0
   fi
-  if ! command -v gh >/dev/null 2>&1; then
+  if command -v gh >/dev/null 2>&1; then
+    gh_cli=$(command -v gh)
+  elif [[ -x $HOME/.local/bin/gh ]]; then
+    gh_cli="$HOME/.local/bin/gh"
+  else
     printf '%s\n' "GitHub CLI is not installed. Install gh, run 'gh auth login', then rerun this command."
     return 0
   fi
-  if ! gh auth status >/dev/null 2>&1; then
+  if ! "$gh_cli" auth status >/dev/null 2>&1; then
     printf '%s\n' "GitHub CLI is not authenticated. Run 'gh auth login', then rerun this command."
     return 0
   fi
 
-  remote_keys=$(gh api user/keys --jq '.[].key')
+  remote_keys=$("$gh_cli" api user/keys --jq '.[].key')
   if printf '%s\n' "$remote_keys" | grep -Fxq -- "$public_key"; then
     printf '%s\n' "This public key is already registered with the authenticated GitHub account."
     return 0
   fi
   title="RiceShower $(hostname) $(date +%Y-%m-%d)"
-  gh ssh-key add "$key.pub" --title "$title"
+  "$gh_cli" ssh-key add "$key.pub" --title "$title"
   printf '%s\n' "Public key registered with GitHub. Private key remains on this machine."
 }
 
