@@ -250,7 +250,7 @@ Các dependency riêng không được cài đè vào `/usr`. Debian testing và
 | `brave-origin-nightly` | Brave Origin Nightly | APT repository Nightly của Brave |
 | `firefox-nightly` | Firefox Nightly | APT repository chính thức của Mozilla, xác minh fingerprint khóa ký |
 | `fcitx5-lotus` | Fcitx5 Lotus | Build source C++20/Qt6, cài module dưới `/usr/local`; APT chỉ cung cấp build/runtime dependencies |
-| `gh-cli` | GitHub CLI (`gh`) | Package `gh` từ Debian APT, không thêm repository bên thứ ba |
+| `gh-cli` | GitHub CLI (`gh`) | Build source Go từ commit pin v2.106.0; cài binary, man page và completions vào `~/.local` |
 | `cloudflare-cli` | Cloudflare CLI (`cf`) | npm package chính thức `cf`, cần Node.js ≥22, cài trong `~/.local` |
 | `opencode-desktop` | OpenCode Desktop (GUI, không phải CLI) | Build source pin bằng Bun; tạo `.deb` cục bộ theo kiến trúc, Electron runtime dùng binary upstream |
 | `oh-my-pi` | Oh My Pi (omp) | Installer chính thức, build source từ nhánh upstream main, Bun ≥1.4.4 |
@@ -270,7 +270,7 @@ sh scripts/install-opencode-desktop.sh
 
 Hoặc chọn **OpenCode Desktop** trong bước Optional applications của Wizard. Installer checkout commit pin, build CLI và desktop shell từ source bằng Bun 1.4.4, tạo `.deb` cục bộ rồi kiểm tra package name và architecture trước khi dùng APT cài dependencies. Electron/Chromium runtime vẫn là binary upstream theo lockfile; RiceShower không biên dịch Chromium.
 
-Có thể cài riêng hai developer CLI bằng `./install.sh install-app gh-cli` và `./install.sh install-app cloudflare-cli`, hoặc chọn trong bước Optional applications của Wizard. `gh` dùng package Debian; Cloudflare `cf` dùng Node.js ≥22 và cài user-local, không chạy lệnh đăng nhập hay ghi token.
+Có thể cài riêng hai developer CLI bằng `./install.sh install-app gh-cli` và `./install.sh install-app cloudflare-cli`, hoặc chọn trong bước Optional applications của Wizard. `gh` được build từ source Go đã pin và cài user-local; Cloudflare `cf` dùng Node.js ≥22 và npm, không chạy lệnh đăng nhập hay ghi token.
 
 App catalog engine hiện hỗ trợ APT, Git/source build có cache, Cargo, Flatpak per-user, AppImage có SHA-256, AppImage latest có kiểm tra ELF/architecture, upstream installer được allowlist và desktop `.deb` kiểm tra package identity. Backend npm global cài package trong `~/.local` và xác minh executable sau cài đặt. Wizard mặc định build ecosystem từ upstream `main` mới nhất (nightly); lệnh CLI có thể bật bằng `--latest`.
 
