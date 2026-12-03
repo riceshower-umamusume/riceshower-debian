@@ -67,3 +67,14 @@ grep -q 'firefox-nightly.asc' "$root/apps/firefox-nightly.toml"
 grep -q 'Firefox Nightly' "$root/README.md"
 grep -q 'firefox-nightly' "$root/docs/app-catalog.md"
 printf '%s\n' 'App integration contracts passed'
+
+check_file neohtop
+grep -q 'id = "neohtop"' "$root/apps/neohtop.toml"
+grep -q 'kind = "source"' "$root/apps/neohtop.toml"
+grep -q 'Abdenasser/neohtop.git' "$root/apps/neohtop.toml"
+grep -q 'npm ci' "$root/apps/neohtop.toml"
+grep -q 'npm run check' "$root/apps/neohtop.toml"
+grep -q 'npm run tauri build' "$root/apps/neohtop.toml"
+grep -q 'libwebkit2gtk-4.1-dev' "$root/apps/neohtop.toml"
+grep -q 'libayatana-appindicator3-dev' "$root/apps/neohtop.toml"
+grep -q 'neohtop' "$root/docs/app-catalog.md"
