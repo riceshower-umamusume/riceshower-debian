@@ -41,7 +41,7 @@ jobs:
       - run: sh tests/audit-regressions.sh
       - run: sh tests/umbriel-keybinds.sh
       - run: find dotfiles/files/nvim -type f -name '*.lua' -exec luac5.4 -p {} +
-      - run: shellcheck --exclude=SC1091 install.sh scripts/upgrade-to-sid.sh scripts/riceshower-dns-monitor scripts/riceshower-dns-egress scripts/install-twindesk-fullkvm.sh tests/dns-monitor.sh tests/dns-egress.sh tests/neovim-config.sh tests/neovim-runtime.sh tests/yazi-integration.sh scripts/install-opencode-desktop.sh tests/opencode-desktop.sh tests/fcitx5-lotus-source-build.sh tests/omp-orca.sh tests/agent-integrations.sh tests/audit-regressions.sh tests/umbriel-keybinds.sh tests/profile-package-availability.sh
+      - run: shellcheck --exclude=SC1091 install.sh scripts/upgrade-to-sid.sh scripts/riceshower-dns-monitor scripts/riceshower-dns-egress scripts/install-twindesk-fullkvm.sh tests/dns-monitor.sh tests/dns-egress.sh tests/neovim-config.sh tests/neovim-runtime.sh tests/yazi-integration.sh scripts/install-opencode-desktop.sh tests/opencode-desktop.sh tests/fcitx5-lotus-source-build.sh tests/gh-cli-source-build.sh tests/omp-orca.sh tests/agent-integrations.sh tests/audit-regressions.sh tests/umbriel-keybinds.sh tests/profile-package-availability.sh
       - run: sh tests/dns-monitor.sh
       - run: sh tests/dns-egress.sh
       - run: bash scripts/install-twindesk-fullkvm.sh --dry-run
@@ -100,6 +100,12 @@ jobs:
       - name: Build, test, and stage Fcitx5 Lotus from source on Debian Sid
         if: matrix.image == 'debian:sid'
         run: su ci -c 'cd "$GITHUB_WORKSPACE" && sh tests/fcitx5-lotus-source-build.sh'
+      - name: Install GitHub CLI source build dependencies on Debian Sid
+        if: matrix.image == 'debian:sid'
+        run: sh tests/gh-cli-source-build.sh --install-deps
+      - name: Build, test, and stage GitHub CLI from source on Debian Sid
+        if: matrix.image == 'debian:sid'
+        run: su ci -c 'cd "$GITHUB_WORKSPACE" && sh tests/gh-cli-source-build.sh'
       - name: Build pinned Yazi workspace from source on Debian Sid
         if: matrix.image == 'debian:sid'
         run: |
