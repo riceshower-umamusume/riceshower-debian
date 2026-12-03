@@ -146,12 +146,21 @@ run `cf login`, write API tokens, or install Wrangler / cloudflared. If the
 installed Node.js is older than 22, the app install stops with an actionable
 error; it does not silently add a third-party Node.js repository.
 
-## Desktop Debian package
+## OpenCode Desktop source build
 
-The OpenCode Desktop backend downloads an HTTPS .deb for the detected supported
-architecture, checks package identity, version and architecture with
-`dpkg-deb`, then delegates dependency resolution to APT. The current catalog
-entry uses the official OpenCode Desktop update channel for amd64 and arm64.
+The `opencode-desktop` catalog entry checks out a pinned OpenCode commit and
+uses Bun 1.4.4 with the upstream lockfile. It builds the matching CLI executable
+from the same checkout, runs the desktop package typecheck and tests, builds the
+Electron desktop shell, then asks electron-builder for only the Debian package
+for the detected architecture. Before APT installs that locally generated
+package, the installer checks its package name and Debian architecture with
+`dpkg-deb`. The app can be installed or refreshed through
+`./install.sh install-app opencode-desktop`.
+
+This is a source build of the OpenCode application and its CLI. Electron and its
+Chromium runtime remain the upstream prebuilt binaries pinned by the lockfile;
+RiceShower does not rebuild Chromium. The desktop package uses the production
+channel and the upstream app's own update mechanism.
 
 ## Dry-run and installed app state
 
