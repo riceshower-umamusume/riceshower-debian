@@ -78,8 +78,10 @@ cat > "$orphan_home/.ssh/id_ed25519_riceshower.pub" <<'KEY'
 ssh-ed25519 AAAAexisting-orphan-key keep-me
 KEY
 export HOME="$orphan_home"
-if bash "$script" ssh-key >/dev/null 2>&1; then
-  fail "orphaned public key must be preserved and reported, not overwritten"
+orphan_error=$(bash "$script" ssh-key 2>&1) && fail "orphaned public key must be preserved and reported, not overwritten"
+printf '%s\\n' "$orphan_error" | grep -Fq "Refusing to generate a private key while existing key material is present" || fail "orphaned-key refusal message is missing"
+if printf '%s\\n' "$orphan_error" | grep -Fq '\\\\n'; then
+  fail "orphaned-key refusal message contains a literal escaped newline"
 fi
 test "$(cat "$HOME/.ssh/id_ed25519_riceshower.pub")" = 'ssh-ed25519 AAAAexisting-orphan-key keep-me' || fail "orphaned public key was modified"
 if [ -e "$HOME/.ssh/id_ed25519_riceshower" ]; then
