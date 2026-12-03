@@ -41,9 +41,10 @@ jobs:
       - run: sh tests/audit-regressions.sh
       - run: sh tests/pqc-ssh-key.sh
       - run: sh tests/pqc-live-probes.sh
+      - run: sh tests/pqc-system-audit.sh
       - run: sh tests/umbriel-keybinds.sh
       - run: find dotfiles/files/nvim -type f -name '*.lua' -exec luac5.4 -p {} +
-      - run: shellcheck --exclude=SC1091 install.sh scripts/upgrade-to-sid.sh scripts/riceshower-dns-monitor scripts/riceshower-dns-egress scripts/riceshower-security-pqc scripts/install-twindesk-fullkvm.sh tests/dns-monitor.sh tests/dns-egress.sh tests/neovim-config.sh tests/neovim-runtime.sh tests/yazi-integration.sh scripts/install-opencode-desktop.sh tests/opencode-desktop.sh tests/fcitx5-lotus-source-build.sh tests/gh-cli-source-build.sh tests/omp-orca.sh tests/agent-integrations.sh tests/audit-regressions.sh tests/pqc-ssh-key.sh tests/pqc-live-probes.sh tests/umbriel-keybinds.sh tests/profile-package-availability.sh
+      - run: shellcheck --exclude=SC1091 install.sh scripts/upgrade-to-sid.sh scripts/riceshower-dns-monitor scripts/riceshower-dns-egress scripts/riceshower-security-pqc scripts/install-twindesk-fullkvm.sh tests/dns-monitor.sh tests/dns-egress.sh tests/neovim-config.sh tests/neovim-runtime.sh tests/yazi-integration.sh scripts/install-opencode-desktop.sh tests/opencode-desktop.sh tests/fcitx5-lotus-source-build.sh tests/gh-cli-source-build.sh tests/omp-orca.sh tests/agent-integrations.sh tests/audit-regressions.sh tests/pqc-ssh-key.sh tests/pqc-live-probes.sh tests/pqc-system-audit.sh tests/umbriel-keybinds.sh tests/profile-package-availability.sh
       - run: sh tests/dns-monitor.sh
       - run: sh tests/dns-egress.sh
       - run: bash scripts/install-twindesk-fullkvm.sh --dry-run
