@@ -11,6 +11,21 @@ Run a read-only capability report:
 ./install.sh doctor
 ```
 
+Probe the algorithms negotiated with a specific remote endpoint (these commands make outbound connections but do not change local configuration):
+
+```sh
+./install.sh security-pqc probe-ssh github.com
+./install.sh security-pqc probe-ssh example.org 2222
+./install.sh security-pqc probe-tls example.com
+./install.sh security-pqc probe-tls example.com 8443
+```
+
+The SSH probe uses a clean, isolated SSH invocation: it ignores the user's SSH config, keys, agent and known-hosts file, and disables authentication methods. It reports the negotiated key-exchange algorithm from the verbose handshake even when the server subsequently rejects the unauthenticated probe. It does not write to `known_hosts`.
+
+The TLS probe makes a bounded TLS 1.3 connection using OpenSSL, preferring `X25519MLKEM768` and allowing `X25519` as a compatibility fallback. It reports the ephemeral key-exchange group actually selected by the peer. A failed probe is **unknown**, not proof that the endpoint lacks PQC: DNS, firewalls, proxies, TLS versions, OpenSSL build options and endpoint policy can all affect the result.
+
+Both probes intentionally reject IP literals and shell-option-like input; use a DNS hostname. They are diagnostic only and never alter system-wide cryptographic policy.
+
 Create a dedicated GitHub authentication key. The installer offers this step after a successful interactive installation; you can also run it manually:
 
 ```sh
@@ -35,9 +50,9 @@ Ed25519 is the current SSH authentication key used for GitHub compatibility. It 
 
 ## Capability reporting
 
-The report checks whether the local OpenSSL installation exposes ML-KEM and PQC signature algorithms, and whether the installed OpenSSH client lists the hybrid `mlkem768x25519-sha256` key-exchange method.
+The report checks whether the local OpenSSL installation exposes ML-KEM and PQC signature algorithms, and whether the installed OpenSSH client lists the hybrid `mlkem768x25519-sha256` or `sntrup761x25519-sha512@openssh.com` key-exchange method.
 
-These are capability checks only. They do not prove that a remote TLS or SSH peer negotiated PQC. A live connection must be inspected separately, and both endpoints must support the same algorithm.
+These are capability checks only. They do not prove that a remote TLS or SSH peer negotiated PQC. Use the endpoint-specific probes above to inspect a real handshake. A probe result applies only to that endpoint, port, network path and time; it is not a guarantee for other connections or applications.
 
 RiceShower does not globally replace OpenSSL, rewrite SSH client/server configuration, disable classical algorithms, or silently change TLS, VPN, DNS, Secure Boot, GRUB, TPM, or disk encryption settings.
 
