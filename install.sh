@@ -7,6 +7,11 @@ if [ -n "${ZSH_VERSION:-}" ]; then
 fi
 
 ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+
+if [[ ${1:-} == security-pqc ]]; then
+  shift
+  exec bash "$ROOT/scripts/riceshower-security-pqc" "$@"
+fi
 CARGO=${CARGO:-}
 
 if [[ ${EUID} -eq 0 ]]; then
