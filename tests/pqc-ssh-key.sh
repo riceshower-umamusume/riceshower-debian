@@ -86,14 +86,12 @@ bash "$script" ssh-key --github
 after=$(grep -c 'ssh-keygen ' "$FAKE_GH_CALLS")
 test "$before" = "$after" || fail "existing private key must never be overwritten"
 test "$(wc -l < "$FAKE_GH_KEYS")" -eq 1 || fail "GitHub public key registration must be idempotent"
-test "$(grep -c '^Host github.comif grep -Fq 'PRIVATE-KEY-MATERIAL' "$FAKE_GH_KEYS"; then
-  fail "private key material must never be uploaded"
-fi
-
-printf '%s\n' "PQC SSH key generation and GitHub registration checks passed"
- "$HOME/.ssh/config")" -eq 1 || fail "SSH config must not gain duplicate GitHub host blocks"
+test "$(grep -c '^Host github.com$' "$HOME/.ssh/config")" -eq 1 || fail "SSH config must not gain duplicate GitHub host blocks"
 if grep -Fq 'PRIVATE-KEY-MATERIAL' "$FAKE_GH_KEYS"; then
   fail "private key material must never be uploaded"
 fi
+
+status_output=$(bash "$script" status)
+printf '%s\n' "$status_output" | grep -Fq "local capability is not proof" || fail "PQC status must distinguish local support from negotiated PQC"
 
 printf '%s\n' "PQC SSH key generation and GitHub registration checks passed"
