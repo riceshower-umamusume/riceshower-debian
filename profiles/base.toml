@@ -10,6 +10,8 @@ packages = [
   "curl",
   "wget",
   "git",
+  "openssh-client",
+  "gh",
   "ca-certificates",
   "gnupg",
   "btop",
