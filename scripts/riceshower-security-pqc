@@ -33,11 +33,11 @@ pqc_status() {
 configure_ssh_client() {
   local config="$HOME/.ssh/config"
   if [[ -e $config ]]; then
-    if grep -Eq '^[[:space:]]*Host[[:space:]]+([^#]*[[:space:]])?github\\.com([[:space:]]|$)' "$config"; then
-      printf '%s\\n' "An existing GitHub SSH host block was found; preserving your SSH config."
+    if grep -Eq '^[[:space:]]*Host[[:space:]]+([^#]*[[:space:]])?github\.com([[:space:]]|$)' "$config"; then
+      printf '%s\n' "An existing GitHub SSH host block was found; preserving your SSH config."
       return 0
     fi
-    printf '\\nHost github.com\\n    HostName github.com\\n    User git\\n    IdentityFile ~/.ssh/id_ed25519_riceshower\\n    IdentitiesOnly yes\\n' >> "$config"
+    printf '\nHost github.com\n    HostName github.com\n    User git\n    IdentityFile ~/.ssh/id_ed25519_riceshower\n    IdentitiesOnly yes\n' >> "$config"
   else
     umask 077
     cat > "$config" <<'CONFIG'
@@ -49,7 +49,7 @@ Host github.com
 CONFIG
   fi
   chmod 600 "$config"
-  printf '%s\\n' "SSH client configured to use the dedicated RiceShower key for github.com."
+  printf '%s\n' "SSH client configured to use the dedicated RiceShower key for github.com."
 }
 
 setup_ssh_key() {
