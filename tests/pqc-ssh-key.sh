@@ -81,9 +81,7 @@ export HOME="$orphan_home"
 if bash "$script" ssh-key >/dev/null 2>&1; then
   fail "orphaned public key must be preserved and reported, not overwritten"
 fi
-cat > "$orphan_home/.ssh/id_ed25519_riceshower.pub" <<'KEY'
-ssh-ed25519 AAAAexisting-orphan-key keep-me
-KEY
+test "$(cat "$HOME/.ssh/id_ed25519_riceshower.pub")" = 'ssh-ed25519 AAAAexisting-orphan-key keep-me' || fail "orphaned public key was modified"
 if [ -e "$HOME/.ssh/id_ed25519_riceshower" ]; then
   fail "a private key must not be generated over an orphaned public key"
 fi
