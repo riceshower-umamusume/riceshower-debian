@@ -12,7 +12,7 @@ grep -Fq 'if (afterProbe > before)' "$patch" || {
   printf '%s\n' "Runtime-safety patch must detect descriptor leaks without failing on a lower transient baseline" >&2
   exit 1
 }
-grep -Fq 'git -C "$source_dir" apply "$root/tests/patches/fcitx5-lotus-runtime-safety.patch"' "$script" || {
+grep -Fq "git -C \"\$source_dir\" apply \"\$root/tests/patches/fcitx5-lotus-runtime-safety.patch\"" "$script" || {
   printf '%s\n' "Pinned Lotus source build must apply the reviewed test-only patch" >&2
   exit 1
 }
