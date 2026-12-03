@@ -259,6 +259,7 @@ Các dependency riêng không được cài đè vào `/usr`. Debian testing và
 | `hermes-desktop` | Hermes Agent Desktop | Build Electron app unpacked từ source; mở bằng `hermes desktop` |
 | `harness2` | Google Research Harness² | CLI research/benchmark, source pin, Python 3.12 qua uv |
 | `deepseek-harness-desktop` | DeepSeek Harness Desktop | Electron desktop source-run trên Linux; upstream chưa có release target Linux |
+| `neohtop` | NeoHtop Desktop | Rust/Tauri + Svelte build from source, cài user-local |
 
 Cài OpenCode Desktop riêng sau khi clone repo:
 
