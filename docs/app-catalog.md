@@ -123,8 +123,17 @@ the verification command fails. No shell expansion is performed.
 verify_command = ["gh", "--version"]
 ```
 
-The GitHub CLI catalog entry installs Debian's `gh` package from the configured
-Debian APT archives. It does not add the GitHub CLI third-party repository.
+## GitHub CLI source build
+
+The `gh-cli` catalog entry builds GitHub CLI v2.106.0 from a pinned upstream
+Go commit. Debian APT supplies only the Go bootstrap compiler and Make; Go's
+`GOTOOLCHAIN=auto` follows the upstream `go.mod` toolchain directive (Go
+1.27.4). The installer downloads modules, runs the upstream `go test ./...`
+suite, builds the `gh` binary, man pages and Bash/Fish/Zsh completions, then
+installs them user-locally under `~/.local`. It does not add the GitHub CLI
+third-party APT repository or authenticate automatically. Refreshes reuse the
+Go module and build caches when the pinned source and build fingerprint match.
+
 
 ## npm global
 
