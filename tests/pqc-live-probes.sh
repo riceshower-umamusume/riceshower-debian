@@ -63,10 +63,14 @@ tls_output=$(bash "$script" probe-tls example.test)
 printf '%s\n' "$tls_output" | grep -Fq 'PQC hybrid TLS key exchange negotiated: X25519MLKEM768' || fail "TLS probe did not report negotiated hybrid group"
 
 export PROBE_MODE=classical
-ssh_output=$(bash "$script" probe-ssh legacy.example.test)
+if ssh_output=$(bash "$script" probe-ssh legacy.example.test); then
+  fail "classical-only SSH probe should return a warning status"
+fi
 printf '%s\n' "$ssh_output" | grep -Fq 'Classical-only SSH key exchange negotiated: curve25519-sha256' || fail "SSH probe must explicitly identify classical-only negotiation"
 
-tls_output=$(bash "$script" probe-tls legacy.example.test)
+if tls_output=$(bash "$script" probe-tls legacy.example.test); then
+  fail "classical-only TLS probe should return a warning status"
+fi
 printf '%s\n' "$tls_output" | grep -Fq 'Classical-only TLS key exchange negotiated: X25519' || fail "TLS probe must explicitly identify classical-only negotiation"
 
 if bash "$script" probe-ssh '-oProxyCommand=touch /tmp/pqc-probe-injection' >/dev/null 2>&1; then
