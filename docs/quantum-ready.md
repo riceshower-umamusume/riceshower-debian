@@ -27,7 +27,8 @@ The installer also offers this step after a successful interactive installation.
 - Refuses to regenerate when a private key exists but its public key is missing.
 - Sets the private key to mode `0600` and the public key to `0644`.
 - Adds a `github.com` SSH host block selecting the dedicated key only when no existing matching host block is present; otherwise it preserves the user's existing SSH configuration.
-- Uses GitHub CLI authentication and uploads only the `.pub` file.
+- Uses the Debian GitHub CLI package as the bootstrap, preferring a source-built `~/.local/bin/gh` when present; uploads only the `.pub` file.
+- Starts GitHub's interactive device login when needed, so account authorization remains in the user's hands.
 - Checks the authenticated account's existing SSH keys first, making registration idempotent.
 - Never prints, uploads, or stores the private key in the repository.
 
