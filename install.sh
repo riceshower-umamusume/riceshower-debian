@@ -8,10 +8,6 @@ fi
 
 ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 
-if [[ ${1:-} == security-pqc ]]; then
-  shift
-  exec bash "$ROOT/scripts/riceshower-security-pqc" "$@"
-fi
 CARGO=${CARGO:-}
 
 if [[ ${EUID} -eq 0 ]]; then
@@ -20,6 +16,11 @@ if [[ ${EUID} -eq 0 ]]; then
   fi
   printf 'Do not run this installer as root. Run it as your normal user; it uses sudo only for packages and /usr/local.\n' >&2
   exit 1
+fi
+
+if [[ ${1:-} == security-pqc ]]; then
+  shift
+  exec bash "$ROOT/scripts/riceshower-security-pqc" "$@"
 fi
 
 if [[ -z $CARGO ]]; then
