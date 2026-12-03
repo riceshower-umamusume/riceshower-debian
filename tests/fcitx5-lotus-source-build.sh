@@ -2,6 +2,7 @@
 set -eu
 repository="https://github.com/LotusInputMethod/fcitx5-lotus.git"
 commit="e87b261c66b66d8241d26fe310a3708db1c68605"
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 case "${1:-}" in
   --install-deps)
     if [ "$(id -u)" -ne 0 ]; then
@@ -48,6 +49,7 @@ git -C "$source_dir" init -q
 git -C "$source_dir" remote add origin "$repository"
 git -C "$source_dir" fetch --depth=1 origin "$commit"
 git -C "$source_dir" checkout --detach FETCH_HEAD
+git -C "$source_dir" apply "$root/tests/patches/fcitx5-lotus-runtime-safety.patch"
 cmake -S "$source_dir" -B "$source_dir/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local -DCMAKE_INSTALL_LIBDIR=lib -DFCITX_INSTALL_USE_FCITX_SYS_PATHS=OFF -DBUILD_TESTING=ON -DBUILD_UINPUT=ON -DBUILD_QML_SETTING=ON -DLOTUS_FCITX5_EXECUTABLE=/usr/bin/fcitx5 -DLOTUS_SERVER_EXECUTABLE=/usr/local/bin/fcitx5-lotus-server -DLOTUS_SETFACL_EXECUTABLE=/usr/bin/setfacl
 cmake --build "$source_dir/build" --parallel "$(nproc)"
 runtime_dir="$build_root/runtime"
