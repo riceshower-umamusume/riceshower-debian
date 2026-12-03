@@ -443,7 +443,7 @@ pub(super) fn install_plan(
             }
         } else {
             println!(
-                "SSH key setup was skipped without an interactive terminal; run './install.sh security-pqc ssh-key --github' after logging in."
+                "SSH key setup was skipped without an interactive terminal; run './install.sh security-pqc ssh-key' after logging in."
             );
         }
     }
