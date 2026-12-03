@@ -78,12 +78,20 @@ test -s "$key.pub" || fail "public key was not generated"
 test "$(stat -c '%a' "$key")" = 600 || fail "private key permissions must be 600"
 test "$(stat -c '%a' "$key.pub")" = 644 || fail "public key permissions must be 644"
 grep -Fq 'gh ssh-key add' "$FAKE_GH_CALLS" || fail "public key was not registered with GitHub"
+grep -Fxq 'Host github.com' "$HOME/.ssh/config" || fail "GitHub SSH host configuration was not created"
+grep -Fxq '    IdentityFile ~/.ssh/id_ed25519_riceshower' "$HOME/.ssh/config" || fail "GitHub SSH config does not select the RiceShower key"
 
 before=$(grep -c 'ssh-keygen ' "$FAKE_GH_CALLS")
 bash "$script" ssh-key --github
 after=$(grep -c 'ssh-keygen ' "$FAKE_GH_CALLS")
 test "$before" = "$after" || fail "existing private key must never be overwritten"
 test "$(wc -l < "$FAKE_GH_KEYS")" -eq 1 || fail "GitHub public key registration must be idempotent"
+test "$(grep -c '^Host github.comif grep -Fq 'PRIVATE-KEY-MATERIAL' "$FAKE_GH_KEYS"; then
+  fail "private key material must never be uploaded"
+fi
+
+printf '%s\n' "PQC SSH key generation and GitHub registration checks passed"
+ "$HOME/.ssh/config")" -eq 1 || fail "SSH config must not gain duplicate GitHub host blocks"
 if grep -Fq 'PRIVATE-KEY-MATERIAL' "$FAKE_GH_KEYS"; then
   fail "private key material must never be uploaded"
 fi
