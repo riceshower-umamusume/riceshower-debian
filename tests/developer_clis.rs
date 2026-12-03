@@ -8,14 +8,41 @@ fn app_manifest(name: &str) -> toml::Value {
 }
 
 #[test]
-fn github_cli_uses_the_native_debian_package_and_verifies_installation() {
+fn github_cli_is_built_from_pinned_source_and_installed_user_locally() {
     let app = app_manifest("gh-cli.toml");
     assert_eq!(app["id"].as_str(), Some("gh-cli"));
-    assert_eq!(app["kind"].as_str(), Some("apt"));
-    assert_eq!(app["packages"][0].as_str(), Some("gh"));
-    assert!(app.get("apt_source").is_none());
-    assert_eq!(app["verify_command"][0].as_str(), Some("gh"));
-    assert_eq!(app["verify_command"][1].as_str(), Some("--version"));
+    assert_eq!(app["kind"].as_str(), Some("source"));
+    assert_eq!(
+        app["git_commit"].as_str(),
+        Some("529111a21612ff1e29dc45e567a157df24e0e243")
+    );
+    assert_eq!(
+        app["source_url"].as_str(),
+        Some("https://github.com/cli/cli.git")
+    );
+    let build = app["build_command"].as_array().unwrap();
+    let build = build
+        .iter()
+        .filter_map(toml::Value::as_str)
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(build.contains("GOTOOLCHAIN=auto"));
+    assert!(build.contains("go mod download"));
+    assert!(build.contains("go test ./..."));
+    assert!(build.contains("GH_VERSION=2.106.0"));
+    assert!(build.contains("make bin/gh manpages completions"));
+    assert!(!build.contains("apt-get install -y gh"));
+    let install = app["install_command"].as_array().unwrap();
+    assert!(install.iter().any(|command| {
+        command
+            .as_str()
+            .is_some_and(|command| command.contains("make install prefix="))
+    }));
+    assert_eq!(app["verify_command"][0].as_str(), Some("sh"));
+    assert!(app["verify_command"][1]
+        .as_str()
+        .unwrap()
+        .contains("$HOME/.local/bin/gh"));
 }
 
 #[test]
