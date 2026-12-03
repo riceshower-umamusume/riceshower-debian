@@ -1,0 +1,23 @@
+id = "neohtop"
+name = "NeoHtop Desktop System Monitor"
+kind = "source"
+repo = "https://github.com/Abdenasser/neohtop"
+source_url = "https://github.com/Abdenasser/neohtop.git"
+git_commit = "dab34f5ccd2b1bf3df5d27be60d54301d9953bd2"
+build_command = [
+  "sudo apt-get install -y --no-install-recommends build-essential curl wget file pkg-config libssl-dev libwebkit2gtk-4.1-dev libxdo-dev librsvg2-dev libayatana-appindicator3-dev",
+  "node -e 'const major = Number(process.versions.node.split(".")[0]); if (major < 22) { console.error("NeoHtop requires Node.js 22 or newer"); process.exit(1); }'",
+  "rustup toolchain install stable --profile minimal",
+  "cd \"{source}\" && npm ci",
+  "cd \"{source}\" && npm run check",
+  "cd \"{source}\" && npm run test:metrics",
+  "cd \"{source}\" && RUSTUP_TOOLCHAIN=stable npm run tauri build"
+]
+install_command = [
+  "install -d \"$HOME/.local/bin\" \"$HOME/.local/share/applications\" \"$HOME/.local/share/icons/hicolor/128x128/apps\"",
+  "install -m 0755 \"{source}/src-tauri/target/release/NeoHtop\" \"$HOME/.local/bin/neohtop\"",
+  "install -m 0644 \"{source}/src-tauri/icons/128x128.png\" \"$HOME/.local/share/icons/hicolor/128x128/apps/neohtop.png\"",
+  "printf '[Desktop Entry]\\nType=Application\\nName=NeoHtop\\nComment=System monitor for CPU, memory, GPU, storage, network and processes\\nExec=%s/.local/bin/neohtop\\nIcon=neohtop\\nTerminal=false\\nCategories=System;Monitor;\\n' \"$HOME\" > \"$HOME/.local/share/applications/neohtop.desktop\""
+]
+verify_command = ["sh", "-c", "test -x \"$HOME/.local/bin/neohtop\" && test -f \"$HOME/.local/share/applications/neohtop.desktop\""]
+notes = "Builds NeoHtop Desktop from the pinned upstream Rust/Tauri 2 and Svelte source. Requires Node.js 22+, Rust 1.88+ via rustup stable, and Debian Tauri/WebKitGTK development packages. Installs a user-local executable and desktop entry; no upstream prebuilt binary is downloaded. Build cache is reused when the source commit and build recipe fingerprint are unchanged."
