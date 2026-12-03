@@ -53,7 +53,7 @@ fn github_cli_source_build_is_exercised_by_the_debian_sid_smoke_test() {
     assert!(script.contains("529111a21612ff1e29dc45e567a157df24e0e243"));
     assert!(script.contains("GOTOOLCHAIN=auto go test ./..."));
     assert!(script.contains("make bin/gh manpages completions"));
-    assert!(script.contains(`make install prefix="$stage/usr/local"`));
+    assert!(script.contains(r#"make install prefix="$stage/usr/local""#));
     assert!(!script.contains("DESTDIR="));
     assert!(script.contains("gh version 2.106.0"));
 }
