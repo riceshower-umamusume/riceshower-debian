@@ -46,6 +46,17 @@ fn github_cli_is_built_from_pinned_source_and_installed_user_locally() {
 }
 
 #[test]
+fn github_cli_source_build_is_exercised_by_the_debian_sid_smoke_test() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let script = fs::read_to_string(root.join("tests/gh-cli-source-build.sh")).unwrap();
+    assert!(script.contains("529111a21612ff1e29dc45e567a157df24e0e243"));
+    assert!(script.contains("GOTOOLCHAIN=auto go test ./..."));
+    assert!(script.contains("make bin/gh manpages completions"));
+    assert!(script.contains("DESTDIR="));
+    assert!(script.contains("gh version 2.106.0"));
+}
+
+#[test]
 fn cloudflare_cf_cli_uses_the_official_npm_package_and_node_22_or_newer() {
     let app = app_manifest("cloudflare-cli.toml");
     assert_eq!(app["id"].as_str(), Some("cloudflare-cli"));
