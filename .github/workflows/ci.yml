@@ -89,7 +89,7 @@ jobs:
           sh tests/profile-package-availability.sh "${{ matrix.manifest }}"
       - run: apt-get update && apt-get install -y curl ca-certificates build-essential pkg-config git neovim
       - run: sh tests/neovim-runtime.sh
-      - run: apt-cache show systemd-zram-generator flatpak fuse3 libfuse2t64 nix-bin nix-setup-systemd nodejs npm neovim tree-sitter-cli kitty file ffmpeg 7zip jq poppler-utils xdg-utils >/dev/null
+      - run: apt-cache show gh openssh-client systemd-zram-generator flatpak fuse3 libfuse2t64 nix-bin nix-setup-systemd nodejs npm neovim tree-sitter-cli kitty file ffmpeg 7zip jq poppler-utils xdg-utils >/dev/null
       - run: mkdir -p "$CARGO_HOME" "$RUSTUP_HOME" && curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | env HOME=/root CARGO_HOME="$CARGO_HOME" RUSTUP_HOME="$RUSTUP_HOME" sh -s -- -y --profile minimal
       - run: echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
       - run: cargo fmt --all -- --check && cargo check --all-targets && cargo clippy --all-targets -- -D warnings && cargo test --all && cargo build --release
