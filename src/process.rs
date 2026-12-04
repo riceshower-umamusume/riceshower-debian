@@ -266,13 +266,9 @@ fn sudo_prefix(program: &str, kitty: bool) -> Vec<String> {
 }
 
 fn polkit_prefix(program: &str) -> Vec<String> {
-    [
-        "pkexec",
-        "--disable-internal-agent",
-        program,
-    ]
-    .map(str::to_string)
-    .to_vec()
+    ["pkexec", "--disable-internal-agent", program]
+        .map(str::to_string)
+        .to_vec()
 }
 
 fn gui_polkit_enabled() -> bool {
