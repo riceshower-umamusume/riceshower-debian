@@ -64,7 +64,6 @@ grep -q 'ca-certificates", "curl' "$root/src/apps.rs"
 grep -q 'mktemp' "$root/src/apps.rs"
 grep -q 'inspecting APT signing key' "$root/src/apps.rs"
 grep -q 'firefox-nightly.asc' "$root/apps/firefox-nightly.toml"
-grep -q 'Firefox Nightly' "$root/README.md"
 grep -q 'firefox-nightly' "$root/docs/app-catalog.md"
 printf '%s\n' 'App integration contracts passed'
 

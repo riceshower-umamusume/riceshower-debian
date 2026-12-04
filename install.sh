@@ -32,6 +32,8 @@ if [[ -z $CARGO ]]; then
 fi
 
 if [[ -n $CARGO && -f "$ROOT/Cargo.toml" ]]; then
+  sudo apt-get update
+  sudo apt-get install -y pkg-config libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libxcb1-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev libxfixes-dev libxext-dev libegl1-mesa-dev libudev-dev
   "$CARGO" build --locked --quiet --release --bins --manifest-path "$ROOT/Cargo.toml"
   BINARY="$ROOT/target/release/noctalia-setup"
 else
