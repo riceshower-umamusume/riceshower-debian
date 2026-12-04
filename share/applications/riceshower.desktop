@@ -6,4 +6,5 @@ Comment=Install and manage the RiceShower Debian desktop
 Exec=riceshower-gui
 Terminal=false
 Categories=System;Settings;
+Icon=applications-system
 StartupNotify=true
