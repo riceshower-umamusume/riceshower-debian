@@ -40,6 +40,8 @@ assert "llama-cli" in install and "llama-server" in install
 assert "models" in install
 assert (root / "scripts" / "luna-translator").is_file()
 assert (root / "scripts" / "llama-env.sh").is_file()
+wizard = (root / "src" / "commands" / "wizard.rs").read_text()
+assert 'choice.value == "llama-cpp"' in wizard
 PY
 grep -q 'translator-llama.sh' "$root/.github/workflows/ci.yml"
 grep -q 'crow-translate docker.io docker-compose' "$root/.github/workflows/ci.yml"
