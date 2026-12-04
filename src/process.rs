@@ -257,7 +257,9 @@ fn sudo_prefix(program: &str, kitty: bool, askpass: bool) -> Vec<String> {
     let mut prefix = if askpass {
         ["sudo", "-A", "--"].map(str::to_string).to_vec()
     } else if kitty {
-        ["kitty", "--wait", "-e", "sudo", "--"].map(str::to_string).to_vec()
+        ["kitty", "--wait", "-e", "sudo", "--"]
+            .map(str::to_string)
+            .to_vec()
     } else {
         ["sudo", "--"].map(str::to_string).to_vec()
     };
@@ -352,7 +354,6 @@ mod tests {
         assert_eq!(output.stdout.len(), 8 * 1024 * 1024);
     }
 }
-
 
 #[cfg(test)]
 mod sudo_askpass_tests {
