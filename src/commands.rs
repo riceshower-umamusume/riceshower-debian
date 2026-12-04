@@ -49,6 +49,11 @@ pub fn run(cli: Cli) -> Result<()> {
         command,
         ..
     } = cli;
+    let data_roots = installed_data_roots();
+    let manifest_dir = resolve_data_dir(manifest_dir, "manifest", &data_roots);
+    let dotfiles_dir = resolve_data_dir(dotfiles_dir, "dotfiles", &data_roots);
+    let profiles_dir = resolve_data_dir(profiles_dir, "profiles", &data_roots);
+    let apps_dir = resolve_data_dir(apps_dir, "apps", &data_roots);
     let manifest = manifest::load(&manifest_dir)
         .with_context(|| format!("loading manifest from {}", manifest_dir.display()))?;
     let Some(command) = command else {
@@ -242,4 +247,67 @@ fn list_components(manifest: &Manifest) -> Result<()> {
         }
     }
     Ok(())
+}
+
+
+fn installed_data_roots() -> Vec<std::path::PathBuf> {
+    let mut roots = Vec::new();
+    if let Some(root) = std::env::var_os("RICESHOWER_DATA_DIR") {
+        roots.push(root.into());
+    }
+    if let Some(home) = std::env::var_os("HOME") {
+        roots.push(std::path::PathBuf::from(home).join(".local/share/riceshower"));
+    }
+    roots.push(std::path::PathBuf::from("/usr/local/share/riceshower"));
+    roots.push(std::path::PathBuf::from("/usr/share/riceshower"));
+    roots
+}
+
+fn resolve_data_dir(
+    requested: std::path::PathBuf,
+    directory: &str,
+    installed_roots: &[std::path::PathBuf],
+) -> std::path::PathBuf {
+    if requested.is_dir() || requested != std::path::Path::new(directory) {
+        return requested;
+    }
+    installed_roots
+        .iter()
+        .map(|root| root.join(directory))
+        .find(|candidate| candidate.is_dir())
+        .unwrap_or(requested)
+}
+
+#[cfg(test)]
+mod installed_data_tests {
+    use super::resolve_data_dir;
+    use std::path::PathBuf;
+
+    #[test]
+    fn resolves_default_data_directories_from_the_installed_application_bundle() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("riceshower");
+        let manifest = root.join("manifest");
+        std::fs::create_dir_all(&manifest).unwrap();
+
+        let resolved = resolve_data_dir(
+            PathBuf::from("manifest"),
+            "manifest",
+            std::slice::from_ref(&root),
+        );
+        assert_eq!(resolved, manifest);
+    }
+
+    #[test]
+    fn explicit_missing_directory_is_not_silently_replaced() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("riceshower");
+        std::fs::create_dir_all(root.join("manifest")).unwrap();
+        let explicit = PathBuf::from("/tmp/custom-riceshower-manifest");
+
+        assert_eq!(
+            resolve_data_dir(explicit.clone(), "manifest", &[root]),
+            explicit
+        );
+    }
 }

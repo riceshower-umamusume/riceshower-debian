@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=RiceShower
+GenericName=Debian Desktop Manager
+Comment=Install and manage the RiceShower Debian desktop
+Exec=riceshower-gui
+Terminal=false
+Categories=System;Settings;
+StartupNotify=true

@@ -3,9 +3,9 @@ use std::path::PathBuf;
 
 #[derive(Debug, Parser)]
 #[command(
-    name = "noctalia-setup",
+    name = "riceshower",
     version,
-    about = "Unified installer and lifecycle manager for the Noctalia ecosystem"
+    about = "RiceShower Debian desktop manager"
 )]
 pub struct Cli {
     #[arg(
