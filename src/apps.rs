@@ -118,7 +118,7 @@ fn run(runner: &dyn Runner, program: &str, args: &[&str], context: &str) -> Resu
         if matches!(program, "sh" | "bash") {
             if let Some(index) = args.iter().position(|arg| *arg == "-c") {
                 if let Some(script) = args.get(index + 1) {
-                    let wrapped = format!("sudo() {{ command sudo -A \"$@\"; }}\\n{script}");
+                    let wrapped = format!("sudo() {{ command sudo -A \"$@\"; }}\n{script}");
                     let mut wrapped_args = args.to_vec();
                     wrapped_args[index + 1] = &wrapped;
                     return output_ok(runner.run(program, &wrapped_args)?, context);
