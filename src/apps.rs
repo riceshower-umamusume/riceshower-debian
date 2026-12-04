@@ -1884,18 +1884,39 @@ mod tests {
             commit: commit.into(),
         };
 
-        install_source_at(&app, false, &runner, &home, Path::new(env!("CARGO_MANIFEST_DIR")).join("apps").as_path()).unwrap();
+        install_source_at(
+            &app,
+            false,
+            &runner,
+            &home,
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("apps"),
+        )
+        .unwrap();
         assert!(saw_recipe(&runner.calls.borrow(), "build-step"));
         assert!(saw_recipe(&runner.calls.borrow(), "install-step"));
 
         runner.calls.borrow_mut().clear();
-        install_source_at(&app, false, &runner, &home, Path::new(env!("CARGO_MANIFEST_DIR")).join("apps").as_path()).unwrap();
+        install_source_at(
+            &app,
+            false,
+            &runner,
+            &home,
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("apps"),
+        )
+        .unwrap();
         assert!(!saw_recipe(&runner.calls.borrow(), "build-step"));
         assert!(saw_recipe(&runner.calls.borrow(), "install-step"));
 
         app.build_command = vec!["build-step-v2".into()];
         runner.calls.borrow_mut().clear();
-        install_source_at(&app, false, &runner, &home, Path::new(env!("CARGO_MANIFEST_DIR")).join("apps").as_path()).unwrap();
+        install_source_at(
+            &app,
+            false,
+            &runner,
+            &home,
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("apps"),
+        )
+        .unwrap();
         assert!(saw_recipe(&runner.calls.borrow(), "build-step-v2"));
         assert!(saw_recipe(&runner.calls.borrow(), "install-step"));
         fs::remove_dir_all(home).unwrap();
