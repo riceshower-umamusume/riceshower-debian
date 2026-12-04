@@ -44,6 +44,7 @@ struct RiceShowerApp {
     profiles_dir: PathBuf,
     apps_dir: PathBuf,
     components: Vec<Choice>,
+    managers: Vec<Choice>,
     apps: Vec<Choice>,
     profiles: Vec<String>,
     profile: String,
@@ -66,6 +67,7 @@ impl RiceShowerApp {
         let profiles_dir = root.join("profiles");
         let apps_dir = root.join("apps");
         let components = load_components(&manifest_dir);
+        let managers = default_managers();
         let apps = load_apps(&apps_dir);
         let profiles = load_profiles(&profiles_dir);
         let status = format!(
@@ -80,6 +82,7 @@ impl RiceShowerApp {
             profiles_dir,
             apps_dir,
             components,
+            managers,
             apps,
             profiles,
             profile: "all".into(),
@@ -201,7 +204,19 @@ impl RiceShowerApp {
             self.status = "Hãy chọn ít nhất một thành phần.".into();
             return;
         }
-        let mut install = vec!["install".into(), "--components".into(), ids.join(",")];
+        let manager_ids = self
+            .managers
+            .iter()
+            .filter(|item| item.selected)
+            .map(|item| item.id.clone())
+            .collect::<Vec<_>>();
+        let mut install = vec![
+            "install".into(),
+            "--components".into(),
+            ids.join(","),
+            "--managers".into(),
+            manager_ids.join(","),
+        ];
         if self
             .components
             .iter()
@@ -369,6 +384,41 @@ fn find_cli() -> PathBuf {
     PathBuf::from("riceshower")
 }
 
+fn default_managers() -> Vec<Choice> {
+    vec![
+        Choice {
+            id: "apt".into(),
+            name: "APT (bắt buộc)".into(),
+            description: "Gói hệ thống Debian; luôn được giữ lại".into(),
+            selected: true,
+        },
+        Choice {
+            id: "flatpak".into(),
+            name: "Flatpak".into(),
+            description: "Ứng dụng desktop sandbox".into(),
+            selected: true,
+        },
+        Choice {
+            id: "appimage".into(),
+            name: "AppImage".into(),
+            description: "Ứng dụng portable độc lập".into(),
+            selected: true,
+        },
+        Choice {
+            id: "nix".into(),
+            name: "Nix".into(),
+            description: "Package manager và môi trường tái lập".into(),
+            selected: true,
+        },
+        Choice {
+            id: "kiri".into(),
+            name: "Kiri".into(),
+            description: "Package manager Kiri".into(),
+            selected: true,
+        },
+    ]
+}
+
 fn load_components(dir: &Path) -> Vec<Choice> {
     let Ok(manifest) = manifest::load(dir) else {
         return Vec::new();
@@ -488,10 +538,26 @@ impl eframe::App for RiceShowerApp {
                 ui.heading("Cài đặt RiceShower");
                 ui.label("Chọn thành phần desktop. Greeter được chọn mặc định và có thể bỏ chọn.");
                 ui.label(egui::RichText::new("Hệ sinh thái Noctalia").strong());
-                egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
+                egui::ScrollArea::vertical().max_height(210.0).show(ui, |ui| {
                     for item in &mut self.components {
                         ui.checkbox(&mut item.selected, format!("{} ({})", item.name, item.id));
                         ui.indent(&item.id, |ui| { ui.label(egui::RichText::new(&item.description).small().weak()); });
+                    }
+                });
+                ui.separator();
+                ui.label(egui::RichText::new("Package managers").strong());
+                ui.label("APT luôn bắt buộc; các tích hợp khác có thể bỏ chọn.");
+                ui.horizontal_wrapped(|ui| {
+                    for item in &mut self.managers {
+                        let response = if item.id == "apt" {
+                            ui.add_enabled(
+                                false,
+                                egui::Checkbox::new(&mut item.selected, &item.name),
+                            )
+                        } else {
+                            ui.checkbox(&mut item.selected, &item.name)
+                        };
+                        response.on_hover_text(&item.description);
                     }
                 });
                 ui.horizontal(|ui| {
@@ -502,7 +568,7 @@ impl eframe::App for RiceShowerApp {
                 });
                 ui.separator();
                 ui.label(egui::RichText::new("Ứng dụng tùy chọn").strong());
-                egui::ScrollArea::vertical().max_height(170.0).show(ui, |ui| {
+                egui::ScrollArea::vertical().max_height(130.0).show(ui, |ui| {
                     for item in &mut self.apps {
                         ui.checkbox(&mut item.selected, &item.name);
                         ui.indent(format!("app-{}", item.id), |ui| { ui.label(egui::RichText::new(&item.description).small().weak()); });
