@@ -8,6 +8,10 @@ test -s "$patch" || {
   printf '%s\n' "Fcitx5 Lotus runtime-safety patch is missing" >&2
   exit 1
 }
+grep -Fq 'if (afterWords > before)' "$patch" || {
+  printf '%s\n' "Runtime-safety patch must fail only on leaked descriptors, not descriptors closed during the test" >&2
+  exit 1
+}
 grep -Fq 'if (afterProbe > before)' "$patch" || {
   printf '%s\n' "Runtime-safety patch must detect descriptor leaks without failing on a lower transient baseline" >&2
   exit 1
