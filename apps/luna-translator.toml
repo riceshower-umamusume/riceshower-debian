@@ -12,7 +12,7 @@ build_command = [
 ]
 install_command = [
   "root=\"$HOME/.local/share/luna-translator\"; install -d \"$root\" \"$HOME/.local/bin\" \"$HOME/.local/share/applications\"; rsync -a --delete --exclude=.env \"{source}/\" \"$root/\"",
-  "root=\\"$HOME/.local/share/luna-translator\\"; if [ ! -e \\"$root/.env\\" ]; then install -m 0600 \\"$root/.env.example\\" \\"$root/.env\\"; fi",
+  "root=\"$HOME/.local/share/luna-translator\"; if [ ! -e \"$root/.env\" ]; then install -m 0600 \"$root/.env.example\" \"$root/.env\"; fi",
   "install -m 0755 \"{catalog}/../scripts/luna-translator\" \"$HOME/.local/bin/luna-translator\"",
   "sudo docker compose --project-directory \"$HOME/.local/share/luna-translator\" -f \"$HOME/.local/share/luna-translator/compose.yaml\" up --build -d --wait",
   "printf '[Desktop Entry]\\nType=Application\\nName=Luna Translator\\nComment=Self-hosted real-time speech translation\\nExec=xdg-open http://localhost:8088\\nIcon=applications-multimedia\\nTerminal=false\\nCategories=AudioVideo;Utility;\\n' > \"$HOME/.local/share/applications/luna-translator.desktop\""
