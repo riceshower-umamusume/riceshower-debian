@@ -286,12 +286,13 @@ mod installed_data_tests {
     fn resolves_default_data_directories_from_the_installed_application_bundle() {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().join("riceshower");
-        let manifest = root.join("manifest");
+        let directory = "manifest-riceshower-test";
+        let manifest = root.join(directory);
         std::fs::create_dir_all(&manifest).unwrap();
 
         let resolved = resolve_data_dir(
-            PathBuf::from("manifest"),
-            "manifest",
+            PathBuf::from(directory),
+            directory,
             std::slice::from_ref(&root),
         );
         assert_eq!(resolved, manifest);
