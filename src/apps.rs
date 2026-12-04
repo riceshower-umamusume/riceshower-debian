@@ -627,9 +627,14 @@ fn install_apt(
             }
 
             let source = source.replace("arch=amd64", &format!("arch={arch}"));
+            let mut tee_args = Vec::new();
+            if std::env::var_os("RICESHOWER_GUI_ASKPASS").is_some() {
+                tee_args.push("-A");
+            }
+            tee_args.extend(["--", "tee", list_path.as_str()]);
             let output = runner.run_with_stdin(
                 "sudo",
-                &["--", "tee", &list_path],
+                &tee_args,
                 &format!("{source}\n"),
             )?;
             output_ok(output, "writing APT source")?;
