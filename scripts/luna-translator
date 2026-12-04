@@ -1,0 +1,42 @@
+#!/bin/sh
+set -eu
+root="${XDG_DATA_HOME:-$HOME/.local/share}/luna-translator"
+compose() {
+  sudo docker compose --project-directory "$root" -f "$root/compose.yaml" "$@"
+}
+case "${1:-status}" in
+  start)
+    compose up -d --wait
+    ;;
+  stop)
+    compose down
+    ;;
+  restart)
+    compose down
+    compose up --build -d --wait
+    ;;
+  update)
+    git -C "$root" diff --quiet
+    git -C "$root" diff --cached --quiet
+    git -C "$root" fetch --depth=1 origin main
+    git -C "$root" checkout --detach FETCH_HEAD
+    compose up --build -d --wait
+    ;;
+  status)
+    compose ps
+    ;;
+  logs)
+    compose logs --tail=200 -f
+    ;;
+  open)
+    command -v xdg-open >/dev/null 2>&1
+    xdg-open http://localhost:8088
+    ;;
+  password)
+    compose exec -T backend sh -c 'if [ -n "$ADMIN_PASSWORD" ]; then printf "%s\\n" "Use ADMIN_PASSWORD from your private .env"; else cat /data/admin-password; fi'
+    ;;
+  *)
+    printf '%s\\n' "Usage: luna-translator {start|stop|restart|update|status|logs|open|password}" >&2
+    exit 2
+    ;;
+esac
