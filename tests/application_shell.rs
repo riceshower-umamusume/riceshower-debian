@@ -61,3 +61,10 @@ fn desktop_frontend_provides_a_graphical_sudo_askpass_helper() {
     assert!(source.contains("SUDO_ASKPASS"));
     assert!(source.contains("RICESHOWER_GUI_ASKPASS"));
 }
+
+#[test]
+fn desktop_frontend_exposes_package_manager_selection() {
+    let source = fs::read_to_string(root().join("src/bin/riceshower-gui.rs")).unwrap();
+    assert!(source.contains("Package managers"));
+    assert!(source.contains("--managers"));
+}
