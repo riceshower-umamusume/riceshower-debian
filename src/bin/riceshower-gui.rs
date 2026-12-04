@@ -1,7 +1,7 @@
 use eframe::egui;
 use noctalia_setup::manifest;
 use std::fs;
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -120,10 +120,7 @@ impl RiceShowerApp {
         thread::spawn(move || {
             for args in commands {
                 let mut cmd = Command::new(&cli);
-                cmd.env("RICESHOWER_GUI_ASKPASS", "1");
-                if let Ok(askpass) = std::env::current_exe() {
-                    cmd.env("SUDO_ASKPASS", askpass);
-                }
+                cmd.env("RICESHOWER_GUI_POLKIT", "1");
                 cmd.arg("--manifest-dir")
                     .arg(&dirs[0])
                     .arg("--dotfiles-dir")
@@ -631,63 +628,7 @@ impl eframe::App for RiceShowerApp {
     }
 }
 
-struct AskpassApp {
-    password: String,
-}
-
-impl eframe::App for AskpassApp {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        let mut submit = false;
-        let mut cancel = false;
-        egui::CentralPanel::default().show(ctx, |ui| {
-            ui.heading("Xác thực quản trị");
-            ui.label("RiceShower cần quyền quản trị để thay đổi hệ thống.");
-            ui.add(
-                egui::TextEdit::singleline(&mut self.password)
-                    .password(true)
-                    .desired_width(f32::INFINITY)
-                    .hint_text("Mật khẩu sudo"),
-            );
-            ui.horizontal(|ui| {
-                submit = ui.button("Tiếp tục").clicked();
-                cancel = ui.button("Hủy").clicked();
-            });
-        });
-        if submit {
-            let mut stdout = std::io::stdout().lock();
-            let _ = writeln!(stdout, "{}", self.password);
-            let _ = stdout.flush();
-            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-        }
-        if cancel {
-            std::process::exit(1);
-        }
-    }
-}
-
-fn run_askpass() -> eframe::Result<()> {
-    let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_inner_size([420.0, 170.0])
-            .with_min_inner_size([420.0, 170.0]),
-        ..Default::default()
-    };
-    eframe::run_native(
-        "RiceShower authorization",
-        options,
-        Box::new(|cc| {
-            cc.egui_ctx.set_visuals(egui::Visuals::dark());
-            Ok(Box::new(AskpassApp {
-                password: String::new(),
-            }))
-        }),
-    )
-}
-
 fn main() -> eframe::Result<()> {
-    if std::env::args().any(|arg| arg == "--askpass") {
-        return run_askpass();
-    }
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1080.0, 760.0])
