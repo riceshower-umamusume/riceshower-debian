@@ -105,20 +105,28 @@ fn output_ok(out: crate::process::CommandOutput, context: &str) -> Result<String
     }
     Ok(out.stdout)
 }
+fn gui_polkit_enabled() -> bool {
+    std::env::var_os("RICESHOWER_GUI_POLKIT").is_some()
+}
+
 fn run(runner: &dyn Runner, program: &str, args: &[&str], context: &str) -> Result<String> {
-    if std::env::var_os("RICESHOWER_GUI_ASKPASS").is_some() {
+    if gui_polkit_enabled() {
         if program == "sudo" {
-            let mut askpass_args = Vec::with_capacity(args.len() + 1);
-            if args.first() != Some(&"-A") {
-                askpass_args.push("-A");
-            }
-            askpass_args.extend_from_slice(args);
-            return output_ok(runner.run(program, &askpass_args)?, context);
+            let args = args
+                .strip_prefix(&["-A"])
+                .unwrap_or(args)
+                .strip_prefix(&["--"])
+                .unwrap_or(args);
+            let mut polkit_args = vec!["--disable-internal-agent"];
+            polkit_args.extend_from_slice(args);
+            return output_ok(runner.run("pkexec", &polkit_args)?, context);
         }
         if matches!(program, "sh" | "bash") {
             if let Some(index) = args.iter().position(|arg| *arg == "-c") {
                 if let Some(script) = args.get(index + 1) {
-                    let wrapped = format!("sudo() {{ command sudo -A \"$@\"; }}\n{script}");
+                    let wrapped = format!(
+                        "sudo() {{ if [ \"$1\" = \"--\" ]; then shift; fi; command pkexec --disable-internal-agent \"$@\"; }}\\n{script}"
+                    );
                     let mut wrapped_args = args.to_vec();
                     wrapped_args[index + 1] = &wrapped;
                     return output_ok(runner.run(program, &wrapped_args)?, context);
@@ -627,12 +635,17 @@ fn install_apt(
             }
 
             let source = source.replace("arch=amd64", &format!("arch={arch}"));
-            let mut tee_args = Vec::new();
-            if std::env::var_os("RICESHOWER_GUI_ASKPASS").is_some() {
-                tee_args.push("-A");
-            }
-            tee_args.extend(["--", "tee", list_path.as_str()]);
-            let output = runner.run_with_stdin("sudo", &tee_args, &format!("{source}\n"))?;
+            let mut tee_args = vec!["--", "tee", list_path.as_str()];
+            let (tee_program, tee_args) = if gui_polkit_enabled() {
+                tee_args.remove(0);
+                let mut args = vec!["--disable-internal-agent"];
+                args.extend(tee_args);
+                ("pkexec", args)
+            } else {
+                ("sudo", tee_args)
+            };
+            let output =
+                runner.run_with_stdin(tee_program, &tee_args, &format!("{source}\\n"))?;
             output_ok(output, "writing APT source")?;
             run_sudo(runner, &["apt-get", "update"], "refreshing APT indexes")?;
         }
