@@ -402,17 +402,15 @@ pub fn install_with_package_callback(
                     .split_whitespace()
                     .any(|group| group == "nix-users")
                 {
-                    run(
+                    run_privileged(
                         runner,
-                        "sudo",
                         &["--", "usermod", "-aG", "nix-users", username],
                         "adding the current user to nix-users",
                     )?;
                     println!("Nix group membership updated; log out and back in to activate it.");
                 }
-                run(
+                run_privileged(
                     runner,
-                    "sudo",
                     &["--", "systemctl", "enable", "--now", "nix-daemon.socket"],
                     "enabling the Nix multi-user daemon socket",
                 )?;
@@ -423,9 +421,8 @@ pub fn install_with_package_callback(
                 let pnpm_available =
                     matches!(runner.run("pnpm", &["--version"]), Ok(output) if output.success);
                 if !pnpm_available {
-                    run(
+                    run_privileged(
                         runner,
-                        "sudo",
                         &["--", "npm", "install", "--global", "pnpm"],
                         "installing pnpm through the Debian npm installation",
                     )?;
@@ -440,9 +437,8 @@ pub fn install_with_package_callback(
                 }
             }
             PackageAction::ConfigureKiri => {
-                run(
+                run_privileged(
                     runner,
-                    "sudo",
                     &["--", "systemctl", "enable", "--now", "kiri.service"],
                     "enabling the Kiri engine service",
                 )?;
