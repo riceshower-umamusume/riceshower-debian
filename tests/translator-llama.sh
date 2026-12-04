@@ -22,7 +22,7 @@ assert luna["source_url"] == "https://github.com/VUILabsAI/Luna-Translator.git"
 assert re.fullmatch(r"[0-9a-f]{40}", luna["git_commit"])
 assert any("docker compose version" in item for item in luna["build_command"])
 assert any("docker compose up --build -d --wait" in item for item in luna["install_command"])
-assert any("127.0.0.1" in item for item in luna["install_command"])
+assert any("127.0.0.1" in item for item in luna["build_command"])
 assert not any("LUNA_API_KEY=" in item and "your" in item.lower() for item in luna["install_command"])
 
 llama = tomllib.loads((apps / "llama-cpp.toml").read_text())
