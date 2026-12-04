@@ -112,11 +112,8 @@ fn gui_polkit_enabled() -> bool {
 fn run(runner: &dyn Runner, program: &str, args: &[&str], context: &str) -> Result<String> {
     if gui_polkit_enabled() {
         if program == "sudo" {
-            let args = args
-                .strip_prefix(&["-A"])
-                .unwrap_or(args)
-                .strip_prefix(&["--"])
-                .unwrap_or(args);
+            let args = args.strip_prefix(&["-A"]).unwrap_or(args);
+            let args = args.strip_prefix(&["--"]).unwrap_or(args);
             let mut polkit_args = vec!["--disable-internal-agent"];
             polkit_args.extend_from_slice(args);
             return output_ok(runner.run("pkexec", &polkit_args)?, context);
