@@ -336,7 +336,9 @@ fn data_root() -> PathBuf {
         }
     }
     let mut roots = Vec::new();
-    if let Some(home) = std::env::var_os("HOME") {
+    if let Some(data_home) = std::env::var_os("XDG_DATA_HOME") {
+        roots.push(PathBuf::from(data_home).join("riceshower"));
+    } else if let Some(home) = std::env::var_os("HOME") {
         roots.push(PathBuf::from(home).join(".local/share/riceshower"));
     }
     roots.push(PathBuf::from("/usr/local/share/riceshower"));
