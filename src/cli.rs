@@ -78,6 +78,12 @@ pub enum Command {
         #[arg(long, help = "Install and enable the optional Zapret2 DPI bypass")]
         zapret2: bool,
         #[arg(
+            long,
+            value_delimiter = ',',
+            help = "Comma-separated IDs: apt,flatpak,appimage,nix,kiri (default: all)"
+        )]
+        managers: Vec<String>,
+        #[arg(
             long = "profile",
             value_delimiter = ',',
             help = "Install profiles (default: all)"
