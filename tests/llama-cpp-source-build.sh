@@ -9,7 +9,7 @@ case "${1:-}" in
       exit 1
     fi
     apt-get update
-    apt-get install -y --no-install-recommends build-essential cmake git ccache libcurl4-openssl-dev libvulkan-dev glslc mesa-vulkan-drivers
+    apt-get install -y --no-install-recommends build-essential cmake git ccache libcurl4-openssl-dev libvulkan-dev spirv-headers glslc mesa-vulkan-drivers
     exit 0
     ;;
   --help|-h)
@@ -23,6 +23,12 @@ case "${1:-}" in
     exit 2
     ;;
 esac
+for required_file in /usr/include/spirv/unified1/spirv.hpp /usr/share/cmake/SPIRV-Headers/SPIRV-HeadersConfig.cmake; do
+  if [ ! -f "$required_file" ]; then
+    printf '%s\n' "Missing Vulkan build dependency file: $required_file (install spirv-headers)" >&2
+    exit 1
+  fi
+done
 for command in git cmake ccache glslc; do
   command -v "$command" >/dev/null 2>&1 || {
     printf 'Missing build dependency: %s\n' "$command" >&2
