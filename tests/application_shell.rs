@@ -1,0 +1,53 @@
+use std::fs;
+use std::path::Path;
+
+fn root() -> &'static Path {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+}
+
+#[test]
+fn cargo_builds_both_the_riceshower_cli_and_desktop_frontend() {
+    let manifest: toml::Value =
+        toml::from_str(&fs::read_to_string(root().join("Cargo.toml")).unwrap()).unwrap();
+    let bins = manifest
+        .get("bin")
+        .and_then(toml::Value::as_array)
+        .expect("Cargo.toml must declare explicit application binaries");
+    for expected in ["riceshower", "riceshower-gui"] {
+        assert!(
+            bins.iter().any(|bin| {
+                bin.get("name").and_then(toml::Value::as_str) == Some(expected)
+            }),
+            "missing binary target {expected}"
+        );
+    }
+}
+
+#[test]
+fn desktop_frontend_is_a_native_rust_application_with_lifecycle_actions() {
+    let source = fs::read_to_string(root().join("src/bin/riceshower-gui.rs"))
+        .expect("the Rust desktop frontend must exist");
+    for action in ["Install", "Update", "Diagnostics", "Uninstall"] {
+        assert!(
+            source.contains(action),
+            "desktop frontend is missing the {action} action"
+        );
+    }
+}
+
+#[test]
+fn desktop_entry_points_to_the_gui_binary() {
+    let desktop = fs::read_to_string(root().join("share/applications/riceshower.desktop"))
+        .expect("the desktop launcher must be shipped");
+    assert!(desktop.contains("Type=Application"));
+    assert!(desktop.contains("Exec=riceshower-gui"));
+    assert!(desktop.contains("Categories=System;Settings;"));
+}
+
+#[test]
+fn release_bundle_contains_both_frontends_and_desktop_launcher() {
+    let workflow = fs::read_to_string(root().join(".github/workflows/release.yml")).unwrap();
+    assert!(workflow.contains("target/release/riceshower"));
+    assert!(workflow.contains("target/release/riceshower-gui"));
+    assert!(workflow.contains("share/applications/riceshower.desktop"));
+}
