@@ -340,9 +340,7 @@ pub fn install_with_package_callback(
         )?;
         let mut args = vec!["--", "apt-get", "install", "-y", "--no-install-recommends"];
         args.extend(missing.iter().map(String::as_str));
-        if let Err(error) =
-            run_privileged(runner, &args, "installing package manager dependencies")
-        {
+        if let Err(error) = run_privileged(runner, &args, "installing package manager dependencies") {
             return Err(rollback_failed_apt_install(runner, &missing, error));
         }
     }
