@@ -64,17 +64,24 @@ else
   STATUS=$?
 fi
 
+HAS_COMMAND=0
+for ARG in "$@"; do
+  case "$ARG" in
+    wizard|config|hardware|package-managers|list-apps|install-app|build|list-components|boot|configure-greeter|doctor|install|update|repair|uninstall|--help|-h|--version|-V)
+      HAS_COMMAND=1
+      ;;
+  esac
+done
+
 SHOULD_INSTALL_APP=0
-if [[ $# -eq 0 ]]; then
+if [[ $HAS_COMMAND -eq 0 ]]; then
   SHOULD_INSTALL_APP=1
 fi
 for ARG in "$@"; do
   case "$ARG" in
     wizard|install) SHOULD_INSTALL_APP=1 ;;
+    --dry-run) SHOULD_INSTALL_APP=0 ;;
   esac
-  if [[ "$ARG" == "--dry-run" ]]; then
-    SHOULD_INSTALL_APP=0
-  fi
 done
 
 if [[ $STATUS -eq 0 && $SHOULD_INSTALL_APP -eq 1 ]]; then
