@@ -254,7 +254,9 @@ fn installed_data_roots() -> Vec<std::path::PathBuf> {
     if let Some(root) = std::env::var_os("RICESHOWER_DATA_DIR") {
         roots.push(root.into());
     }
-    if let Some(home) = std::env::var_os("HOME") {
+    if let Some(data_home) = std::env::var_os("XDG_DATA_HOME") {
+        roots.push(std::path::PathBuf::from(data_home).join("riceshower"));
+    } else if let Some(home) = std::env::var_os("HOME") {
         roots.push(std::path::PathBuf::from(home).join(".local/share/riceshower"));
     }
     roots.push(std::path::PathBuf::from("/usr/local/share/riceshower"));
