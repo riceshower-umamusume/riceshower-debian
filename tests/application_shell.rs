@@ -15,9 +15,8 @@ fn cargo_builds_both_the_riceshower_cli_and_desktop_frontend() {
         .expect("Cargo.toml must declare explicit application binaries");
     for expected in ["riceshower", "riceshower-gui"] {
         assert!(
-            bins.iter().any(|bin| {
-                bin.get("name").and_then(toml::Value::as_str) == Some(expected)
-            }),
+            bins.iter()
+                .any(|bin| { bin.get("name").and_then(toml::Value::as_str) == Some(expected) }),
             "missing binary target {expected}"
         );
     }
