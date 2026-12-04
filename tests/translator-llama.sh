@@ -35,7 +35,8 @@ assert "GGML_CUDA=OFF" in build
 assert "GGML_VULKAN=ON" in build
 assert "llama-cli" in build and "llama-server" in build
 install = "\\n".join(llama["install_command"])
-assert "LLAMA_CPP_HOME" in install
+assert "LLAMA_CPP_HOME" in (root / "scripts" / "llama-cli").read_text()
+assert "LLAMA_CPP_HOME" in (root / "scripts" / "llama-server").read_text()
 assert "llama-cli" in install and "llama-server" in install
 assert "models" in install
 assert (root / "scripts" / "luna-translator").is_file()
