@@ -1,0 +1,46 @@
+#!/bin/sh
+set -eu
+repository="https://github.com/ggml-org/llama.cpp.git"
+commit="a274a3948fa5c917d54a3f28fe8af74bca513688"
+case "${1:-}" in
+  --install-deps)
+    if [ "$(id -u)" -ne 0 ]; then
+      printf '%s\n' "Run --install-deps as root" >&2
+      exit 1
+    fi
+    apt-get update
+    apt-get install -y --no-install-recommends build-essential cmake git ccache libcurl4-openssl-dev libvulkan-dev glslc mesa-vulkan-drivers
+    exit 0
+    ;;
+  --help|-h)
+    printf '%s\n' "Usage: $0 [--install-deps]" "Without arguments, build the pinned CPU + Vulkan llama.cpp CLI and server, then stage and smoke-test both binaries."
+    exit 0
+    ;;
+  "")
+    ;;
+  *)
+    printf 'Unknown option: %s\n' "$1" >&2
+    exit 2
+    ;;
+esac
+for command in git cmake ccache glslc; do
+  command -v "$command" >/dev/null 2>&1 || {
+    printf 'Missing build dependency: %s\n' "$command" >&2
+    exit 1
+  }
+done
+build_root=$(mktemp -d "${TMPDIR:-/tmp}/riceshower-llama.XXXXXX")
+trap 'rm -rf "$build_root"' EXIT HUP INT TERM
+source_dir="$build_root/source"
+stage="$build_root/stage"
+git clone --filter=blob:none --depth=1 --no-checkout "$repository" "$source_dir"
+git -C "$source_dir" checkout --detach "$commit"
+test "$(git -C "$source_dir" rev-parse HEAD)" = "$commit"
+cmake -S "$source_dir" -B "$source_dir/build" -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=ON -DGGML_CUDA=OFF -DGGML_VULKAN=ON -DLLAMA_BUILD_SERVER=ON -DLLAMA_BUILD_TESTS=OFF
+cmake --build "$source_dir/build" --config Release --parallel "$(nproc)" --target llama-cli llama-server
+cmake --install "$source_dir/build" --prefix "$stage/usr/local"
+test -x "$stage/usr/local/bin/llama-cli"
+test -x "$stage/usr/local/bin/llama-server"
+LD_LIBRARY_PATH="$stage/usr/local/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "$stage/usr/local/bin/llama-cli" --version
+LD_LIBRARY_PATH="$stage/usr/local/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "$stage/usr/local/bin/llama-server" --version
+printf '%s\n' "llama.cpp CPU + Vulkan source build, install staging, and CLI/server smoke tests passed"
