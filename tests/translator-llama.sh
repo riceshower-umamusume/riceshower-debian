@@ -32,7 +32,7 @@ assert llama["source_url"] == "https://github.com/ggml-org/llama.cpp.git"
 assert re.fullmatch(r"[0-9a-f]{40}", llama["git_commit"])
 build = "\\n".join(llama["build_command"])
 assert "GGML_CUDA=OFF" in build
-assert "GGML_VULKAN=OFF" in build
+assert "GGML_VULKAN=ON" in build
 assert "llama-cli" in build and "llama-server" in build
 install = "\\n".join(llama["install_command"])
 assert "LLAMA_CPP_HOME" in install
