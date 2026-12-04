@@ -269,7 +269,6 @@ fn polkit_prefix(program: &str) -> Vec<String> {
     [
         "pkexec",
         "--disable-internal-agent",
-        "--",
         program,
     ]
     .map(str::to_string)
@@ -376,7 +375,7 @@ mod privilege_escalation_tests {
     fn graphical_frontend_uses_polkit_agent_without_internal_fallback() {
         assert_eq!(
             polkit_prefix("apt-get"),
-            ["pkexec", "--disable-internal-agent", "--", "apt-get"]
+            ["pkexec", "--disable-internal-agent", "apt-get"]
                 .map(str::to_string)
         );
     }
