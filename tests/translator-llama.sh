@@ -13,7 +13,7 @@ crow = tomllib.loads((apps / "crow-translate.toml").read_text())
 assert crow["id"] == "crow-translate"
 assert crow["kind"] == "apt"
 assert "crow-translate" in crow["packages"]
-assert crow["verify_command"][0] == "crow"
+assert "command -v crow" in crow["verify_command"][2]
 
 luna = tomllib.loads((apps / "luna-translator.toml").read_text())
 assert luna["id"] == "luna-translator"
