@@ -51,6 +51,7 @@ jobs:
       - run: sh tests/app-catalog-manifests.sh
       - run: sh tests/agent-integrations.sh
       - run: sh tests/translator-llama.sh
+      - run: sh tests/llama-cpp-source-build.sh --help
       - run: sh tests/gh-cli-install-staging.sh
       - run: sh tests/fcitx5-lotus-patch.sh
       - run: sh tests/audit-regressions.sh
@@ -59,7 +60,7 @@ jobs:
       - run: sh tests/pqc-system-audit.sh
       - run: sh tests/umbriel-keybinds.sh
       - run: find dotfiles/files/nvim -type f -name '*.lua' -exec luac5.4 -p {} +
-      - run: shellcheck --exclude=SC1091 install.sh scripts/upgrade-to-sid.sh scripts/riceshower-dns-monitor scripts/riceshower-dns-egress scripts/riceshower-security-pqc scripts/install-twindesk-fullkvm.sh tests/dns-monitor.sh tests/dns-egress.sh tests/neovim-config.sh tests/neovim-runtime.sh tests/yazi-integration.sh scripts/install-opencode-desktop.sh tests/opencode-desktop.sh tests/fcitx5-lotus-source-build.sh tests/fcitx5-lotus-patch.sh tests/gh-cli-source-build.sh tests/omp-orca.sh tests/agent-integrations.sh tests/gh-cli-install-staging.sh tests/audit-regressions.sh tests/pqc-ssh-key.sh tests/pqc-live-probes.sh tests/pqc-system-audit.sh tests/umbriel-keybinds.sh tests/profile-package-availability.sh tests/install-riceshower-app.sh tests/gui-smoke.sh tests/gui-smoke-inner.sh scripts/install-riceshower-app.sh
+      - run: shellcheck --exclude=SC1091 install.sh scripts/upgrade-to-sid.sh scripts/riceshower-dns-monitor scripts/riceshower-dns-egress scripts/riceshower-security-pqc scripts/install-twindesk-fullkvm.sh tests/dns-monitor.sh tests/dns-egress.sh tests/neovim-config.sh tests/neovim-runtime.sh tests/yazi-integration.sh scripts/install-opencode-desktop.sh tests/opencode-desktop.sh scripts/luna-translator tests/llama-cpp-source-build.sh tests/fcitx5-lotus-source-build.sh tests/fcitx5-lotus-patch.sh tests/gh-cli-source-build.sh tests/omp-orca.sh tests/agent-integrations.sh tests/gh-cli-install-staging.sh tests/audit-regressions.sh tests/pqc-ssh-key.sh tests/pqc-live-probes.sh tests/pqc-system-audit.sh tests/umbriel-keybinds.sh tests/profile-package-availability.sh tests/install-riceshower-app.sh tests/gui-smoke.sh tests/gui-smoke-inner.sh scripts/install-riceshower-app.sh
       - run: sh tests/dns-monitor.sh
       - run: sh tests/dns-egress.sh
       - run: bash tests/install-riceshower-app.sh
@@ -107,7 +108,7 @@ jobs:
           sh tests/profile-package-availability.sh "${{ matrix.manifest }}"
       - run: apt-get update && apt-get install -y curl ca-certificates build-essential pkg-config git neovim libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libxcb1-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev libxfixes-dev libxext-dev libegl1-mesa-dev libudev-dev
       - run: sh tests/neovim-runtime.sh
-      - run: apt-cache show crow-translate docker.io docker-compose openssh-client systemd-zram-generator flatpak fuse3 libfuse2t64 nix-bin nix-setup-systemd nodejs npm neovim tree-sitter-cli kitty file ffmpeg 7zip jq poppler-utils xdg-utils libwayland-client0 libwayland-cursor0 libwayland-egl1 libgl1-mesa-dri libxkbcommon0 libxkbcommon-x11-0 libx11-6 libxcb1 libxrandr2 libxi6 libxcursor1 libxinerama1 libxfixes3 libxext6 libegl1 libgl1 >/dev/null
+      - run: apt-cache show crow-translate docker.io docker-compose libvulkan-dev glslc mesa-vulkan-drivers openssh-client systemd-zram-generator flatpak fuse3 libfuse2t64 nix-bin nix-setup-systemd nodejs npm neovim tree-sitter-cli kitty file ffmpeg 7zip jq poppler-utils xdg-utils libwayland-client0 libwayland-cursor0 libwayland-egl1 libgl1-mesa-dri libxkbcommon0 libxkbcommon-x11-0 libx11-6 libxcb1 libxrandr2 libxi6 libxcursor1 libxinerama1 libxfixes3 libxext6 libegl1 libgl1 >/dev/null
       - run: mkdir -p "$CARGO_HOME" "$RUSTUP_HOME" && curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | env HOME=/root CARGO_HOME="$CARGO_HOME" RUSTUP_HOME="$RUSTUP_HOME" sh -s -- -y --profile minimal
       - run: echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
       - run: cargo fmt --all -- --check && cargo check --all-targets && cargo clippy --all-targets -- -D warnings && cargo test --all && cargo build --release
@@ -129,6 +130,13 @@ jobs:
         if: matrix.image == 'debian:sid'
         run: |
           su ci -c 'cd "$GITHUB_WORKSPACE" && export PATH="/opt/cargo/bin:$PATH" CARGO_HOME=/opt/cargo RUSTUP_HOME=/opt/rustup && ./install.sh build --tool yazi'
+
+      - name: Install llama.cpp CPU and Vulkan source build dependencies on Debian Sid
+        if: matrix.image == 'debian:sid'
+        run: sh tests/llama-cpp-source-build.sh --install-deps
+      - name: Build and smoke-test llama.cpp CLI and server on Debian Sid
+        if: matrix.image == 'debian:sid'
+        run: su ci -c 'cd "$GITHUB_WORKSPACE" && sh tests/llama-cpp-source-build.sh'
 
       - name: Install Harness² from source twice on Debian Sid
         if: matrix.image == 'debian:sid'
