@@ -371,8 +371,7 @@ mod privilege_escalation_tests {
     fn graphical_frontend_uses_polkit_agent_without_internal_fallback() {
         assert_eq!(
             polkit_prefix("apt-get"),
-            ["pkexec", "--disable-internal-agent", "apt-get"]
-                .map(str::to_string)
+            ["pkexec", "--disable-internal-agent", "apt-get"].map(str::to_string)
         );
     }
 
