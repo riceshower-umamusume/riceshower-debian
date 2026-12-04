@@ -24,6 +24,7 @@ assert any("docker compose version" in item for item in luna["build_command"])
 assert any("docker compose" in item and "up --build -d --wait" in item for item in luna["install_command"])
 assert any("127.0.0.1" in item for item in luna["build_command"])
 assert any(".env.example" in item for item in luna["install_command"])
+assert "root=" in luna["install_command"][1], "the .env recipe runs in a separate shell and must define root"
 assert not any("LUNA_API_KEY=" in item and "your" in item.lower() for item in luna["install_command"])
 
 llama = tomllib.loads((apps / "llama-cpp.toml").read_text())
