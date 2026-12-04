@@ -40,7 +40,18 @@ case "${1:-status}" in
     xdg-open http://localhost:8088
     ;;
   password)
-    compose exec -T backend sh -c 'if [ -n "$ADMIN_PASSWORD" ]; then printf "%s\\n" "Use ADMIN_PASSWORD from your private .env"; else cat /data/admin-password; fi'
+    if [ -f "$root/.env" ] && grep -Eq '^ADMIN_PASSWORD=.+
+    ;;
+  *)
+    printf '%s\\n' "Usage: luna-translator {start|stop|restart|update|status|logs|open|password}" >&2
+    exit 2
+    ;;
+esac
+ "$root/.env"; then
+      printf '%s\\n' "ADMIN_PASSWORD is configured in $root/.env"
+    else
+      compose exec -T backend cat /data/admin-password
+    fi
     ;;
   *)
     printf '%s\\n' "Usage: luna-translator {start|stop|restart|update|status|logs|open|password}" >&2
