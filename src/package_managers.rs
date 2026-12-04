@@ -120,6 +120,29 @@ fn run(runner: &dyn Runner, program: &str, args: &[&str], context: &str) -> Resu
     output_text(runner.run(program, args)?, context)
 }
 
+fn privileged_args(args: &[&str]) -> Vec<String> {
+    let (program, command_args) = match args.split_first() {
+        Some((&"--", rest)) if !rest.is_empty() => (rest[0], &rest[1..]),
+        _ => return args.iter().map(|arg| (*arg).to_string()).collect(),
+    };
+    let mut command = if std::env::var_os("RICESHOWER_GUI_POLKIT").is_some() {
+        ["pkexec", "--disable-internal-agent", "--", program]
+            .map(str::to_string)
+            .to_vec()
+    } else {
+        ["sudo", "--", program].map(str::to_string).to_vec()
+    };
+    command.extend(command_args.iter().map(|arg| (*arg).to_string()));
+    command
+}
+
+fn run_privileged(runner: &dyn Runner, args: &[&str], context: &str) -> Result<String> {
+    let command = privileged_args(args);
+    let (program, command_args) = command.split_first().context("empty privileged command")?;
+    let command_args = command_args.iter().map(String::as_str).collect::<Vec<_>>();
+    output_text(runner.run(program, &command_args)?, context)
+}
+
 fn package_installed(runner: &dyn Runner, package: &str) -> Result<bool> {
     let output = runner.run("dpkg-query", &["-W", "-f=${db:Status-Abbrev}", package])?;
     Ok(output.success && output.stdout.trim_start().starts_with("ii"))
@@ -144,15 +167,13 @@ fn zram_already_present(runner: &dyn Runner) -> Result<bool> {
 }
 
 fn configure_zram(runner: &dyn Runner) -> Result<()> {
-    run(
+    run_privileged(
         runner,
-        "sudo",
         &["--", "systemctl", "daemon-reload"],
         "reloading systemd generators for zram",
     )?;
-    run(
+    run_privileged(
         runner,
-        "sudo",
         &["--", "systemctl", "start", "dev-zram0.swap"],
         "starting the generated zram swap",
     )?;
@@ -240,7 +261,10 @@ fn rollback_failed_apt_install(
     }
     let mut args = vec!["--", "apt-get", "purge", "-y", "--"];
     args.extend(packages.iter().map(String::as_str));
-    match runner.run("sudo", &args) {
+    let command = privileged_args(&args);
+    let (program, command_args) = command.split_first().expect("privileged command is non-empty");
+    let command_args = command_args.iter().map(String::as_str).collect::<Vec<_>>();
+    match runner.run(program, &command_args) {
         Ok(output) if output.success => anyhow::anyhow!(
             "{original:#}; rolled back newly installed package-manager dependencies: {}",
             packages.join(", ")
@@ -307,17 +331,15 @@ pub fn install_with_package_callback(
         }
     }
     if !missing.is_empty() {
-        run(
+        run_privileged(
             runner,
-            "sudo",
             &["--", "apt-get", "update"],
             "refreshing Debian package indexes",
         )?;
         let mut args = vec!["--", "apt-get", "install", "-y", "--no-install-recommends"];
         args.extend(missing.iter().map(String::as_str));
-        if let Err(error) = run(
+        if let Err(error) = run_privileged(
             runner,
-            "sudo",
             &args,
             "installing package manager dependencies",
         ) {
@@ -333,9 +355,8 @@ pub fn install_with_package_callback(
     for action in plan {
         match action {
             PackageAction::ConfigureFlathub => {
-                run(
+                run_privileged(
                     runner,
-                    "sudo",
                     &[
                         "--",
                         "flatpak",
@@ -365,9 +386,8 @@ pub fn install_with_package_callback(
                 }
                 let group = runner.run("getent", &["group", "nix-users"])?;
                 if !group.success {
-                    run(
+                    run_privileged(
                         runner,
-                        "sudo",
                         &["--", "groupadd", "--system", "nix-users"],
                         "creating the Nix users group",
                     )?;
