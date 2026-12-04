@@ -1,0 +1,46 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+python3 - "$root" <<'PY'
+import pathlib
+import re
+import sys
+import tomllib
+
+root = pathlib.Path(sys.argv[1])
+apps = root / "apps"
+crow = tomllib.loads((apps / "crow-translate.toml").read_text())
+assert crow["id"] == "crow-translate"
+assert crow["kind"] == "apt"
+assert "crow-translate" in crow["packages"]
+assert crow["verify_command"][0] == "crow"
+
+luna = tomllib.loads((apps / "luna-translator.toml").read_text())
+assert luna["id"] == "luna-translator"
+assert luna["kind"] == "source"
+assert luna["source_url"] == "https://github.com/VUILabsAI/Luna-Translator.git"
+assert re.fullmatch(r"[0-9a-f]{40}", luna["git_commit"])
+assert any("docker compose version" in item for item in luna["build_command"])
+assert any("docker compose up --build -d --wait" in item for item in luna["install_command"])
+assert any("127.0.0.1" in item for item in luna["install_command"])
+assert not any("LUNA_API_KEY=" in item and "your" in item.lower() for item in luna["install_command"])
+
+llama = tomllib.loads((apps / "llama-cpp.toml").read_text())
+assert llama["id"] == "llama-cpp"
+assert llama["kind"] == "source"
+assert llama["source_url"] == "https://github.com/ggml-org/llama.cpp.git"
+assert re.fullmatch(r"[0-9a-f]{40}", llama["git_commit"])
+build = "\\n".join(llama["build_command"])
+assert "GGML_CUDA=OFF" in build
+assert "GGML_VULKAN=OFF" in build
+assert "llama-cli" in build and "llama-server" in build
+install = "\\n".join(llama["install_command"])
+assert "LLAMA_CPP_HOME" in install
+assert "llama-cli" in install and "llama-server" in install
+assert "models" in install
+assert (root / "scripts" / "luna-translator").is_file()
+assert (root / "scripts" / "llama-env.sh").is_file()
+PY
+grep -q 'translator-llama.sh' "$root/.github/workflows/ci.yml"
+grep -q 'crow-translate docker.io docker-compose' "$root/.github/workflows/ci.yml"
+printf '%s\\n' 'Crow Translate, Luna Translator, and llama.cpp integration contracts passed'
