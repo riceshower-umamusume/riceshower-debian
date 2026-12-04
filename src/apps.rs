@@ -1280,9 +1280,14 @@ fn source_build_fingerprint(app: &AppManifest, url: &str, commit: &str) -> Strin
     format!("{:x}", digest.finalize())
 }
 
-fn install_source(app: &AppManifest, dry_run: bool, runner: &dyn Runner) -> Result<String> {
+fn install_source(
+    app: &AppManifest,
+    catalog_directory: &Path,
+    dry_run: bool,
+    runner: &dyn Runner,
+) -> Result<String> {
     let home = PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?);
-    install_source_at(app, dry_run, runner, &home)
+    install_source_at(app, dry_run, runner, &home, catalog_directory)
 }
 
 fn install_source_at(
@@ -1290,6 +1295,7 @@ fn install_source_at(
     dry_run: bool,
     runner: &dyn Runner,
     home: &Path,
+    catalog_directory: &Path,
 ) -> Result<String> {
     let url = app
         .source_url
@@ -1416,7 +1422,9 @@ fn install_source_at(
         println!("reusing source build cache for {} at {}", app.id, commit);
     } else {
         for recipe in &app.build_command {
-            let script = recipe.replace("{source}", root.to_str().unwrap());
+            let script = recipe
+                .replace("{source}", root.to_str().unwrap())
+                .replace("{catalog}", catalog_directory.to_str().context("invalid app catalog path")?);
             run(
                 runner,
                 "sh",
@@ -1434,7 +1442,9 @@ fn install_source_at(
     }
 
     for recipe in &app.install_command {
-        let script = recipe.replace("{source}", root.to_str().unwrap());
+        let script = recipe
+            .replace("{source}", root.to_str().unwrap())
+            .replace("{catalog}", catalog_directory.to_str().context("invalid app catalog path")?);
         run(
             runner,
             "sh",
@@ -1458,7 +1468,7 @@ pub fn install(directory: &Path, id: &str, dry_run: bool, runner: &dyn Runner) -
         "flatpak" => install_flatpak(&app, dry_run, runner)?,
         "appimage" => install_appimage(&app, &arch, dry_run, runner)?,
         "appimage_latest" => install_latest_appimage(&app, &arch, dry_run, runner)?,
-        "source" => install_source(&app, dry_run, runner)?,
+        "source" => install_source(&app, directory, dry_run, runner)?,
         "upstream_installer" => install_upstream_installer(&app, dry_run, runner)?,
         "desktop_deb" => install_desktop_deb(&app, &arch, dry_run, runner)?,
         "npm_global" => install_npm_global(
@@ -1864,18 +1874,18 @@ mod tests {
             commit: commit.into(),
         };
 
-        install_source_at(&app, false, &runner, &home).unwrap();
+        install_source_at(&app, false, &runner, &home, Path::new(env!("CARGO_MANIFEST_DIR")).join("apps").as_path()).unwrap();
         assert!(saw_recipe(&runner.calls.borrow(), "build-step"));
         assert!(saw_recipe(&runner.calls.borrow(), "install-step"));
 
         runner.calls.borrow_mut().clear();
-        install_source_at(&app, false, &runner, &home).unwrap();
+        install_source_at(&app, false, &runner, &home, Path::new(env!("CARGO_MANIFEST_DIR")).join("apps").as_path()).unwrap();
         assert!(!saw_recipe(&runner.calls.borrow(), "build-step"));
         assert!(saw_recipe(&runner.calls.borrow(), "install-step"));
 
         app.build_command = vec!["build-step-v2".into()];
         runner.calls.borrow_mut().clear();
-        install_source_at(&app, false, &runner, &home).unwrap();
+        install_source_at(&app, false, &runner, &home, Path::new(env!("CARGO_MANIFEST_DIR")).join("apps").as_path()).unwrap();
         assert!(saw_recipe(&runner.calls.borrow(), "build-step-v2"));
         assert!(saw_recipe(&runner.calls.borrow(), "install-step"));
         fs::remove_dir_all(home).unwrap();
