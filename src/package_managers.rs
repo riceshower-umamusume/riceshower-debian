@@ -262,7 +262,9 @@ fn rollback_failed_apt_install(
     let mut args = vec!["--", "apt-get", "purge", "-y", "--"];
     args.extend(packages.iter().map(String::as_str));
     let command = privileged_command(&args, std::env::var_os("RICESHOWER_GUI_POLKIT").is_some());
-    let (program, command_args) = command.split_first().expect("privileged command is non-empty");
+    let (program, command_args) = command
+        .split_first()
+        .expect("privileged command is non-empty");
     let command_args = command_args.iter().map(String::as_str).collect::<Vec<_>>();
     match runner.run(program, &command_args) {
         Ok(output) if output.success => anyhow::anyhow!(
@@ -338,11 +340,9 @@ pub fn install_with_package_callback(
         )?;
         let mut args = vec!["--", "apt-get", "install", "-y", "--no-install-recommends"];
         args.extend(missing.iter().map(String::as_str));
-        if let Err(error) = run_privileged(
-            runner,
-            &args,
-            "installing package manager dependencies",
-        ) {
+        if let Err(error) =
+            run_privileged(runner, &args, "installing package manager dependencies")
+        {
             return Err(rollback_failed_apt_install(runner, &missing, error));
         }
     }
@@ -460,8 +460,15 @@ mod tests {
     fn gui_privileged_commands_use_the_session_polkit_agent() {
         assert_eq!(
             privileged_command(&["--", "apt-get", "install", "-y", "git"], true),
-            ["pkexec", "--disable-internal-agent", "apt-get", "install", "-y", "git"]
-                .map(str::to_string)
+            [
+                "pkexec",
+                "--disable-internal-agent",
+                "apt-get",
+                "install",
+                "-y",
+                "git",
+            ]
+            .map(str::to_string)
         );
     }
 
