@@ -532,10 +532,14 @@ pub(super) fn wizard(
                 description: format!("optional app · {}", app.kind),
             })
             .collect::<Vec<_>>();
+        let app_defaults = app_choices
+            .iter()
+            .map(|choice| choice.value == "llama-cpp")
+            .collect::<Vec<_>>();
         let selected = multi_select(
             "3/5 · Optional applications",
             &app_choices,
-            &vec![false; app_choices.len()],
+            &app_defaults,
         )?
         .context("wizard cancelled")?;
         let selected_apps = selected
