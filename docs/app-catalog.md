@@ -49,7 +49,9 @@ without deleting untracked build caches such as `node_modules`. Tracked local
 changes and unexpected remotes are rejected. Recipe entries are trusted shell
 commands maintained by this repository; `{source}` is replaced with the absolute
 checkout path. Recipes are not sandboxed. Use explicit, reviewed install commands
-and avoid destructive commands.
+and avoid destructive commands. The `{catalog}` token resolves to the app catalog
+folder, allowing reviewed helper scripts under the repository `scripts/` folder
+to be installed alongside the app.
 
 ## Cargo
 
@@ -261,3 +263,33 @@ already in RiceShower. Its GPU telemetry depends on what the Linux driver
 exposes: AMD amdgpu sysfs and NVIDIA NVML provide richer counters, while other
 adapters may be limited to DRM inventory. Do not run it as root to obtain
 additional process visibility.
+
+## Translation applications
+
+Crow Translate is installed from Debian's own `crow-translate` package. Debian
+13 currently ships the older 2.11 series; Testing and Sid provide the current
+4.x series. It is a lightweight Qt desktop translator with OCR and selection
+translation support. Run it with `crow` or launch it from the application menu.
+
+Luna Translator is deployed as a self-hosted Web workspace from a pinned
+upstream source commit. RiceShower installs Debian's Docker Engine and Compose,
+enables the Docker service, builds the upstream backend and web containers, and
+binds the web UI to localhost port 8088. It starts in simulation mode and does
+not require or generate API credentials. Configure provider keys only in
+`~/.local/share/luna-translator/.env`. Use `luna-translator start|stop|restart|update|status|logs|open|password`
+to manage the deployment. Stopping it preserves the named data volume.
+
+## llama.cpp CLI runtime
+
+The `llama-cpp` app builds the upstream llama.cpp source for the local CPU and
+installs `llama-cli` and `llama-server` wrappers under `~/.local/bin`.
+The baseline build intentionally disables CUDA and Vulkan so it does not
+require vendor GPU SDKs; the CPU implementation uses the host's native
+instruction set. The model directory is created at
+`~/.local/share/llama.cpp/models`, but no model is downloaded and no server
+is started. Place your GGUF model there and invoke, for example,
+`llama-cli -m "$LLAMA_CPP_MODELS/model.gguf"`. Use
+`llama-server -m "$LLAMA_CPP_MODELS/model.gguf" --host 127.0.0.1` when you
+explicitly want the local OpenAI-compatible server. Source
+`~/.local/bin/llama-env.sh` to export `LLAMA_CPP_HOME` and
+`LLAMA_CPP_MODELS` into the current shell.
