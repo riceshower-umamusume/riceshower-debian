@@ -335,3 +335,33 @@ mod tests {
         assert_eq!(output.stdout.len(), 8 * 1024 * 1024);
     }
 }
+
+
+#[cfg(test)]
+mod sudo_askpass_tests {
+    use super::sudo_prefix;
+
+    #[test]
+    fn graphical_frontend_uses_sudo_askpass_without_a_terminal() {
+        assert_eq!(
+            sudo_prefix("apt-get", false, true),
+            ["sudo", "-A", "--", "apt-get"].map(str::to_string)
+        );
+    }
+
+    #[test]
+    fn terminal_cli_keeps_the_existing_kitty_password_prompt() {
+        assert_eq!(
+            sudo_prefix("apt-get", true, false),
+            ["kitty", "--wait", "-e", "sudo", "--", "apt-get"].map(str::to_string)
+        );
+    }
+
+    #[test]
+    fn non_graphical_cli_uses_regular_sudo() {
+        assert_eq!(
+            sudo_prefix("apt-get", false, false),
+            ["sudo", "--", "apt-get"].map(str::to_string)
+        );
+    }
+}
