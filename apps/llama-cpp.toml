@@ -37,4 +37,4 @@ EOF
 chmod 0755 "$HOME/.local/bin/llama-server"'''
 ]
 verify_command = ["llama-cli", "--version"]
-notes = "Builds llama.cpp from a pinned upstream source commit for the local CPU with native CPU optimizations; CUDA and Vulkan are deliberately disabled in the baseline build so it works without a GPU SDK. Installs llama-cli and llama-server in ~/.local/bin, the runtime under ~/.local/opt/noctalia-apps/llama-cpp, and an empty model directory at ~/.local/share/llama.cpp/models. No model is downloaded and no server is started. Source ~/.local/bin/llama-env.sh to load LLAMA_CPP_HOME and LLAMA_CPP_MODELS into a shell."
+notes = "Builds llama.cpp from a pinned upstream source commit for the local CPU with native CPU optimizations; CUDA is disabled; the baseline includes the vendor-neutral Vulkan backend and CPU fallback. Installs llama-cli and llama-server in ~/.local/bin, the runtime under ~/.local/opt/noctalia-apps/llama-cpp, and an empty model directory at ~/.local/share/llama.cpp/models. No model is downloaded and no server is started. Source ~/.local/bin/llama-env.sh to load LLAMA_CPP_HOME and LLAMA_CPP_MODELS into a shell."
