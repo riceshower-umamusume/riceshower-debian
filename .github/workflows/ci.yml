@@ -50,6 +50,7 @@ jobs:
       - run: sh tests/omp-orca.sh
       - run: sh tests/app-catalog-manifests.sh
       - run: sh tests/agent-integrations.sh
+      - run: sh tests/translator-llama.sh
       - run: sh tests/gh-cli-install-staging.sh
       - run: sh tests/fcitx5-lotus-patch.sh
       - run: sh tests/audit-regressions.sh
@@ -106,7 +107,7 @@ jobs:
           sh tests/profile-package-availability.sh "${{ matrix.manifest }}"
       - run: apt-get update && apt-get install -y curl ca-certificates build-essential pkg-config git neovim libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libxcb1-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev libxfixes-dev libxext-dev libegl1-mesa-dev libudev-dev
       - run: sh tests/neovim-runtime.sh
-      - run: apt-cache show openssh-client systemd-zram-generator flatpak fuse3 libfuse2t64 nix-bin nix-setup-systemd nodejs npm neovim tree-sitter-cli kitty file ffmpeg 7zip jq poppler-utils xdg-utils libwayland-client0 libwayland-cursor0 libwayland-egl1 libgl1-mesa-dri libxkbcommon0 libxkbcommon-x11-0 libx11-6 libxcb1 libxrandr2 libxi6 libxcursor1 libxinerama1 libxfixes3 libxext6 libegl1 libgl1 >/dev/null
+      - run: apt-cache show crow-translate docker.io docker-compose openssh-client systemd-zram-generator flatpak fuse3 libfuse2t64 nix-bin nix-setup-systemd nodejs npm neovim tree-sitter-cli kitty file ffmpeg 7zip jq poppler-utils xdg-utils libwayland-client0 libwayland-cursor0 libwayland-egl1 libgl1-mesa-dri libxkbcommon0 libxkbcommon-x11-0 libx11-6 libxcb1 libxrandr2 libxi6 libxcursor1 libxinerama1 libxfixes3 libxext6 libegl1 libgl1 >/dev/null
       - run: mkdir -p "$CARGO_HOME" "$RUSTUP_HOME" && curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | env HOME=/root CARGO_HOME="$CARGO_HOME" RUSTUP_HOME="$RUSTUP_HOME" sh -s -- -y --profile minimal
       - run: echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
       - run: cargo fmt --all -- --check && cargo check --all-targets && cargo clippy --all-targets -- -D warnings && cargo test --all && cargo build --release
