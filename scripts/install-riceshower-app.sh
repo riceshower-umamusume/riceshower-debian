@@ -6,11 +6,13 @@ DATA_ROOT=""
 while (($#)); do
   case "$1" in
     --bin-dir)
-      BIN_DIR="\${2:?missing value for --bin-dir}"
+      if [[ $# -lt 2 ]]; then printf 'Missing value for --bin-dir\n' >&2; exit 2; fi
+      BIN_DIR="$2"
       shift 2
       ;;
     --data-root)
-      DATA_ROOT="\${2:?missing value for --data-root}"
+      if [[ $# -lt 2 ]]; then printf 'Missing value for --data-root\n' >&2; exit 2; fi
+      DATA_ROOT="$2"
       shift 2
       ;;
     *)
@@ -20,9 +22,9 @@ while (($#)); do
   esac
 done
 
-: "\${HOME:?HOME must be set}"
-: "\${BIN_DIR:?--bin-dir is required}"
-: "\${DATA_ROOT:?--data-root is required}"
+: "$HOME"
+: "$BIN_DIR"
+: "$DATA_ROOT"
 
 for binary in riceshower riceshower-gui; do
   if [[ ! -x "$BIN_DIR/$binary" ]]; then
@@ -39,7 +41,10 @@ for directory in manifest dotfiles profiles apps scripts; do
 done
 
 BIN_HOME="$HOME/.local/bin"
-DATA_HOME="\${XDG_DATA_HOME:-$HOME/.local/share}"
+DATA_HOME="$HOME/.local/share"
+if printenv XDG_DATA_HOME >/dev/null 2>&1; then
+  DATA_HOME="$(printenv XDG_DATA_HOME)"
+fi
 APP_DATA="$DATA_HOME/riceshower"
 DESKTOP_HOME="$DATA_HOME/applications"
 
