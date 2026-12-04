@@ -32,19 +32,45 @@ if [[ -z $CARGO ]]; then
 fi
 
 if [[ -n $CARGO && -f "$ROOT/Cargo.toml" ]]; then
-  exec "$CARGO" run --locked --quiet --release --manifest-path "$ROOT/Cargo.toml" -- \
-    --manifest-dir "$ROOT/manifest" --dotfiles-dir "$ROOT/dotfiles" --profiles-dir "$ROOT/profiles" --apps-dir "$ROOT/apps" "$@"
-fi
-
-BINARY="$ROOT/noctalia-setup"
-if [[ ! -x $BINARY ]]; then
+  "$CARGO" build --locked --quiet --release --bins --manifest-path "$ROOT/Cargo.toml"
   BINARY="$ROOT/target/release/noctalia-setup"
-fi
-if [[ -x $BINARY ]]; then
-  printf 'Warning: using the bundled release binary; it may not match a modified source checkout.\n' >&2
-  exec "$BINARY" --manifest-dir "$ROOT/manifest" --dotfiles-dir "$ROOT/dotfiles" --profiles-dir "$ROOT/profiles" --apps-dir "$ROOT/apps" "$@"
+else
+  BINARY="$ROOT/noctalia-setup"
+  if [[ ! -x $BINARY ]]; then
+    BINARY="$ROOT/target/release/noctalia-setup"
+  fi
+  if [[ -x $BINARY ]]; then
+    printf 'Warning: using the bundled release binaries; they may not match a modified source checkout.\n' >&2
+  fi
 fi
 
-printf 'No noctalia-setup binary and no cargo found.\n' >&2
-printf 'Install Rust or use a release build.\n' >&2
-exit 1
+if [[ ! -x $BINARY ]]; then
+  printf 'No RiceShower CLI binary and no cargo found.\n' >&2
+  printf 'Install Rust or use a release build.\n' >&2
+  exit 1
+fi
+
+if "$BINARY" --manifest-dir "$ROOT/manifest" --dotfiles-dir "$ROOT/dotfiles" --profiles-dir "$ROOT/profiles" --apps-dir "$ROOT/apps" "$@"; then
+  STATUS=0
+else
+  STATUS=$?
+fi
+
+SHOULD_INSTALL_APP=0
+if [[ $# -eq 0 ]]; then
+  SHOULD_INSTALL_APP=1
+fi
+for ARG in "$@"; do
+  case "$ARG" in
+    wizard|install) SHOULD_INSTALL_APP=1 ;;
+  esac
+  if [[ "$ARG" == "--dry-run" ]]; then
+    SHOULD_INSTALL_APP=0
+  fi
+done
+
+if [[ $STATUS -eq 0 && $SHOULD_INSTALL_APP -eq 1 ]]; then
+  bash "$ROOT/scripts/install-riceshower-app.sh" --bin-dir "$(dirname -- "$BINARY")" --data-root "$ROOT"
+fi
+
+exit "$STATUS"

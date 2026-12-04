@@ -49,4 +49,7 @@ fn release_bundle_contains_both_frontends_and_desktop_launcher() {
     assert!(workflow.contains("target/release/riceshower"));
     assert!(workflow.contains("target/release/riceshower-gui"));
     assert!(workflow.contains("share/applications/riceshower.desktop"));
+    let installer = fs::read_to_string(root().join("scripts/install-riceshower-app.sh")).unwrap();
+    assert!(installer.contains("riceshower-gui"));
+    assert!(installer.contains(".local/share/riceshower"));
 }

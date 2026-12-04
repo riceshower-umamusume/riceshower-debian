@@ -15,10 +15,14 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo build --release --locked
+      - run: cargo build --release --locked --bins
       - run: |
           mkdir -p dist
           cp target/release/noctalia-setup dist/
+          cp target/release/riceshower dist/
+          cp target/release/riceshower-gui dist/
+          mkdir -p dist/share/applications
+          cp share/applications/riceshower.desktop dist/share/applications/
           cp install.sh dist/
           cp -r manifest dist/
           cp -r dotfiles dist/

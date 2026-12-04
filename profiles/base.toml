@@ -15,6 +15,19 @@ packages = [
   "gnupg",
   "btop",
   "fastfetch",
+  "libwayland-client0",
+  "libxkbcommon0",
+  "libxkbcommon-x11-0",
+  "libx11-6",
+  "libxcb1",
+  "libxrandr2",
+  "libxi6",
+  "libxcursor1",
+  "libxinerama1",
+  "libxfixes3",
+  "libxext6",
+  "libegl1",
+  "libgl1",
 ]
 sources = ["contrib", "non-free", "non-free-firmware"]
 microcode = true
