@@ -122,7 +122,7 @@ fn run(runner: &dyn Runner, program: &str, args: &[&str], context: &str) -> Resu
             if let Some(index) = args.iter().position(|arg| *arg == "-c") {
                 if let Some(script) = args.get(index + 1) {
                     let wrapped = format!(
-                        "sudo() {{ if [ \"$1\" = \"--\" ]; then shift; fi; command pkexec --disable-internal-agent \"$@\"; }}\\n{script}"
+                        "sudo() {{ if [ \"$1\" = \"--\" ]; then shift; fi; command pkexec --disable-internal-agent \"$@\"; }}\n{script}"
                     );
                     let mut wrapped_args = args.to_vec();
                     wrapped_args[index + 1] = &wrapped;
