@@ -641,8 +641,7 @@ fn install_apt(
             } else {
                 ("sudo", tee_args)
             };
-            let output =
-                runner.run_with_stdin(tee_program, &tee_args, &format!("{source}\\n"))?;
+            let output = runner.run_with_stdin(tee_program, &tee_args, &format!("{source}\\n"))?;
             output_ok(output, "writing APT source")?;
             run_sudo(runner, &["apt-get", "update"], "refreshing APT indexes")?;
         }
