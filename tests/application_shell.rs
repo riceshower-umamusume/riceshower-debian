@@ -54,7 +54,6 @@ fn release_bundle_contains_both_frontends_and_desktop_launcher() {
     assert!(installer.contains("APP_DATA=\"$DATA_HOME/riceshower\""));
 }
 
-
 #[test]
 fn desktop_frontend_provides_a_graphical_sudo_askpass_helper() {
     let source = fs::read_to_string(root().join("src/bin/riceshower-gui.rs")).unwrap();
