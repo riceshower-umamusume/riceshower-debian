@@ -1434,7 +1434,12 @@ fn install_source_at(
         for recipe in &app.build_command {
             let script = recipe
                 .replace("{source}", root.to_str().unwrap())
-                .replace("{catalog}", catalog_directory.to_str().context("invalid app catalog path")?);
+                .replace(
+                    "{catalog}",
+                    catalog_directory
+                        .to_str()
+                        .context("invalid app catalog path")?,
+                );
             run(
                 runner,
                 "sh",
@@ -1454,7 +1459,12 @@ fn install_source_at(
     for recipe in &app.install_command {
         let script = recipe
             .replace("{source}", root.to_str().unwrap())
-            .replace("{catalog}", catalog_directory.to_str().context("invalid app catalog path")?);
+            .replace(
+                "{catalog}",
+                catalog_directory
+                    .to_str()
+                    .context("invalid app catalog path")?,
+            );
         run(
             runner,
             "sh",
