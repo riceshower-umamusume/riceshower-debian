@@ -536,12 +536,8 @@ pub(super) fn wizard(
             .iter()
             .map(|choice| choice.value == "llama-cpp")
             .collect::<Vec<_>>();
-        let selected = multi_select(
-            "3/5 · Optional applications",
-            &app_choices,
-            &app_defaults,
-        )?
-        .context("wizard cancelled")?;
+        let selected = multi_select("3/5 · Optional applications", &app_choices, &app_defaults)?
+            .context("wizard cancelled")?;
         let selected_apps = selected
             .into_iter()
             .map(|i| app_choices[i].value.clone())
