@@ -62,6 +62,7 @@ Type=Application
 Name=RiceShower
 GenericName=Debian Desktop Manager
 Comment=Install and manage the RiceShower Debian desktop
+Icon=applications-system
 Exec="$BIN_HOME/riceshower-gui"
 Terminal=false
 Categories=System;Settings;
