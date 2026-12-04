@@ -120,12 +120,12 @@ fn run(runner: &dyn Runner, program: &str, args: &[&str], context: &str) -> Resu
     output_text(runner.run(program, args)?, context)
 }
 
-fn privileged_args(args: &[&str]) -> Vec<String> {
+fn privileged_command(args: &[&str], use_polkit: bool) -> Vec<String> {
     let (program, command_args) = match args.split_first() {
         Some((&"--", rest)) if !rest.is_empty() => (rest[0], &rest[1..]),
         _ => return args.iter().map(|arg| (*arg).to_string()).collect(),
     };
-    let mut command = if std::env::var_os("RICESHOWER_GUI_POLKIT").is_some() {
+    let mut command = if use_polkit {
         ["pkexec", "--disable-internal-agent", "--", program]
             .map(str::to_string)
             .to_vec()
@@ -137,7 +137,7 @@ fn privileged_args(args: &[&str]) -> Vec<String> {
 }
 
 fn run_privileged(runner: &dyn Runner, args: &[&str], context: &str) -> Result<String> {
-    let command = privileged_args(args);
+    let command = privileged_command(args, std::env::var_os("RICESHOWER_GUI_POLKIT").is_some());
     let (program, command_args) = command.split_first().context("empty privileged command")?;
     let command_args = command_args.iter().map(String::as_str).collect::<Vec<_>>();
     output_text(runner.run(program, &command_args)?, context)
@@ -261,7 +261,7 @@ fn rollback_failed_apt_install(
     }
     let mut args = vec!["--", "apt-get", "purge", "-y", "--"];
     args.extend(packages.iter().map(String::as_str));
-    let command = privileged_args(&args);
+    let command = privileged_command(&args, std::env::var_os("RICESHOWER_GUI_POLKIT").is_some());
     let (program, command_args) = command.split_first().expect("privileged command is non-empty");
     let command_args = command_args.iter().map(String::as_str).collect::<Vec<_>>();
     match runner.run(program, &command_args) {
@@ -455,6 +455,23 @@ pub fn install_with_package_callback(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gui_privileged_commands_use_the_session_polkit_agent() {
+        assert_eq!(
+            privileged_command(&["--", "apt-get", "install", "-y", "git"], true),
+            ["pkexec", "--disable-internal-agent", "--", "apt-get", "install", "-y", "git"]
+                .map(str::to_string)
+        );
+    }
+
+    #[test]
+    fn terminal_privileged_commands_keep_sudo() {
+        assert_eq!(
+            privileged_command(&["--", "apt-get", "install", "-y", "git"], false),
+            ["sudo", "--", "apt-get", "install", "-y", "git"].map(str::to_string)
+        );
+    }
 
     #[test]
     fn default_selection_contains_the_five_user_choices_including_kiri() {
