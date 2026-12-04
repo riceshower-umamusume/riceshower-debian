@@ -253,22 +253,39 @@ impl<R: Runner> SudoRunner<R> {
     }
 }
 
+fn sudo_prefix(program: &str, kitty: bool, askpass: bool) -> Vec<String> {
+    let mut prefix = if askpass {
+        ["sudo", "-A", "--"].map(str::to_string).to_vec()
+    } else if kitty {
+        ["kitty", "--wait", "-e", "sudo", "--"].map(str::to_string).to_vec()
+    } else {
+        ["sudo", "--"].map(str::to_string).to_vec()
+    };
+    prefix.push(program.to_string());
+    prefix
+}
+
+fn gui_askpass_enabled() -> bool {
+    std::env::var_os("RICESHOWER_GUI_ASKPASS").is_some()
+}
+
+fn sudo_command(program: &str, args: &[&str], kitty: bool) -> Vec<String> {
+    let mut full = sudo_prefix(program, kitty, gui_askpass_enabled());
+    full.extend(args.iter().map(|arg| (*arg).to_string()));
+    full
+}
+
 impl<R: Runner> Runner for SudoRunner<R> {
     fn run(&self, program: &str, args: &[&str]) -> Result<CommandOutput> {
-        let mut full = Vec::new();
-        if self.kitty {
-            full.extend(["kitty", "--wait", "-e", "sudo", "--", program]);
-        } else {
-            full.extend(["sudo", "--", program]);
-        }
-        full.extend(args);
-        self.inner.run(full[0], &full[1..])
+        let full = sudo_command(program, args, self.kitty);
+        let tail = full[1..].iter().map(String::as_str).collect::<Vec<_>>();
+        self.inner.run(&full[0], &tail)
     }
 
     fn run_with_stdin(&self, program: &str, args: &[&str], input: &str) -> Result<CommandOutput> {
-        let mut full = vec!["sudo", "--", program];
-        full.extend(args);
-        self.inner.run_with_stdin(full[0], &full[1..], input)
+        let full = sudo_command(program, args, false);
+        let tail = full[1..].iter().map(String::as_str).collect::<Vec<_>>();
+        self.inner.run_with_stdin(&full[0], &tail, input)
     }
 
     fn run_with_timeout(
@@ -277,9 +294,9 @@ impl<R: Runner> Runner for SudoRunner<R> {
         args: &[&str],
         timeout: Duration,
     ) -> Result<CommandOutput> {
-        let mut full = vec!["sudo", "--", program];
-        full.extend(args);
-        self.inner.run_with_timeout(full[0], &full[1..], timeout)
+        let full = sudo_command(program, args, false);
+        let tail = full[1..].iter().map(String::as_str).collect::<Vec<_>>();
+        self.inner.run_with_timeout(&full[0], &tail, timeout)
     }
 
     fn run_streaming(
@@ -288,9 +305,9 @@ impl<R: Runner> Runner for SudoRunner<R> {
         args: &[&str],
         timeout: Duration,
     ) -> Result<CommandOutput> {
-        let mut full = vec!["sudo", "--", program];
-        full.extend(args);
-        self.inner.run_streaming(full[0], &full[1..], timeout)
+        let full = sudo_command(program, args, false);
+        let tail = full[1..].iter().map(String::as_str).collect::<Vec<_>>();
+        self.inner.run_streaming(&full[0], &tail, timeout)
     }
 }
 
