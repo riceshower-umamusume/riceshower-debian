@@ -1,12 +1,11 @@
 diff --git a/test/runtime-safety.cpp b/test/runtime-safety.cpp
-@@ -129,7 +129,7 @@
-     }
+--- a/test/runtime-safety.cpp
++++ b/test/runtime-safety.cpp
+@@ -129,3 +129,3 @@
      const std::size_t afterWords = openDescriptorCount();
 -    if (afterWords != before) {
 +    if (afterWords > before) {
          reportFailure("descriptor count over 50 keys", std::to_string(before) + " open descriptors", std::to_string(afterWords) + " open descriptors",
---- a/test/runtime-safety.cpp
-+++ b/test/runtime-safety.cpp
 @@ -134,8 +134,8 @@
      // Step 3: the icon of the status area probes the dark mode with popen, whose pipe must be
      // closed. The default "Icon Color = Auto" configuration reaches the probe.
