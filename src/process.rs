@@ -309,7 +309,7 @@ impl<R: Runner> Runner for SudoRunner<R> {
         args: &[&str],
         timeout: Duration,
     ) -> Result<CommandOutput> {
-        let full = sudo_command(program, args, false);
+        let full = privileged_command(program, args, false);
         let tail = full[1..].iter().map(String::as_str).collect::<Vec<_>>();
         self.inner.run_with_timeout(&full[0], &tail, timeout)
     }
@@ -320,7 +320,7 @@ impl<R: Runner> Runner for SudoRunner<R> {
         args: &[&str],
         timeout: Duration,
     ) -> Result<CommandOutput> {
-        let full = sudo_command(program, args, false);
+        let full = privileged_command(program, args, false);
         let tail = full[1..].iter().map(String::as_str).collect::<Vec<_>>();
         self.inner.run_streaming(&full[0], &tail, timeout)
     }
