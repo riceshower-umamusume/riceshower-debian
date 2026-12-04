@@ -166,13 +166,8 @@ mod tests {
 
     #[test]
     fn install_accepts_explicit_package_manager_selection() {
-        let parsed = Cli::try_parse_from([
-            "riceshower",
-            "install",
-            "--managers",
-            "flatpak,nix",
-        ])
-        .unwrap();
+        let parsed =
+            Cli::try_parse_from(["riceshower", "install", "--managers", "flatpak,nix"]).unwrap();
         match parsed.command {
             Some(Command::Install { managers, .. }) => {
                 assert_eq!(managers, vec!["flatpak", "nix"]);
