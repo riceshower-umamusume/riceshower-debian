@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+root="${LLAMA_CPP_HOME:-$HOME/.local/opt/noctalia-apps/llama-cpp}"
+export LLAMA_CPP_HOME="$root"
+export LLAMA_CPP_MODELS="${LLAMA_CPP_MODELS:-$HOME/.local/share/llama.cpp/models}"
+mkdir -p "$LLAMA_CPP_MODELS"
+if [ -d "$root/lib" ]; then
+  export LD_LIBRARY_PATH="$root/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
+exec "$root/bin/llama-cli" "$@"
