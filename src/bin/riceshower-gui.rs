@@ -578,10 +578,10 @@ impl eframe::App for RiceShowerApp {
             }
             Page::Manage => {
                 ui.heading("Quản lý hệ thống");
-                ui.label("Mặc định dùng phiên bản đã ghim trong lockfile; bật latest để lấy mã nguồn upstream mới nhất.");
+                ui.label("Cập nhật các thành phần desktop đã cài. Để cập nhật chính RiceShower CLI/GUI từ source checkout, chạy install.sh update.");
                 ui.checkbox(&mut self.latest, "Cập nhật lên upstream mới nhất");
                 ui.horizontal(|ui| {
-                    if ui.add_enabled(!self.busy, egui::Button::new("Update")).clicked() { self.update_installed(); }
+                    if ui.add_enabled(!self.busy, egui::Button::new("Cập nhật hệ sinh thái")).clicked() { self.update_installed(); }
                     if ui.add_enabled(!self.busy, egui::Button::new("Repair")).clicked() { self.repair(); }
                 });
                 ui.separator();

@@ -79,7 +79,7 @@ if [[ $HAS_COMMAND -eq 0 ]]; then
 fi
 for ARG in "$@"; do
   case "$ARG" in
-    wizard|install) SHOULD_INSTALL_APP=1 ;;
+    wizard|install|update) SHOULD_INSTALL_APP=1 ;;
     --dry-run) SHOULD_INSTALL_APP=0 ;;
   esac
 done

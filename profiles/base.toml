@@ -30,6 +30,7 @@ packages = [
   "libxext6",
   "libegl1",
   "libgl1",
+  "libgl1-mesa-dri",
 ]
 sources = ["contrib", "non-free", "non-free-firmware"]
 microcode = true

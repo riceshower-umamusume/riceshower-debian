@@ -68,3 +68,11 @@ fn desktop_frontend_exposes_package_manager_selection() {
     assert!(source.contains("Package managers"));
     assert!(source.contains("--managers"));
 }
+
+#[test]
+fn installer_refreshes_both_frontends_after_an_update() {
+    let install = fs::read_to_string(root().join("install.sh")).unwrap();
+    assert!(install.contains("cargo build --locked --quiet --release --bins"));
+    assert!(install.contains("wizard|install|update"));
+    assert!(install.contains("scripts/install-riceshower-app.sh"));
+}
