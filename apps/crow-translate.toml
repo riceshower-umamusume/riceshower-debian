@@ -1,0 +1,7 @@
+id = "crow-translate"
+name = "Crow Translate"
+kind = "apt"
+repo = "https://apps.kde.org/crowtranslate/"
+packages = ["crow-translate"]
+verify_command = ["sh", "-c", "command -v crow >/dev/null 2>&1"]
+notes = "Installs the official Debian-maintained Crow Translate package. Debian 13 currently provides the 2.11 series; Debian Testing and Sid provide the newer 4.x series. Launch from the application menu or run crow. Translation providers and OCR options are configured by the user."
