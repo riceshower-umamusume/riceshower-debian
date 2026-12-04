@@ -126,7 +126,7 @@ fn privileged_command(args: &[&str], use_polkit: bool) -> Vec<String> {
         _ => return args.iter().map(|arg| (*arg).to_string()).collect(),
     };
     let mut command = if use_polkit {
-        ["pkexec", "--disable-internal-agent", "--", program]
+        ["pkexec", "--disable-internal-agent", program]
             .map(str::to_string)
             .to_vec()
     } else {
@@ -460,7 +460,7 @@ mod tests {
     fn gui_privileged_commands_use_the_session_polkit_agent() {
         assert_eq!(
             privileged_command(&["--", "apt-get", "install", "-y", "git"], true),
-            ["pkexec", "--disable-internal-agent", "--", "apt-get", "install", "-y", "git"]
+            ["pkexec", "--disable-internal-agent", "apt-get", "install", "-y", "git"]
                 .map(str::to_string)
         );
     }
