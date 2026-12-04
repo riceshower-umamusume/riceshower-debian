@@ -356,21 +356,22 @@ mod tests {
 }
 
 #[cfg(test)]
-mod sudo_askpass_tests {
-    use super::sudo_prefix;
+mod privilege_escalation_tests {
+    use super::{polkit_prefix, sudo_prefix};
 
     #[test]
-    fn graphical_frontend_uses_sudo_askpass_without_a_terminal() {
+    fn graphical_frontend_uses_polkit_agent_without_internal_fallback() {
         assert_eq!(
-            sudo_prefix("apt-get", false, true),
-            ["sudo", "-A", "--", "apt-get"].map(str::to_string)
+            polkit_prefix("apt-get"),
+            ["pkexec", "--disable-internal-agent", "--", "apt-get"]
+                .map(str::to_string)
         );
     }
 
     #[test]
     fn terminal_cli_keeps_the_existing_kitty_password_prompt() {
         assert_eq!(
-            sudo_prefix("apt-get", true, false),
+            sudo_prefix("apt-get", true),
             ["kitty", "--wait", "-e", "sudo", "--", "apt-get"].map(str::to_string)
         );
     }
@@ -378,7 +379,7 @@ mod sudo_askpass_tests {
     #[test]
     fn non_graphical_cli_uses_regular_sudo() {
         assert_eq!(
-            sudo_prefix("apt-get", false, false),
+            sudo_prefix("apt-get", false),
             ["sudo", "--", "apt-get"].map(str::to_string)
         );
     }
