@@ -32,8 +32,14 @@ if [[ -z $CARGO ]]; then
 fi
 
 if [[ -n $CARGO && -f "$ROOT/Cargo.toml" ]]; then
-  sudo apt-get update
-  sudo apt-get install -y pkg-config libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libxcb1-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev libxfixes-dev libxext-dev libegl1-mesa-dev libudev-dev
+  NEED_GUI_BUILD_DEPS=0
+  if ! command -v pkg-config >/dev/null 2>&1 || ! pkg-config --exists wayland-client xkbcommon xkbcommon-x11 egl; then
+    NEED_GUI_BUILD_DEPS=1
+  fi
+  if [[ $NEED_GUI_BUILD_DEPS -eq 1 ]]; then
+    sudo apt-get update
+    sudo apt-get install -y pkg-config libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libxcb1-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev libxfixes-dev libxext-dev libegl1-mesa-dev libudev-dev
+  fi
   "$CARGO" build --locked --quiet --release --bins --manifest-path "$ROOT/Cargo.toml"
   BINARY="$ROOT/target/release/noctalia-setup"
 else
