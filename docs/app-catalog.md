@@ -283,13 +283,16 @@ to manage the deployment. Stopping it preserves the named data volume.
 
 The `llama-cpp` app builds the upstream llama.cpp source for the local CPU and
 installs `llama-cli` and `llama-server` wrappers under `~/.local/bin`.
-The baseline build intentionally disables CUDA and Vulkan so it does not
-require vendor GPU SDKs; the CPU implementation uses the host's native
-instruction set. The model directory is created at
+The baseline always builds the native CPU backend and also enables the
+vendor-neutral Vulkan backend using Debian's Vulkan headers, shader compiler,
+and Mesa runtime. This supports Vulkan-capable AMD, Intel, and NVIDIA drivers
+without assuming one GPU vendor; CPU inference remains available as a fallback.
+CUDA is deliberately left disabled because its toolkit is a large vendor-specific
+build dependency. The model directory is created at
 `~/.local/share/llama.cpp/models`, but no model is downloaded and no server
 is started. Place your GGUF model there and invoke, for example,
 `llama-cli -m "$LLAMA_CPP_MODELS/model.gguf"`. Use
 `llama-server -m "$LLAMA_CPP_MODELS/model.gguf" --host 127.0.0.1` when you
-explicitly want the local OpenAI-compatible server. Source
+explicitly want the local OpenAI-compatible server. Add `-ngl 99` to request GPU layer offload when the active Vulkan driver supports it. Source
 `~/.local/bin/llama-env.sh` to export `LLAMA_CPP_HOME` and
 `LLAMA_CPP_MODELS` into the current shell.
