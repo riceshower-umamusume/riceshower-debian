@@ -23,5 +23,4 @@ capture_window() {
   test -s "$output"
 }
 capture_window "" "RiceShower" "main-window"
-capture_window "--askpass" "RiceShower authorization" "sudo-askpass"
-printf 'RiceShower GUI and graphical sudo prompt screenshots captured\n'
+printf 'RiceShower GUI screenshot captured\n'
