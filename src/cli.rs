@@ -155,8 +155,25 @@ pub enum Command {
 
 #[cfg(test)]
 mod tests {
-    use super::Cli;
-    use clap::CommandFactory;
+    use super::{Cli, Command};
+    use clap::{CommandFactory, Parser};
+
+    #[test]
+    fn install_accepts_explicit_package_manager_selection() {
+        let parsed = Cli::try_parse_from([
+            "riceshower",
+            "install",
+            "--managers",
+            "flatpak,nix",
+        ])
+        .unwrap();
+        match parsed.command {
+            Some(Command::Install { managers, .. }) => {
+                assert_eq!(managers, vec!["flatpak", "nix"]);
+            }
+            _ => panic!("expected install command"),
+        }
+    }
 
     #[test]
     fn cli_help_preserves_descriptions_without_doc_comments() {
