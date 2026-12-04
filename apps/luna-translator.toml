@@ -7,7 +7,8 @@ git_commit = "0864289ddc045bdb185d6d59ed2a7f58278a08d9"
 build_command = [
   "sudo apt-get update && sudo apt-get install -y --no-install-recommends docker.io docker-compose rsync ca-certificates git",
   "sudo systemctl enable --now docker",
-  "docker compose version"
+  "docker compose version",
+  "grep -Fq '127.0.0.1:' \"{source}/compose.yaml\""
 ]
 install_command = [
   "root=\"$HOME/.local/share/luna-translator\"; install -d \"$root\" \"$HOME/.local/bin\" \"$HOME/.local/share/applications\"; rsync -a --delete --exclude=.env \"{source}/\" \"$root/\"",
