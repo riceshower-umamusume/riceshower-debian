@@ -55,11 +55,12 @@ fn release_bundle_contains_both_frontends_and_desktop_launcher() {
 }
 
 #[test]
-fn desktop_frontend_provides_a_graphical_sudo_askpass_helper() {
+fn desktop_frontend_delegates_authorization_to_the_session_polkit_agent() {
     let source = fs::read_to_string(root().join("src/bin/riceshower-gui.rs")).unwrap();
-    assert!(source.contains("--askpass"));
-    assert!(source.contains("SUDO_ASKPASS"));
-    assert!(source.contains("RICESHOWER_GUI_ASKPASS"));
+    assert!(source.contains("RICESHOWER_GUI_POLKIT"));
+    assert!(!source.contains("SUDO_ASKPASS"));
+    assert!(!source.contains("RICESHOWER_GUI_ASKPASS"));
+    assert!(!source.contains("struct AskpassApp"));
 }
 
 #[test]
