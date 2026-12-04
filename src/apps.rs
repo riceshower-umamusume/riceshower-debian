@@ -178,9 +178,10 @@ pub fn load(directory: &Path) -> Result<Vec<AppManifest>> {
             }
         }
         if app.kind == "appimage"
-            && app.appimage_sha256.as_deref().is_none_or(|s| {
-                s.len() != 64 || !s.bytes().all(|b| b.is_ascii_hexdigit())
-            })
+            && app
+                .appimage_sha256
+                .as_deref()
+                .is_none_or(|s| s.len() != 64 || !s.bytes().all(|b| b.is_ascii_hexdigit()))
         {
             bail!(
                 "app '{}' requires a valid 64-character appimage_sha256",
@@ -249,9 +250,10 @@ pub fn load(directory: &Path) -> Result<Vec<AppManifest>> {
         }
         if app.kind == "source"
             && (app.source_url.is_none()
-                || app.git_commit.as_deref().is_none_or(|s| {
-                    s.len() != 40 || !s.bytes().all(|b| b.is_ascii_hexdigit())
-                })
+                || app
+                    .git_commit
+                    .as_deref()
+                    .is_none_or(|s| s.len() != 40 || !s.bytes().all(|b| b.is_ascii_hexdigit()))
                 || app.build_command.is_empty()
                 || app.install_command.is_empty())
         {
