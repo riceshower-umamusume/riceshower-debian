@@ -40,21 +40,14 @@ case "${1:-status}" in
     xdg-open http://localhost:8088
     ;;
   password)
-    if [ -f "$root/.env" ] && grep -Eq '^ADMIN_PASSWORD=.+
-    ;;
-  *)
-    printf '%s\\n' "Usage: luna-translator {start|stop|restart|update|status|logs|open|password}" >&2
-    exit 2
-    ;;
-esac
- "$root/.env"; then
-      printf '%s\\n' "ADMIN_PASSWORD is configured in $root/.env"
+    if [ -f "$root/.env" ] && grep -Eq '^ADMIN_PASSWORD=.+$' "$root/.env"; then
+      printf '%s\n' "ADMIN_PASSWORD is configured in $root/.env"
     else
       compose exec -T backend cat /data/admin-password
     fi
     ;;
   *)
-    printf '%s\\n' "Usage: luna-translator {start|stop|restart|update|status|logs|open|password}" >&2
+    printf '%s\n' "Usage: luna-translator {start|stop|restart|update|status|logs|open|password}" >&2
     exit 2
     ;;
 esac
