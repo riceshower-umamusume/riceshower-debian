@@ -253,10 +253,8 @@ impl<R: Runner> SudoRunner<R> {
     }
 }
 
-fn sudo_prefix(program: &str, kitty: bool, askpass: bool) -> Vec<String> {
-    let mut prefix = if askpass {
-        ["sudo", "-A", "--"].map(str::to_string).to_vec()
-    } else if kitty {
+fn sudo_prefix(program: &str, kitty: bool) -> Vec<String> {
+    let mut prefix = if kitty {
         ["kitty", "--wait", "-e", "sudo", "--"]
             .map(str::to_string)
             .to_vec()
@@ -267,25 +265,40 @@ fn sudo_prefix(program: &str, kitty: bool, askpass: bool) -> Vec<String> {
     prefix
 }
 
-fn gui_askpass_enabled() -> bool {
-    std::env::var_os("RICESHOWER_GUI_ASKPASS").is_some()
+fn polkit_prefix(program: &str) -> Vec<String> {
+    [
+        "pkexec",
+        "--disable-internal-agent",
+        "--",
+        program,
+    ]
+    .map(str::to_string)
+    .to_vec()
 }
 
-fn sudo_command(program: &str, args: &[&str], kitty: bool) -> Vec<String> {
-    let mut full = sudo_prefix(program, kitty, gui_askpass_enabled());
+fn gui_polkit_enabled() -> bool {
+    std::env::var_os("RICESHOWER_GUI_POLKIT").is_some()
+}
+
+fn privileged_command(program: &str, args: &[&str], kitty: bool) -> Vec<String> {
+    let mut full = if gui_polkit_enabled() {
+        polkit_prefix(program)
+    } else {
+        sudo_prefix(program, kitty)
+    };
     full.extend(args.iter().map(|arg| (*arg).to_string()));
     full
 }
 
 impl<R: Runner> Runner for SudoRunner<R> {
     fn run(&self, program: &str, args: &[&str]) -> Result<CommandOutput> {
-        let full = sudo_command(program, args, self.kitty);
+        let full = privileged_command(program, args, self.kitty);
         let tail = full[1..].iter().map(String::as_str).collect::<Vec<_>>();
         self.inner.run(&full[0], &tail)
     }
 
     fn run_with_stdin(&self, program: &str, args: &[&str], input: &str) -> Result<CommandOutput> {
-        let full = sudo_command(program, args, false);
+        let full = privileged_command(program, args, false);
         let tail = full[1..].iter().map(String::as_str).collect::<Vec<_>>();
         self.inner.run_with_stdin(&full[0], &tail, input)
     }
