@@ -249,7 +249,6 @@ fn list_components(manifest: &Manifest) -> Result<()> {
     Ok(())
 }
 
-
 fn installed_data_roots() -> Vec<std::path::PathBuf> {
     let mut roots = Vec::new();
     if let Some(root) = std::env::var_os("RICESHOWER_DATA_DIR") {
