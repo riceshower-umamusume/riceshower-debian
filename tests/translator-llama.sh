@@ -35,6 +35,9 @@ build = "\\n".join(llama["build_command"])
 assert "GGML_CUDA=OFF" in build
 assert "GGML_VULKAN=ON" in build
 assert "llama-cli" in build and "llama-server" in build
+assert any("spirv-headers" in item for item in llama["build_command"]), "Vulkan build must install SPIRV-Headers"
+source_build_test = (root / "tests" / "llama-cpp-source-build.sh").read_text()
+assert "spirv-headers" in source_build_test, "CI source-build dependency installer must include SPIRV-Headers"
 install = "\\n".join(llama["install_command"])
 assert "LLAMA_CPP_HOME" in (root / "scripts" / "llama-cli").read_text()
 assert "LLAMA_CPP_HOME" in (root / "scripts" / "llama-server").read_text()
