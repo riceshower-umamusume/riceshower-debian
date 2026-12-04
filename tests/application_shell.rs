@@ -41,6 +41,7 @@ fn desktop_entry_points_to_the_gui_binary() {
     assert!(desktop.contains("Type=Application"));
     assert!(desktop.contains("Exec=riceshower-gui"));
     assert!(desktop.contains("Categories=System;Settings;"));
+    assert!(desktop.contains("Icon=applications-system"));
 }
 
 #[test]
