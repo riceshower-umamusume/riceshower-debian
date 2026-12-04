@@ -632,11 +632,7 @@ fn install_apt(
                 tee_args.push("-A");
             }
             tee_args.extend(["--", "tee", list_path.as_str()]);
-            let output = runner.run_with_stdin(
-                "sudo",
-                &tee_args,
-                &format!("{source}\n"),
-            )?;
+            let output = runner.run_with_stdin("sudo", &tee_args, &format!("{source}\n"))?;
             output_ok(output, "writing APT source")?;
             run_sudo(runner, &["apt-get", "update"], "refreshing APT indexes")?;
         }
