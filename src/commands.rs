@@ -124,8 +124,14 @@ pub fn run(cli: Cli) -> Result<()> {
             greeter,
             latest,
             zapret2,
+            managers,
             profiles,
         } => {
+            let manager_selection = if managers.is_empty() {
+                crate::package_managers::default_selection()
+            } else {
+                crate::package_managers::parse_selection(&managers)?
+            };
             let os = distro::read_os_release()?;
             let distro_id = distro::detect_distro(&os);
             let distro = require_distro(&manifest, &distro_id)?;
@@ -146,11 +152,7 @@ pub fn run(cli: Cli) -> Result<()> {
                     zapret2,
                 },
             )?;
-            install_package_managers(
-                &crate::package_managers::default_selection(),
-                dry_run,
-                distro,
-            )
+            install_package_managers(&manager_selection, dry_run, distro)
         }
         Command::Update { latest, profiles } => {
             let os = distro::read_os_release()?;
