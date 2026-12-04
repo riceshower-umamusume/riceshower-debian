@@ -106,6 +106,26 @@ fn output_ok(out: crate::process::CommandOutput, context: &str) -> Result<String
     Ok(out.stdout)
 }
 fn run(runner: &dyn Runner, program: &str, args: &[&str], context: &str) -> Result<String> {
+    if std::env::var_os("RICESHOWER_GUI_ASKPASS").is_some() {
+        if program == "sudo" {
+            let mut askpass_args = Vec::with_capacity(args.len() + 1);
+            if args.first() != Some(&"-A") {
+                askpass_args.push("-A");
+            }
+            askpass_args.extend_from_slice(args);
+            return output_ok(runner.run(program, &askpass_args)?, context);
+        }
+        if matches!(program, "sh" | "bash") {
+            if let Some(index) = args.iter().position(|arg| *arg == "-c") {
+                if let Some(script) = args.get(index + 1) {
+                    let wrapped = format!("sudo() {{ command sudo -A \"$@\"; }}\\n{script}");
+                    let mut wrapped_args = args.to_vec();
+                    wrapped_args[index + 1] = &wrapped;
+                    return output_ok(runner.run(program, &wrapped_args)?, context);
+                }
+            }
+        }
+    }
     output_ok(runner.run(program, args)?, context)
 }
 fn architecture(runner: &dyn Runner) -> Result<String> {
@@ -284,7 +304,8 @@ fn run_sudo(runner: &dyn Runner, args: &[&str], context: &str) -> Result<String>
 }
 
 fn apt_path_exists(runner: &dyn Runner, path: &str) -> Result<bool> {
-    let output = runner.run(
+    let output = run(
+        runner,
         "sudo",
         &[
             "--",
@@ -294,8 +315,9 @@ fn apt_path_exists(runner: &dyn Runner, path: &str) -> Result<bool> {
             "sh",
             path,
         ],
+        "checking existing APT configuration",
     )?;
-    Ok(output_ok(output, "checking existing APT configuration")?.trim() == "yes")
+    Ok(output.trim() == "yes")
 }
 
 fn remove_apt_backup(runner: &dyn Runner, backup: &AptSourceBackup) -> Result<()> {
