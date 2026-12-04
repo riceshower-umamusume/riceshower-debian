@@ -13,8 +13,28 @@ install_command = [
   "prefix=\"$HOME/.local/opt/noctalia-apps/llama-cpp\"; install -d \"$prefix\" \"$HOME/.local/bin\" \"$HOME/.local/share/llama.cpp/models\"; cmake --install \"{source}/build\" --prefix \"$prefix\"",
   "install -m 0644 \"{catalog}/../scripts/llama-env.sh\" \"$HOME/.local/bin/llama-env.sh\"",
   "for name in llama-cli llama-server; do test -x \"$HOME/.local/opt/noctalia-apps/llama-cpp/bin/$name\"; done",
-  "printf '%s\\n' '#!/bin/sh' 'set -eu' 'root=\"$HOME/.local/opt/noctalia-apps/llama-cpp\"' 'export LLAMA_CPP_HOME=\"$root\"' 'export LLAMA_CPP_MODELS=\"$' + '{LLAMA_CPP_MODELS:-$HOME/.local/share/llama.cpp/models}' + '\"' 'mkdir -p \"$LLAMA_CPP_MODELS\"' 'if [ -d \"$root/lib\" ]; then export LD_LIBRARY_PATH=\"$root/lib$' + '{LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}' + '\"; fi' 'exec \"$root/bin/llama-cli\" \"$@\"' > \"$HOME/.local/bin/llama-cli\"; chmod 0755 \"$HOME/.local/bin/llama-cli\"",
-  "printf '%s\\n' '#!/bin/sh' 'set -eu' 'root=\"$HOME/.local/opt/noctalia-apps/llama-cpp\"' 'export LLAMA_CPP_HOME=\"$root\"' 'export LLAMA_CPP_MODELS=\"$' + '{LLAMA_CPP_MODELS:-$HOME/.local/share/llama.cpp/models}' + '\"' 'mkdir -p \"$LLAMA_CPP_MODELS\"' 'if [ -d \"$root/lib\" ]; then export LD_LIBRARY_PATH=\"$root/lib$' + '{LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}' + '\"; fi' 'exec \"$root/bin/llama-server\" \"$@\"' > \"$HOME/.local/bin/llama-server\"; chmod 0755 \"$HOME/.local/bin/llama-server\""
+  '''cat > "$HOME/.local/bin/llama-cli" <<'EOF'
+#!/bin/sh
+set -eu
+root="$HOME/.local/opt/noctalia-apps/llama-cpp"
+export LLAMA_CPP_HOME="$root"
+export LLAMA_CPP_MODELS="${LLAMA_CPP_MODELS:-$HOME/.local/share/llama.cpp/models}"
+mkdir -p "$LLAMA_CPP_MODELS"
+if [ -d "$root/lib" ]; then export LD_LIBRARY_PATH="$root/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"; fi
+exec "$root/bin/llama-cli" "$@"
+EOF
+chmod 0755 "$HOME/.local/bin/llama-cli"''',
+  '''cat > "$HOME/.local/bin/llama-server" <<'EOF'
+#!/bin/sh
+set -eu
+root="$HOME/.local/opt/noctalia-apps/llama-cpp"
+export LLAMA_CPP_HOME="$root"
+export LLAMA_CPP_MODELS="${LLAMA_CPP_MODELS:-$HOME/.local/share/llama.cpp/models}"
+mkdir -p "$LLAMA_CPP_MODELS"
+if [ -d "$root/lib" ]; then export LD_LIBRARY_PATH="$root/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"; fi
+exec "$root/bin/llama-server" "$@"
+EOF
+chmod 0755 "$HOME/.local/bin/llama-server"'''
 ]
 verify_command = ["llama-cli", "--version"]
 notes = "Builds llama.cpp from a pinned upstream source commit for the local CPU with native CPU optimizations; CUDA and Vulkan are deliberately disabled in the baseline build so it works without a GPU SDK. Installs llama-cli and llama-server in ~/.local/bin, the runtime under ~/.local/opt/noctalia-apps/llama-cpp, and an empty model directory at ~/.local/share/llama.cpp/models. No model is downloaded and no server is started. Source ~/.local/bin/llama-env.sh to load LLAMA_CPP_HOME and LLAMA_CPP_MODELS into a shell."
