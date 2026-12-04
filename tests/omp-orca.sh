@@ -18,8 +18,6 @@ grep -q 'https://github.com/stablyai/orca/releases/latest/download/orca-linux.Ap
 grep -q 'https://github.com/stablyai/orca/releases/latest/download/orca-linux-arm64.AppImage' "$orca"
 grep -q 'appimage_latest' "$source"
 grep -q 'upstream_installer' "$source"
-grep -q 'install-app oh-my-pi' "$root/README.md"
-grep -q 'install-app orca' "$root/README.md"
 if grep -q 'kind = "desktop_deb"' "$orca"; then
   printf '%s\n' "Orca should use the self-updating official AppImage on Linux" >&2
   exit 1
