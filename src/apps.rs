@@ -38,6 +38,8 @@ pub struct AppManifest {
     #[serde(default)]
     pub install_command: Vec<String>,
     #[serde(default)]
+    pub post_install_command: Vec<String>,
+    #[serde(default)]
     pub cargo_package: Option<String>,
     #[serde(default)]
     pub cargo_bin: Option<String>,
@@ -1528,6 +1530,31 @@ fn install_source_at(
     }
     Ok(commit.into())
 }
+fn run_post_install_commands(
+    app: &AppManifest,
+    catalog_directory: &Path,
+    dry_run: bool,
+    runner: &dyn Runner,
+) -> Result<()> {
+    for recipe in &app.post_install_command {
+        let catalog = catalog_directory
+            .to_str()
+            .context("invalid app catalog path")?;
+        let script = recipe.replace("{catalog}", catalog);
+        if dry_run {
+            println!("dry-run: post-install recipe for {}: {script}", app.id);
+            continue;
+        }
+        run(
+            runner,
+            "sh",
+            &["-eu", "-c", &script],
+            "running application post-install recipe",
+        )?;
+    }
+    Ok(())
+}
+
 pub fn install(directory: &Path, id: &str, dry_run: bool, runner: &dyn Runner) -> Result<()> {
     let app = load(directory)?
         .into_iter()
@@ -1553,6 +1580,7 @@ pub fn install(directory: &Path, id: &str, dry_run: bool, runner: &dyn Runner) -
         )?,
         other => bail!("app '{}' uses unsupported kind '{other}'", app.id),
     };
+    run_post_install_commands(&app, directory, dry_run, runner)?;
     if !dry_run && app.kind != "npm_global" {
         verify_app_command(&app, runner)?;
     }
@@ -2451,6 +2479,7 @@ mod tests {
             prepare_command: Vec::new(),
             build_command: Vec::new(),
             install_command: Vec::new(),
+            post_install_command: Vec::new(),
             cargo_package: None,
             cargo_bin: None,
             flatpak_ref: None,
