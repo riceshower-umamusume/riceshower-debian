@@ -17,6 +17,9 @@ assert {"file", "ffmpeg", "7zip", "jq", "poppler-utils", "xdg-utils"} <= set(pro
 manifest = tomllib.loads((root / "manifest/tools/yazi.toml").read_text())
 assert manifest["repo"] == "https://github.com/sxyazi/yazi"
 assert manifest["build_system"] == "cargo"
+assert "linker" in manifest["build_tools"], "Yazi Rust builds require an explicit system linker tool"
+distro = tomllib.loads((root / "manifest/distros/debian-sid.toml").read_text())
+assert distro["package_map"]["linker"] == "binutils", "Debian Sid must map linker to binutils"
 assert manifest["required"] is True
 assert set(manifest["cargo_packages"]) == {"yazi-fm", "yazi-cli"}
 assert set(manifest["artifacts"]) == {"bin/yazi", "bin/ya"}
