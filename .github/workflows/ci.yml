@@ -29,7 +29,7 @@ jobs:
           ./target/release/riceshower --help >/dev/null
           ./target/release/riceshower list-components >/dev/null
           bash tests/gui-smoke.sh ./target/release/riceshower-gui target/gui-smoke
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: riceshower-gui-smoke
