@@ -89,7 +89,9 @@ fn desktop_polkit_runtime_is_installed_on_every_supported_debian_suite() {
         .as_array()
         .expect("Noctalia must declare runtime dependencies");
     assert!(
-        runtime.iter().any(|dependency| dependency.as_str() == Some("pkexec")),
+        runtime
+            .iter()
+            .any(|dependency| dependency.as_str() == Some("pkexec")),
         "the GUI invokes pkexec, so Noctalia must install the pkexec runtime"
     );
 
@@ -112,7 +114,9 @@ fn desktop_polkit_runtime_is_installed_on_every_supported_debian_suite() {
         .find(|line| line.contains("apt-cache show"))
         .expect("Debian CI must probe runtime package availability");
     assert!(
-        package_probe.split_whitespace().any(|package| package == "pkexec"),
+        package_probe
+            .split_whitespace()
+            .any(|package| package == "pkexec"),
         "Debian CI must verify pkexec is available in every supported suite"
     );
 }
