@@ -14,6 +14,31 @@ for path in sorted(directory.glob("*.toml")):
     app_id = app["id"]
     assert app_id not in seen, f"duplicate app id: {app_id}"
     seen.add(app_id)
+
+required_apps = {
+    "localsend",
+    "spotify",
+    "obs-studio",
+    "telegram",
+    "keepass",
+    "retroarch",
+    "vscode",
+}
+missing = required_apps - seen
+assert not missing, f"missing requested applications: {sorted(missing)}"
+
+keepass = tomllib.loads((directory / "keepass.toml").read_text(encoding="utf-8"))
+assert keepass["packages"] == ["keepass2"], "KeePass must be the original KeePass 2 package, not KeePassXC"
+
+retroarch = tomllib.loads((directory / "retroarch.toml").read_text(encoding="utf-8"))
+assert retroarch["kind"] == "apt", "RetroArch must use the Debian build so core downloader configuration can be applied"
+assert retroarch.get("post_install_command"), "RetroArch must configure writable core paths and enable the core downloader"
+assert any("menu_show_core_updater" in command for command in retroarch["post_install_command"]), "RetroArch core updater must be enabled"
+assert any("libretro_directory" in command for command in retroarch["post_install_command"]), "RetroArch cores must use a user-writable directory"
+
+for app_id in required_apps - {"keepass", "retroarch"}:
+    manifest = tomllib.loads((directory / f"{app_id}.toml").read_text(encoding="utf-8"))
+    assert manifest.get("verify_command"), f"{app_id} must declare an executable verification command"
     if app["kind"] == "source":
         assert re.fullmatch(r"[0-9a-f]{40}", app.get("git_commit", "")), f"{path.name}: source app must use a full commit SHA"
         assert app.get("source_url", "").startswith("https://"), f"{path.name}: source URL must use HTTPS"
