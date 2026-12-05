@@ -121,3 +121,12 @@ fn desktop_polkit_runtime_is_installed_on_every_supported_debian_suite() {
         "Debian CI must verify pkexec is available in every supported suite"
     );
 }
+
+#[test]
+fn ci_artifact_upload_uses_a_node24_compatible_action() {
+    let workflow = fs::read_to_string(root().join(".github/workflows/ci.yml")).unwrap();
+    assert!(
+        workflow.contains("actions/upload-artifact@v7"),
+        "CI must use the maintained Node.js 24 upload-artifact runtime"
+    );
+}
