@@ -36,7 +36,9 @@ missing = required_apps - seen
 assert not missing, f"missing requested applications: {sorted(missing)}"
 
 keepass = tomllib.loads((directory / "keepass.toml").read_text(encoding="utf-8"))
-assert keepass["packages"] == ["keepass2"], "KeePass must be the original KeePass 2 package, not KeePassXC"
+assert keepass["packages"] == ["mono-complete"], "KeePass must use the complete Mono runtime, not an unavailable Debian keepass2 package"
+assert keepass.get("post_install_command") and any("install-keepass.py" in command for command in keepass["post_install_command"]), "KeePass must install the official upstream portable release"
+assert "keepassxc" not in str(keepass).lower() and "keepass2" not in str(keepass.get("packages", [])).lower(), "KeePassXC must never be substituted for original KeePass"
 
 retroarch = tomllib.loads((directory / "retroarch.toml").read_text(encoding="utf-8"))
 assert retroarch["kind"] == "apt", "RetroArch must use the Debian build so core downloader configuration can be applied"
