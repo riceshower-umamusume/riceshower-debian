@@ -713,13 +713,24 @@ mod tests {
 
     #[test]
     fn build_environment_restores_system_linker_directories_after_custom_path_override() {
-        let environment = vec![("PATH".to_string(), "/opt/noctalia/deps/bin:/usr/bin:/bin".to_string())];
+        let environment = vec![(
+            "PATH".to_string(),
+            "/opt/noctalia/deps/bin:/usr/bin:/bin".to_string(),
+        )];
         let normalized = super::normalized_build_environment(&environment);
-        let path = normalized.iter().find(|(key, _)| key == "PATH").unwrap().1.clone();
+        let path = normalized
+            .iter()
+            .find(|(key, _)| key == "PATH")
+            .unwrap()
+            .1
+            .clone();
         let entries = std::env::split_paths(std::ffi::OsStr::new(&path)).collect::<Vec<_>>();
         assert!(entries.iter().any(|entry| entry == Path::new("/usr/sbin")));
         assert!(entries.iter().any(|entry| entry == Path::new("/usr/bin")));
-        assert_eq!(entries.first(), Some(&Path::new("/opt/noctalia/deps/bin").to_path_buf()));
+        assert_eq!(
+            entries.first(),
+            Some(&Path::new("/opt/noctalia/deps/bin").to_path_buf())
+        );
     }
 
     #[test]
@@ -730,9 +741,24 @@ mod tests {
             ("CXXFLAGS".to_string(), "-O3".to_string()),
         ];
         let normalized = super::normalized_build_environment(&environment);
-        let value = |key: &str| normalized.iter().find(|(name, _)| name == key).unwrap().1.as_str();
-        assert!(value("CFLAGS").split_whitespace().any(|flag| flag == "-B/usr/bin/"));
-        assert!(value("CXXFLAGS").split_whitespace().any(|flag| flag == "-B/usr/bin/"));
+        let value = |key: &str| {
+            normalized
+                .iter()
+                .find(|(name, _)| name == key)
+                .unwrap()
+                .1
+                .as_str()
+        };
+        assert!(
+            value("CFLAGS")
+                .split_whitespace()
+                .any(|flag| flag == "-B/usr/bin/")
+        );
+        assert!(
+            value("CXXFLAGS")
+                .split_whitespace()
+                .any(|flag| flag == "-B/usr/bin/")
+        );
         assert!(value("PATH").split(':').any(|entry| entry == "/usr/bin"));
     }
     #[test]
