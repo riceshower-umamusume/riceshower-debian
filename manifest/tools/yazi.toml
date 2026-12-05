@@ -3,6 +3,7 @@ name = "Yazi terminal file manager"
 repo = "https://github.com/sxyazi/yazi"
 ref = "8dd895c695a5950330c2623eb43debf323b60654"
 build_system = "cargo"
+build_tools = ["linker"]
 required = true
 cargo_packages = ["yazi-fm", "yazi-cli"]
 artifacts = ["bin/yazi", "bin/ya"]
