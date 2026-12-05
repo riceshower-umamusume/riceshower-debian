@@ -1745,17 +1745,21 @@ fn replace_staged_files_transactionally(files: &[(&Path, &Path)]) -> Result<()> 
 #[cfg(test)]
 mod tests {
     use super::*;
-#[test]
+
+    #[test]
     fn source_cache_lock_rejects_parallel_installs_and_releases_after_drop() {
         let home = tempfile::tempdir().unwrap();
         let first = lock_source_cache(home.path(), "lock-test").unwrap();
         let second = lock_source_cache(home.path(), "lock-test");
-        assert!(second.is_err(), "a second process must not mutate the same source checkout");
+        assert!(
+            second.is_err(),
+            "a second process must not mutate the same source checkout"
+        );
         drop(first);
         assert!(lock_source_cache(home.path(), "lock-test").is_ok());
     }
 
-        #[test]
+    #[test]
     fn manifest_rejects_unpinned_source_and_unverified_appimage() {
         let dir = tempfile::tempdir().unwrap();
         fs::write(
