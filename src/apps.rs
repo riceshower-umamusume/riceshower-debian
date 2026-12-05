@@ -203,6 +203,13 @@ pub fn load(directory: &Path) -> Result<Vec<AppManifest>> {
         {
             bail!("app '{}' has an empty preparation command", app.id);
         }
+        if app
+            .post_install_command
+            .iter()
+            .any(|part| part.trim().is_empty())
+        {
+            bail!("app '{}' has an empty post-install command", app.id);
+        }
         if let Some(key) = &app.apt_key_file {
             let key = Path::new(key);
             if key.is_absolute()
