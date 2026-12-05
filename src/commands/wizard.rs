@@ -722,6 +722,30 @@ mod tests {
     use super::*;
 
     #[test]
+    fn all_profile_is_mutually_exclusive_with_individual_profiles() {
+        let values = vec!["all".to_string(), "base".to_string(), "gaming".to_string()];
+        let mut selected = vec![true, false, false];
+
+        super::toggle_exclusive_selection(&mut selected, &values, 1, Some("all"));
+        assert_eq!(selected, vec![false, true, false]);
+
+        super::toggle_exclusive_selection(&mut selected, &values, 2, Some("all"));
+        assert_eq!(selected, vec![false, true, true]);
+
+        super::toggle_exclusive_selection(&mut selected, &values, 0, Some("all"));
+        assert_eq!(selected, vec![true, false, false]);
+    }
+
+    #[test]
+    fn select_all_profiles_means_the_all_preset_only() {
+        let values = vec!["all".to_string(), "base".to_string(), "gaming".to_string()];
+        assert_eq!(
+            super::exclusive_select_all(&values, Some("all")),
+            vec![true, false, false]
+        );
+    }
+
+    #[test]
     fn wizard_progress_represents_all_five_selection_steps() {
         assert_eq!(progress_label("1/5 · Components"), "[x----] STEP 1 OF 5");
         assert_eq!(progress_label("2/5 · Profiles"), "[xx---] STEP 2 OF 5");
