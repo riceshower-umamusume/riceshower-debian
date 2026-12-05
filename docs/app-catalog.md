@@ -283,12 +283,14 @@ to manage the deployment. Stopping it preserves the named data volume.
 
 The `llama-cpp` app builds the upstream llama.cpp source for the local CPU and
 installs `llama-cli` and `llama-server` wrappers under `~/.local/bin`.
-The baseline always builds the native CPU backend and also enables the
-vendor-neutral Vulkan backend using Debian's Vulkan loader headers, SPIR-V
-headers (`spirv-headers`), shader compiler (`glslc`), and Mesa runtime. This supports Vulkan-capable AMD, Intel, and NVIDIA drivers
-without assuming one GPU vendor; CPU inference remains available as a fallback.
-CUDA is deliberately left disabled because its toolkit is a large vendor-specific
-build dependency. The model directory is created at
+The build enables the native CPU backend and vendor-neutral Vulkan backend
+using Debian's Vulkan loader headers, SPIR-V headers (`spirv-headers`), shader
+compiler (`glslc`), and Mesa runtime. Unrelated examples and tool installs are
+disabled; RiceShower stages only the `llama-cli` and `llama-server` binaries
+plus the shared runtime libraries they need. This supports Vulkan-capable AMD,
+Intel, and NVIDIA drivers without assuming one GPU vendor; CPU inference remains
+available as a fallback. CUDA is deliberately left disabled because its toolkit
+is a large vendor-specific build dependency. The model directory is created at
 `~/.local/share/llama.cpp/models`, but no model is downloaded and no server
 is started. Place your GGUF model there and invoke, for example,
 `llama-cli -m "$LLAMA_CPP_MODELS/model.gguf"`. Use
