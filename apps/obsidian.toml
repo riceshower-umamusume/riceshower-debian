@@ -1,0 +1,8 @@
+id = "obsidian"
+name = "Obsidian"
+kind = "flatpak"
+repo = "https://obsidian.md/"
+flatpak_ref = "md.obsidian.Obsidian"
+flatpak_remote = "flathub"
+verify_command = ["flatpak", "info", "md.obsidian.Obsidian"]
+notes = "Official Obsidian desktop application distributed through Flathub. Vaults remain ordinary local files; Flatpak filesystem permissions can be adjusted for vault locations outside the default home access."
