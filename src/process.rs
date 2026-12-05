@@ -14,15 +14,27 @@ pub struct CommandOutput {
 }
 
 fn normalized_path() -> OsString {
-    let mut paths = std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
-        .collect::<Vec<_>>();
-    for directory in ["/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin"].into_iter().rev() {
+    let mut paths =
+        std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).collect::<Vec<_>>();
+    for directory in [
+        "/usr/local/sbin",
+        "/usr/local/bin",
+        "/usr/sbin",
+        "/usr/bin",
+        "/sbin",
+        "/bin",
+    ]
+    .into_iter()
+    .rev()
+    {
         let path = std::path::PathBuf::from(directory);
         if !paths.contains(&path) {
             paths.insert(0, path);
         }
     }
-    std::env::join_paths(paths).unwrap_or_else(|_| OsString::from("/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"))
+    std::env::join_paths(paths).unwrap_or_else(|_| {
+        OsString::from("/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")
+    })
 }
 
 pub trait Runner {
@@ -348,7 +360,9 @@ mod tests {
     #[test]
     fn normalized_path_includes_sbin() {
         let path = super::normalized_path();
-        assert!(std::env::split_paths(&path).any(|entry| entry == std::path::Path::new("/usr/sbin")));
+        assert!(
+            std::env::split_paths(&path).any(|entry| entry == std::path::Path::new("/usr/sbin"))
+        );
     }
 
     #[test]
