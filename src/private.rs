@@ -30,6 +30,30 @@ pub fn environment() -> Vec<(String, String)> {
     environment_with_fingerprint("")
 }
 
+fn build_path() -> String {
+    let mut paths = vec![Path::new(PREFIX).join("bin")];
+    if let Some(current) = env::var_os("PATH") {
+        paths.extend(env::split_paths(&current));
+    }
+    for directory in [
+        "/usr/local/sbin",
+        "/usr/local/bin",
+        "/usr/sbin",
+        "/usr/bin",
+        "/sbin",
+        "/bin",
+    ] {
+        let path = Path::new(directory).to_path_buf();
+        if !paths.contains(&path) {
+            paths.push(path);
+        }
+    }
+    env::join_paths(paths)
+        .unwrap_or_else(|_| std::ffi::OsString::from("/opt/noctalia/deps/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"))
+        .to_string_lossy()
+        .into_owned()
+}
+
 fn environment_with_fingerprint(fingerprint: &str) -> Vec<(String, String)> {
     let lib = format!("{PREFIX}/lib");
     let lib64 = format!("{PREFIX}/lib64");
@@ -42,10 +66,7 @@ fn environment_with_fingerprint(fingerprint: &str) -> Vec<(String, String)> {
     ]
     .join(":");
     let library_path = format!("{lib}:{lib64}:{lib_arch}");
-    let path = match env::var("PATH") {
-        Ok(current) if !current.is_empty() => format!("{PREFIX}/bin:{current}"),
-        _ => format!("{PREFIX}/bin"),
-    };
+    let path = build_path();
     let mut values = vec![
         ("PKG_CONFIG_PATH".to_string(), pkg_config),
         ("LD_LIBRARY_PATH".to_string(), library_path),
