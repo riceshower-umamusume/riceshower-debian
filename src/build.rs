@@ -534,6 +534,7 @@ fn append_environment_flag(environment: &mut Vec<(String, String)>, key: &str, f
         environment.push((key.to_string(), flag.to_string()));
     }
 }
+
 fn set_environment_default(environment: &mut Vec<(String, String)>, key: &str, value: &str) {
     if !environment.iter().any(|(name, _)| name == key) {
         environment.push((key.to_string(), value.to_string()));
@@ -598,8 +599,7 @@ fn run_program(
 ) -> Result<()> {
     let arguments: Vec<&str> = args.iter().map(String::as_str).collect();
     let normalized_env = normalized_build_environment(env);
-    let output =
-        runner.run_streaming_env(program, &arguments, &normalized_env, BUILD_TIMEOUT)?;
+    let output = runner.run_streaming_env(program, &arguments, &normalized_env, BUILD_TIMEOUT)?;
     if !output.success {
         let details = if output.stderr.trim().is_empty() {
             output.stdout.trim()
@@ -749,7 +749,10 @@ mod tests {
     #[test]
     fn build_environment_forces_gcc_to_search_system_linker_directory() {
         let environment = vec![
-            ("PATH".to_string(), "/opt/noctalia/deps/bin:/usr/bin:/bin".to_string()),
+            (
+                "PATH".to_string(),
+                "/opt/noctalia/deps/bin:/usr/bin:/bin".to_string(),
+            ),
             ("CFLAGS".to_string(), "-O2".to_string()),
             ("CXXFLAGS".to_string(), "-O3".to_string()),
         ];
@@ -762,18 +765,15 @@ mod tests {
                 .1
                 .as_str()
         };
-        assert!(
-            value("CFLAGS")
-                .split_whitespace()
-                .any(|flag| flag == "-B/usr/bin/")
-        );
-        assert!(
-            value("CXXFLAGS")
-                .split_whitespace()
-                .any(|flag| flag == "-B/usr/bin/")
-        );
+        assert!(value("CFLAGS")
+            .split_whitespace()
+            .any(|flag| flag == "-B/usr/bin/"));
+        assert!(value("CXXFLAGS")
+            .split_whitespace()
+            .any(|flag| flag == "-B/usr/bin/"));
         assert!(value("PATH").split(':').any(|entry| entry == "/usr/bin"));
     }
+
     #[test]
     fn cargo_build_environment_pins_gcc_linker_and_preserves_existing_rustflags() {
         let environment = vec![("RUSTFLAGS".to_string(), "-C opt-level=2".to_string())];
@@ -787,8 +787,11 @@ mod tests {
         assert!(rustflags.contains("-C opt-level=2"));
         assert!(rustflags.contains("-C linker=/usr/bin/gcc"));
         assert!(rustflags.contains("-C link-arg=-B/usr/bin/"));
-        assert!(normalized.iter().any(|(key, value)| key == "CC" && value == "/usr/bin/gcc"));
+        assert!(normalized
+            .iter()
+            .any(|(key, value)| key == "CC" && value == "/usr/bin/gcc"));
     }
+
     #[test]
     fn validates_multi_binary_cargo_workspace_declarations() {
         assert!(validate_cargo_packages(
