@@ -31,7 +31,7 @@ for path in sorted(directory.glob("*.toml")):
         ]:
             assert all(isinstance(command, str) and command.strip() for command in commands), f"{path.name}: {key} must contain non-empty shell commands"
 
-required_apps = {"localsend", "spotify", "obs-studio", "telegram", "keepass", "retroarch", "vscode"}
+required_apps = {"localsend", "spotify", "obs-studio", "telegram", "keepass", "retroarch", "vscode", "obsidian"}
 missing = required_apps - seen
 assert not missing, f"missing requested applications: {sorted(missing)}"
 
@@ -65,6 +65,7 @@ vscode = tomllib.loads((directory / "vscode.toml").read_text(encoding="utf-8"))
 assert vscode["kind"] == "apt" and vscode["packages"] == ["code"]
 assert vscode["apt_key_fingerprint"] == "BC528686B50D79E339D3721CEB3E94ADBE1229CF"
 
+assert tomllib.loads((directory / "obsidian.toml").read_text(encoding="utf-8"))["flatpak_ref"] == "md.obsidian.Obsidian"
 assert tomllib.loads((directory / "localsend.toml").read_text(encoding="utf-8"))["flatpak_ref"] == "org.localsend.localsend_app"
 assert tomllib.loads((directory / "telegram.toml").read_text(encoding="utf-8"))["flatpak_ref"] == "org.telegram.desktop"
 assert tomllib.loads((directory / "obs-studio.toml").read_text(encoding="utf-8"))["packages"] == ["obs-studio", "obs-plugins"]
