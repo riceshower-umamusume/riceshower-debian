@@ -107,7 +107,7 @@ jobs:
           dpkg --add-architecture i386
           apt-get update
           sh tests/profile-package-availability.sh "${{ matrix.manifest }}"
-      - run: apt-get update && apt-get install -y curl ca-certificates build-essential pkg-config git neovim libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libxcb1-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev libxfixes-dev libxext-dev libegl1-mesa-dev libudev-dev
+      - run: apt-get update && apt-get install -y curl ca-certificates build-essential binutils pkg-config git neovim libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libxcb1-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev libxfixes-dev libxext-dev libegl1-mesa-dev libudev-dev
       - run: sh tests/neovim-runtime.sh
       - run: apt-get install --simulate --no-install-recommends mono-complete libgdiplus obs-studio obs-plugins retroarch
       - run: apt-cache show crow-translate mono-complete libgdiplus obs-studio obs-plugins retroarch docker.io docker-compose pkexec libvulkan-dev spirv-headers glslc mesa-vulkan-drivers openssh-client systemd-zram-generator flatpak fuse3 libfuse2t64 nix-bin nix-setup-systemd nodejs npm neovim tree-sitter-cli kitty file ffmpeg 7zip jq poppler-utils xdg-utils libwayland-client0 libwayland-cursor0 libwayland-egl1 libgl1-mesa-dri libxkbcommon0 libxkbcommon-x11-0 libx11-6 libxcb1 libxrandr2 libxi6 libxcursor1 libxinerama1 libxfixes3 libxext6 libegl1 libgl1 >/dev/null
