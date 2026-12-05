@@ -196,8 +196,7 @@ mod environment_tests {
 
         assert!(value("PKG_CONFIG_PATH").contains(&format!("{library_dir}/pkgconfig")));
         assert!(value("LD_LIBRARY_PATH").contains(&library_dir));
-        let path =
-            std::env::split_paths(std::ffi::OsStr::new(value("PATH"))).collect::<Vec<_>>();
+        let path = std::env::split_paths(std::ffi::OsStr::new(value("PATH"))).collect::<Vec<_>>();
         assert!(
             path.iter()
                 .any(|entry| entry == std::path::Path::new("/usr/sbin")),
