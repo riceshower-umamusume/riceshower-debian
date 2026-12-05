@@ -762,6 +762,21 @@ mod tests {
         assert!(value("PATH").split(':').any(|entry| entry == "/usr/bin"));
     }
     #[test]
+    fn cargo_build_environment_pins_gcc_linker_and_preserves_existing_rustflags() {
+        let environment = vec![("RUSTFLAGS".to_string(), "-C opt-level=2".to_string())];
+        let normalized = super::cargo_build_environment(&environment);
+        let rustflags = normalized
+            .iter()
+            .find(|(key, _)| key == "RUSTFLAGS")
+            .unwrap()
+            .1
+            .clone();
+        assert!(rustflags.contains("-C opt-level=2"));
+        assert!(rustflags.contains("-C linker=/usr/bin/gcc"));
+        assert!(rustflags.contains("-C link-arg=-B/usr/bin/"));
+        assert!(normalized.iter().any(|(key, value)| key == "CC" && value == "/usr/bin/gcc"));
+    }
+    #[test]
     fn validates_multi_binary_cargo_workspace_declarations() {
         assert!(validate_cargo_packages(
             &["yazi-fm".to_string(), "yazi-cli".to_string()],
