@@ -22,6 +22,7 @@ for path in sorted(directory.glob("*.toml")):
         install = app.get("install_command", [])
         assert preparation or build, f"{path.name}: source app must define preparation or build commands"
         assert install, f"{path.name}: source app must define install commands"
+        assert not any("apt-get install" in command for command in build), f"{path.name}: host package setup must live in prepare_command, not the cached build"
         for key, commands in [("prepare_command", preparation), ("build_command", build), ("install_command", install)]:
             assert all(isinstance(command, str) and command.strip() for command in commands), f"{path.name}: {key} must contain non-empty shell commands"
 PY
