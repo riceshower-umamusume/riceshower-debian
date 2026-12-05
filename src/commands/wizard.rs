@@ -360,9 +360,12 @@ fn multi_select_with_exclusive(
             Key::Up => cursor = cursor.saturating_sub(1),
             Key::Down => cursor = (cursor + 1).min(choices.len() - 1),
             Key::Space => {
-                let values = choices.iter().map(|choice| choice.value.clone()).collect::<Vec<_>>();
+                let values = choices
+                    .iter()
+                    .map(|choice| choice.value.clone())
+                    .collect::<Vec<_>>();
                 toggle_exclusive_selection(&mut selected, &values, cursor, exclusive_value);
-            },
+            }
             Key::Enter => {
                 return Ok(Some(
                     selected
