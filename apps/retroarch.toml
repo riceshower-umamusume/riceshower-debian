@@ -1,0 +1,8 @@
+id = "retroarch"
+name = "RetroArch"
+kind = "apt"
+repo = "https://www.retroarch.com/"
+packages = ["retroarch"]
+post_install_command = ["python3 {catalog}/../scripts/enable-retroarch-core-downloads.py"]
+verify_command = ["retroarch", "--version"]
+notes = "Debian RetroArch with a post-install configuration that enables the Online Updater and Core Downloader and moves core binaries and metadata into writable per-user directories. Core downloads are initiated by the user inside RetroArch; core and BIOS licensing varies by system."
