@@ -426,7 +426,16 @@ fn executable_on_path(name: &str) -> bool {
     let Some(path) = env::var_os("PATH") else {
         return false;
     };
-    env::split_paths(&path).any(|directory| is_executable(&directory.join(name)))
+    env::split_paths(&path)
+        .chain([
+            Path::new("/usr/local/sbin").to_path_buf(),
+            Path::new("/usr/local/bin").to_path_buf(),
+            Path::new("/usr/sbin").to_path_buf(),
+            Path::new("/usr/bin").to_path_buf(),
+            Path::new("/sbin").to_path_buf(),
+            Path::new("/bin").to_path_buf(),
+        ])
+        .any(|directory| is_executable(&directory.join(name)))
 }
 
 fn is_executable(path: &Path) -> bool {
