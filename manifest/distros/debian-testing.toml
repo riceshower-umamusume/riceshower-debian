@@ -9,7 +9,7 @@ tier = 1
 notes = "Testing 14/forky; uses Debian system libraries."
 
 [package_map]
-linker = "binutils"
+ld = "binutils"
 greetd = "greetd"
 dbus = "dbus"
 pipewire = "pipewire"
