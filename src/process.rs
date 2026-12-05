@@ -123,6 +123,7 @@ impl Runner for SystemRunner {
 
     fn run_with_stdin(&self, program: &str, args: &[&str], input: &str) -> Result<CommandOutput> {
         let mut child = Command::new(program)
+            .env("PATH", normalized_path())
             .args(args)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
