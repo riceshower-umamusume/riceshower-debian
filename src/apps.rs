@@ -1871,7 +1871,7 @@ mod tests {
         let source_url = "https://github.com/example/cache-test.git";
         let commit = "0123456789abcdef0123456789abcdef01234567";
         let app_text = format!(
-            "id='cache-test'\nname='Cache test'\nkind='source'\nsource_url='{source_url}'\ngit_commit='{commit}'\nbuild_command=['build-step']\ninstall_command=['install-step']\n"
+            "id='cache-test'\nname='Cache test'\nkind='source'\nsource_url='{source_url}'\ngit_commit='{commit}'\nprepare_command=['prepare-step']\nbuild_command=['build-step']\ninstall_command=['install-step']\n"
         );
         let mut app: AppManifest = toml::from_str(&app_text).unwrap();
         let home = std::env::temp_dir().join(format!(
@@ -1897,6 +1897,7 @@ mod tests {
             &Path::new(env!("CARGO_MANIFEST_DIR")).join("apps"),
         )
         .unwrap();
+        assert!(saw_recipe(&runner.calls.borrow(), "prepare-step"));
         assert!(saw_recipe(&runner.calls.borrow(), "build-step"));
         assert!(saw_recipe(&runner.calls.borrow(), "install-step"));
 
@@ -1909,6 +1910,7 @@ mod tests {
             &Path::new(env!("CARGO_MANIFEST_DIR")).join("apps"),
         )
         .unwrap();
+        assert!(saw_recipe(&runner.calls.borrow(), "prepare-step"));
         assert!(!saw_recipe(&runner.calls.borrow(), "build-step"));
         assert!(saw_recipe(&runner.calls.borrow(), "install-step"));
 
@@ -1922,6 +1924,7 @@ mod tests {
             &Path::new(env!("CARGO_MANIFEST_DIR")).join("apps"),
         )
         .unwrap();
+        assert!(saw_recipe(&runner.calls.borrow(), "prepare-step"));
         assert!(saw_recipe(&runner.calls.borrow(), "build-step-v2"));
         assert!(saw_recipe(&runner.calls.borrow(), "install-step"));
         fs::remove_dir_all(home).unwrap();
