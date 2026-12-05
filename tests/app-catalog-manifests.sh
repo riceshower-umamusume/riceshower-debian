@@ -36,6 +36,18 @@ assert retroarch.get("post_install_command"), "RetroArch must configure writable
 assert any("menu_show_core_updater" in command for command in retroarch["post_install_command"]), "RetroArch core updater must be enabled"
 assert any("libretro_directory" in command for command in retroarch["post_install_command"]), "RetroArch cores must use a user-writable directory"
 
+spotify = tomllib.loads((directory / "spotify.toml").read_text(encoding="utf-8"))
+assert spotify["kind"] == "apt" and spotify["packages_by_arch"]["amd64"] == ["spotify-client"]
+assert spotify["apt_key_fingerprint"] == "E1096BCBFF6D418796DE78515384CE82BA52C83A"
+
+vscode = tomllib.loads((directory / "vscode.toml").read_text(encoding="utf-8"))
+assert vscode["kind"] == "apt" and vscode["packages"] == ["code"]
+assert vscode["apt_key_fingerprint"] == "BC528686B50D79E339D3721CEB3E94ADBE1229CF"
+
+assert tomllib.loads((directory / "localsend.toml").read_text(encoding="utf-8"))["flatpak_ref"] == "org.localsend.localsend_app"
+assert tomllib.loads((directory / "telegram.toml").read_text(encoding="utf-8"))["flatpak_ref"] == "org.telegram.desktop"
+assert tomllib.loads((directory / "obs-studio.toml").read_text(encoding="utf-8"))["packages"] == ["obs-studio", "obs-plugins"]
+
 for app_id in required_apps - {"keepass", "retroarch"}:
     manifest = tomllib.loads((directory / f"{app_id}.toml").read_text(encoding="utf-8"))
     assert manifest.get("verify_command"), f"{app_id} must declare an executable verification command"
