@@ -535,6 +535,21 @@ fn append_environment_flag(environment: &mut Vec<(String, String)>, key: &str, f
     }
 }
 
+fn append_environment_tokens(environment: &mut Vec<(String, String)>, key: &str, value: &str) {
+    let tokens = value.split_whitespace().collect::<Vec<_>>();
+    if let Some((_, current)) = environment.iter_mut().find(|(name, _)| name == key) {
+        let existing = current.split_whitespace().collect::<Vec<_>>();
+        if !tokens.iter().all(|token| existing.contains(token)) {
+            if !current.is_empty() {
+                current.push(' ');
+            }
+            current.push_str(value);
+        }
+    } else {
+        environment.push((key.to_string(), value.to_string()));
+    }
+}
+
 fn set_environment_default(environment: &mut Vec<(String, String)>, key: &str, value: &str) {
     if !environment.iter().any(|(name, _)| name == key) {
         environment.push((key.to_string(), value.to_string()));
@@ -545,8 +560,8 @@ fn cargo_build_environment(env: &[(String, String)]) -> Vec<(String, String)> {
     let mut environment = normalized_build_environment(env);
     set_environment_default(&mut environment, "CC", "/usr/bin/gcc");
     set_environment_default(&mut environment, "CXX", "/usr/bin/g++");
-    append_environment_flag(&mut environment, "RUSTFLAGS", "-C linker=/usr/bin/gcc");
-    append_environment_flag(&mut environment, "RUSTFLAGS", "-C link-arg=-B/usr/bin/");
+    append_environment_tokens(&mut environment, "RUSTFLAGS", "-C linker=/usr/bin/gcc");
+    append_environment_tokens(&mut environment, "RUSTFLAGS", "-C link-arg=-B/usr/bin/");
     environment
 }
 
