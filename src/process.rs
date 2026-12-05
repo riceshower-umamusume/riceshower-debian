@@ -1,5 +1,6 @@
 use anyhow::{Context, Result};
 use std::io::{Read, Write};
+use std::ffi::OsString;
 use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -10,6 +11,18 @@ pub struct CommandOutput {
     pub code: Option<i32>,
     pub stdout: String,
     pub stderr: String,
+}
+
+fn normalized_path() -> OsString {
+    let mut paths = std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
+        .collect::<Vec<_>>();
+    for directory in ["/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin"].into_iter().rev() {
+        let path = std::path::PathBuf::from(directory);
+        if !paths.contains(&path) {
+            paths.insert(0, path);
+        }
+    }
+    std::env::join_paths(paths).unwrap_or_else(|_| OsString::from("/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"))
 }
 
 pub trait Runner {
@@ -23,6 +36,7 @@ pub trait Runner {
     ) -> Result<CommandOutput> {
         let mut command = Command::new(program);
         command
+            .env("PATH", normalized_path())
             .args(args)
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
@@ -100,6 +114,7 @@ pub struct SystemRunner;
 impl Runner for SystemRunner {
     fn run(&self, program: &str, args: &[&str]) -> Result<CommandOutput> {
         let output = Command::new(program)
+            .env("PATH", normalized_path())
             .args(args)
             .output()
             .with_context(|| format!("starting {program}"))?;
@@ -152,6 +167,7 @@ impl Runner for SystemRunner {
     ) -> Result<CommandOutput> {
         let mut command = Command::new(program);
         command
+            .env("PATH", normalized_path())
             .args(args)
             .envs(env.iter().map(|(key, value)| (key, value)))
             .stdout(Stdio::inherit())
@@ -327,6 +343,12 @@ mod tests {
     use std::sync::mpsc;
     use std::thread;
     use std::time::Duration;
+
+    #[test]
+    fn normalized_path_includes_sbin() {
+        let path = super::normalized_path();
+        assert!(std::env::split_paths(&path).any(|entry| entry == std::path::Path::new("/usr/sbin")));
+    }
 
     #[test]
     fn stdin_runner_drains_child_output_while_writing_large_input() {
