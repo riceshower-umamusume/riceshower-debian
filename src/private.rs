@@ -152,6 +152,11 @@ mod environment_tests {
 
         assert!(value("PKG_CONFIG_PATH").contains(&format!("{library_dir}/pkgconfig")));
         assert!(value("LD_LIBRARY_PATH").contains(&library_dir));
+        let path = std::env::split_paths(std::ffi::OsStr::new(value("PATH"))).collect::<Vec<_>>();
+        assert!(path.iter().any(|entry| entry == std::path::Path::new("/usr/sbin")),
+            "private build PATH must retain /usr/sbin so GCC collect2 can locate ld");
+        assert!(path.iter().any(|entry| entry == std::path::Path::new("/usr/bin")),
+            "private build PATH must retain /usr/bin");
         assert!(value("LDFLAGS").contains(&format!("-Wl,-rpath,{library_dir}")));
     }
 }
