@@ -4,8 +4,10 @@ kind = "source"
 repo = "https://github.com/ggml-org/llama.cpp"
 source_url = "https://github.com/ggml-org/llama.cpp.git"
 git_commit = "a274a3948fa5c917d54a3f28fe8af74bca513688"
-build_command = [
+prepare_command = [
   "sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential cmake git ccache libcurl4-openssl-dev libvulkan-dev spirv-headers glslc mesa-vulkan-drivers",
+]
+build_command = [
   "cmake -S \"{source}\" -B \"{source}/build\" -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=ON -DGGML_CUDA=OFF -DGGML_VULKAN=ON -DLLAMA_BUILD_SERVER=ON -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_TOOLS_INSTALL=OFF",
   "cmake --build \"{source}/build\" --config Release --parallel \"$(nproc)\" --target llama-cli llama-server"
 ]

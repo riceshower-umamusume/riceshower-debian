@@ -4,8 +4,10 @@ kind = "source"
 repo = "https://github.com/LotusInputMethod/fcitx5-lotus"
 source_url = "https://github.com/LotusInputMethod/fcitx5-lotus.git"
 git_commit = "e87b261c66b66d8241d26fe310a3708db1c68605"
-build_command = [
+prepare_command = [
   '''sudo apt-get update && sudo apt-get install -y --no-install-recommends acl build-essential cmake dbus-daemon extra-cmake-modules fcitx5 fcitx5-modules-dev gettext hicolor-icon-theme libdbus-1-dev libevdev-dev libfcitx5config-dev libfcitx5core-dev libfcitx5utils-dev libgl-dev libinput-dev libnotify-dev libqt6opengl6-dev libudev-dev libwayland-bin libwayland-dev libxcb-xtest0-dev libxcb1-dev ninja-build pkg-config qt6-base-dev qt6-declarative-dev qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-dialogs qml6-module-qtquick-layouts qml6-module-qtquick-templates qml6-module-qtquick-window qml6-module-qtqml qml6-module-qtqml-models qml6-module-qtqml-workerscript libqt6svg6 xauth xvfb''',
+]
+build_command = [
   '''cd "{source}" && cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local -DCMAKE_INSTALL_LIBDIR=lib -DFCITX_INSTALL_USE_FCITX_SYS_PATHS=OFF -DBUILD_TESTING=ON -DBUILD_UINPUT=ON -DBUILD_QML_SETTING=ON -DLOTUS_FCITX5_EXECUTABLE=/usr/bin/fcitx5 -DLOTUS_SERVER_EXECUTABLE=/usr/local/bin/fcitx5-lotus-server -DLOTUS_SETFACL_EXECUTABLE=/usr/bin/setfacl''',
   '''cd "{source}" && cmake --build build --parallel "$(nproc)"''',
   '''cd "{source}" && xvfb-run -a dbus-run-session -- ctest --test-dir build --output-on-failure'''

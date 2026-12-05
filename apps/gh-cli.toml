@@ -4,8 +4,10 @@ kind = "source"
 repo = "https://github.com/cli/cli"
 source_url = "https://github.com/cli/cli.git"
 git_commit = "529111a21612ff1e29dc45e567a157df24e0e243"
-build_command = [
+prepare_command = [
   '''sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential ca-certificates golang-go make''',
+]
+build_command = [
   '''cd "{source}" && GOTOOLCHAIN=auto go mod download''',
   '''cd "{source}" && GOTOOLCHAIN=auto go test ./...''',
   '''cd "{source}" && GOTOOLCHAIN=auto GH_VERSION=2.106.0 make bin/gh manpages completions'''

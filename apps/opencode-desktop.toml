@@ -4,8 +4,10 @@ kind = "source"
 repo = "https://github.com/anomalyco/opencode"
 source_url = "https://github.com/anomalyco/opencode.git"
 git_commit = "6a441e6934d2f124e65394fa489f5650b2223859"
-build_command = [
+prepare_command = [
   '''sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential ca-certificates curl dpkg-dev fakeroot libsecret-1-dev python3 unzip''',
+]
+build_command = [
   '''export BUN_INSTALL="$HOME/.bun"; export PATH="$BUN_INSTALL/bin:$PATH"; curl -fsSL https://bun.com/install | bash -s "bun-v1.4.4"; test "$(bun --version)" = "1.4.4"''',
   '''export PATH="$HOME/.bun/bin:$PATH"; cd "{source}" && bun install --frozen-lockfile''',
   '''export PATH="$HOME/.bun/bin:$PATH"; cd "{source}"; case "$(dpkg --print-architecture)" in amd64) bun run --cwd packages/cli build --single --baseline ;; arm64) bun run --cwd packages/cli build --single ;; *) printf 'Unsupported architecture: %s\n' "$(dpkg --print-architecture)" >&2; exit 1 ;; esac''',

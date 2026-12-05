@@ -32,6 +32,8 @@ pub struct AppManifest {
     #[serde(default)]
     pub git_commit: Option<String>,
     #[serde(default)]
+    pub prepare_command: Vec<String>,
+    #[serde(default)]
     pub build_command: Vec<String>,
     #[serde(default)]
     pub install_command: Vec<String>,
@@ -189,6 +191,12 @@ pub fn load(directory: &Path) -> Result<Vec<AppManifest>> {
         if app.verify_command.iter().any(|part| part.trim().is_empty()) {
             bail!(
                 "app '{}' has an empty verification command argument",
+                app.id
+            );
+        }
+        if app.prepare_command.iter().any(|part| part.trim().is_empty()) {
+            bail!(
+                "app '{}' has an empty preparation command",
                 app.id
             );
         }
@@ -1282,6 +1290,12 @@ fn source_build_fingerprint(app: &AppManifest, url: &str, commit: &str) -> Strin
     digest.update(url.as_bytes());
     digest.update([0]);
     digest.update(commit.as_bytes());
+    for recipe in &app.prepare_command {
+        digest.update([0]);
+        digest.update(b"prepare");
+        digest.update([0]);
+        digest.update(recipe.as_bytes());
+    }
     for recipe in &app.build_command {
         digest.update([0]);
         digest.update(recipe.as_bytes());
@@ -1317,7 +1331,7 @@ fn install_source_at(
     let root = home.join(".cache/noctalia-setup/apps").join(&app.id);
     if dry_run {
         println!(
-            "dry-run: git clone --filter=blob:none --depth=1 {url}; checkout {commit}; reuse build cache when commit and recipe fingerprint match; execute install recipes"
+            "dry-run: git clone --filter=blob:none --depth=1 {url}; checkout {commit}; execute preparation recipes; reuse build cache when commit and recipe fingerprint match; execute install recipes"
         );
         return Ok(commit.into());
     }
@@ -1420,6 +1434,21 @@ fn install_source_at(
             "source checkout mismatch: expected {commit}, got {}",
             actual.trim()
         );
+    }
+
+    for recipe in &app.prepare_command {
+        let script = recipe.replace("{source}", root.to_str().unwrap()).replace(
+            "{catalog}",
+            catalog_directory
+                .to_str()
+                .context("invalid app catalog path")?,
+        );
+        run(
+            runner,
+            "sh",
+            &["-eu", "-c", &script],
+            "running source preparation recipe",
+        )?;
     }
 
     let fingerprint = source_build_fingerprint(app, url, commit);
@@ -1927,7 +1956,76 @@ mod tests {
         assert!(saw_recipe(&runner.calls.borrow(), "prepare-step"));
         assert!(saw_recipe(&runner.calls.borrow(), "build-step-v2"));
         assert!(saw_recipe(&runner.calls.borrow(), "install-step"));
+
+        app.prepare_command = vec!["prepare-step-v2".into()];
+        runner.calls.borrow_mut().clear();
+        install_source_at(
+            &app,
+            false,
+            &runner,
+            &home,
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("apps"),
+        )
+        .unwrap();
+        assert!(saw_recipe(&runner.calls.borrow(), "prepare-step-v2"));
+        assert!(saw_recipe(&runner.calls.borrow(), "build-step-v2"));
+        assert!(saw_recipe(&runner.calls.borrow(), "install-step"));
         fs::remove_dir_all(home).unwrap();
+    }
+
+
+    #[test]
+    fn cached_source_apps_reconcile_host_prerequisites_before_building() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps");
+        let apps = load(&root).unwrap();
+        for id in [
+            "fcitx5-lotus",
+            "gh-cli",
+            "llama-cpp",
+            "luna-translator",
+            "neohtop",
+            "opencode-desktop",
+        ] {
+            let app = apps.iter().find(|app| app.id == id).unwrap();
+            assert!(
+                app.prepare_command
+                    .iter()
+                    .any(|command| command.contains("apt-get install")),
+                "source app '{id}' must reconcile host packages on every install"
+            );
+            assert!(
+                !app.build_command
+                    .iter()
+                    .any(|command| command.contains("apt-get install")),
+                "source app '{id}' must not hide host package setup inside the cached build"
+            );
+        }
+        let luna = apps.iter().find(|app| app.id == "luna-translator").unwrap();
+        assert!(
+            luna.prepare_command
+                .iter()
+                .any(|command| command.contains("systemctl enable --now docker")),
+            "Luna must ensure Docker is running even when its build is cached"
+        );
+        let harness = apps.iter().find(|app| app.id == "harness2").unwrap();
+        assert!(
+            harness
+                .prepare_command
+                .iter()
+                .any(|command| command.contains("uv python install 3.12")),
+            "Harness² must ensure its uv-managed Python exists before reinstalling the CLI"
+        );
+        let deepseek = apps
+            .iter()
+            .find(|app| app.id == "deepseek-harness-desktop")
+            .unwrap();
+        assert!(
+            deepseek
+                .prepare_command
+                .iter()
+                .any(|command| command.contains("Node.js ^24.22.3")),
+            "DeepSeek Harness must check its Node runtime even on a cached source build"
+        );
     }
 
     #[test]
@@ -2307,6 +2405,7 @@ mod tests {
             source_url: None,
             git_ref: None,
             git_commit: None,
+            prepare_command: Vec::new(),
             build_command: Vec::new(),
             install_command: Vec::new(),
             cargo_package: None,
