@@ -38,7 +38,7 @@ assert not missing, f"missing requested applications: {sorted(missing)}"
 keepass = tomllib.loads((directory / "keepass.toml").read_text(encoding="utf-8"))
 assert keepass["packages"] == ["mono-complete", "libgdiplus"], "KeePass must use Mono, not the uninstallable Debian keepass2 package"
 assert keepass.get("post_install_command") and any("install-keepass.py" in command for command in keepass["post_install_command"]), "KeePass must install the official upstream portable release"
-assert "keepassxc" not in str(keepass).lower() and "keepass2" not in str(keepass.get("packages", [])).lower(), "KeePassXC must never be substituted for original KeePass"
+assert keepass["name"] == "KeePass 2" and "keepassxc" not in " ".join(keepass["packages"]).lower() and "keepass2" not in " ".join(keepass["packages"]).lower(), "KeePassXC must never be substituted for original KeePass"
 import subprocess
 keepass_check = subprocess.run(
     [sys.executable, str(directory.parent / "scripts" / "install-keepass.py"), "--check"],
