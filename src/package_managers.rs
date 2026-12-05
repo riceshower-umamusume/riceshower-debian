@@ -617,7 +617,7 @@ mod tests {
         impl Runner for MockRunner {
             fn run(&self, program: &str, args: &[&str]) -> Result<CommandOutput> {
                 let (success, stdout) = match program {
-                    "swapon" => (true, self.swaps.to_string()),
+                    "/usr/sbin/swapon" => (true, self.swaps.to_string()),
                     "dpkg-query" => {
                         let package = args.last().copied().unwrap_or_default();
                         (
