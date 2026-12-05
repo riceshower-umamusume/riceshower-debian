@@ -63,5 +63,8 @@ wizard = (root / "src" / "commands" / "wizard.rs").read_text()
 assert 'choice.value == "llama-cpp"' in wizard
 PY
 grep -q 'translator-llama.sh' "$root/.github/workflows/ci.yml"
-grep -q 'crow-translate docker.io docker-compose' "$root/.github/workflows/ci.yml"
+grep -q 'apt-cache show' "$root/.github/workflows/ci.yml"
+grep -q 'crow-translate' "$root/.github/workflows/ci.yml"
+grep -q 'docker.io' "$root/.github/workflows/ci.yml"
+grep -q 'docker-compose' "$root/.github/workflows/ci.yml"
 printf '%s\\n' 'Crow Translate, Luna Translator, and llama.cpp integration contracts passed'
