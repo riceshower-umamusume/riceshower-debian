@@ -194,11 +194,12 @@ pub fn load(directory: &Path) -> Result<Vec<AppManifest>> {
                 app.id
             );
         }
-        if app.prepare_command.iter().any(|part| part.trim().is_empty()) {
-            bail!(
-                "app '{}' has an empty preparation command",
-                app.id
-            );
+        if app
+            .prepare_command
+            .iter()
+            .any(|part| part.trim().is_empty())
+        {
+            bail!("app '{}' has an empty preparation command", app.id);
         }
         if let Some(key) = &app.apt_key_file {
             let key = Path::new(key);
@@ -1972,7 +1973,6 @@ mod tests {
         assert!(saw_recipe(&runner.calls.borrow(), "install-step"));
         fs::remove_dir_all(home).unwrap();
     }
-
 
     #[test]
     fn cached_source_apps_reconcile_host_prerequisites_before_building() {
