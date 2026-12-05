@@ -17,6 +17,12 @@ for path in sorted(directory.glob("*.toml")):
     if app["kind"] == "source":
         assert re.fullmatch(r"[0-9a-f]{40}", app.get("git_commit", "")), f"{path.name}: source app must use a full commit SHA"
         assert app.get("source_url", "").startswith("https://"), f"{path.name}: source URL must use HTTPS"
-        assert app.get("build_command"), f"{path.name}: source app must define build commands"
+        preparation = app.get("prepare_command", [])
+        build = app.get("build_command", [])
+        install = app.get("install_command", [])
+        assert preparation or build, f"{path.name}: source app must define preparation or build commands"
+        assert install, f"{path.name}: source app must define install commands"
+        for key, commands in [("prepare_command", preparation), ("build_command", build), ("install_command", install)]:
+            assert all(isinstance(command, str) and command.strip() for command in commands), f"{path.name}: {key} must contain non-empty shell commands"
 PY
 printf '%s\\n' 'App catalog TOML and source pin checks passed'
