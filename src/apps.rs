@@ -1304,6 +1304,38 @@ fn source_build_fingerprint(app: &AppManifest, url: &str, commit: &str) -> Strin
     format!("{:x}", digest.finalize())
 }
 
+fn lock_source_cache(home: &Path, app_id: &str) -> Result<fs::File> {
+    validate_id(app_id)?;
+    let lock_directory = home.join(".cache/noctalia-setup/locks");
+    fs::create_dir_all(&lock_directory)?;
+    let lock_path = lock_directory.join(format!("{app_id}.lock"));
+    let lock = fs::OpenOptions::new()
+        .create(true)
+        .read(true)
+        .write(true)
+        .open(&lock_path)
+        .with_context(|| format!("opening source cache lock {}", lock_path.display()))?;
+    use std::os::fd::AsRawFd;
+    let result = unsafe {
+        libc::flock(
+            lock.as_raw_fd(),
+            libc::LOCK_EX | libc::LOCK_NB,
+        )
+    };
+    if result != 0 {
+        let error = std::io::Error::last_os_error();
+        if error.kind() == std::io::ErrorKind::WouldBlock {
+            bail!(
+                "another RiceShower process is already installing or updating app '{app_id}'; retry after it finishes"
+            );
+        }
+        return Err(error).with_context(|| {
+            format!("locking source cache for app '{app_id}'")
+        });
+    }
+    Ok(lock)
+}
+
 fn install_source(
     app: &AppManifest,
     catalog_directory: &Path,
@@ -1330,12 +1362,14 @@ fn install_source_at(
         .as_deref()
         .context("source app requires git_commit pin")?;
     let root = home.join(".cache/noctalia-setup/apps").join(&app.id);
+    let root_text = root.to_str().context("invalid source cache path (non-UTF-8)")?;
     if dry_run {
         println!(
             "dry-run: git clone --filter=blob:none --depth=1 {url}; checkout {commit}; execute preparation recipes; reuse build cache when commit and recipe fingerprint match; execute install recipes"
         );
         return Ok(commit.into());
     }
+    let _source_lock = lock_source_cache(home, &app.id)?;
     if let Some(parent) = root.parent() {
         fs::create_dir_all(parent)?;
     }
@@ -1346,7 +1380,6 @@ fn install_source_at(
                 root.display()
             );
         }
-        let root_text = root.to_str().context("invalid source path")?;
         let remote = run(
             runner,
             "git",
@@ -1413,14 +1446,14 @@ fn install_source_at(
                 "1",
                 "--no-checkout",
                 url,
-                root.to_str().context("invalid source path")?,
+                root_text,
             ],
             "cloning source app",
         )?;
         run(
             runner,
             "git",
-            &["-C", root.to_str().unwrap(), "checkout", "--detach", commit],
+            &["-C", root_text, "checkout", "--detach", commit],
             "checking out pinned source commit",
         )?;
     }
