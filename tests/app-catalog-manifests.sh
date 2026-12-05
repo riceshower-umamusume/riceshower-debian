@@ -51,8 +51,11 @@ assert "49b008e4ca9e9db9cb22e1173ec0f7676235b5309d7b47213cf81010cd1bbeed" in kee
 retroarch = tomllib.loads((directory / "retroarch.toml").read_text(encoding="utf-8"))
 assert retroarch["kind"] == "apt", "RetroArch must use the Debian build so core downloader configuration can be applied"
 assert retroarch.get("post_install_command"), "RetroArch must configure writable core paths and enable the core downloader"
-assert any("menu_show_core_updater" in command for command in retroarch["post_install_command"]), "RetroArch core updater must be enabled"
-assert any("libretro_directory" in command for command in retroarch["post_install_command"]), "RetroArch cores must use a user-writable directory"
+assert any("enable-retroarch-core-downloads.py" in command for command in retroarch["post_install_command"]), "RetroArch configuration helper must run after install"
+retroarch_helper = (directory.parent / "scripts" / "enable-retroarch-core-downloads.py").read_text(encoding="utf-8")
+assert '"menu_show_core_updater": "true"' in retroarch_helper, "RetroArch core updater must be enabled"
+assert '"menu_show_online_updater": "true"' in retroarch_helper, "RetroArch Online Updater must be enabled"
+assert '"libretro_directory": str(cores_dir)' in retroarch_helper, "RetroArch cores must use a user-writable directory"
 
 spotify = tomllib.loads((directory / "spotify.toml").read_text(encoding="utf-8"))
 assert spotify["kind"] == "apt" and spotify["packages_by_arch"]["amd64"] == ["spotify-client"]
