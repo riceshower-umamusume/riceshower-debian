@@ -288,11 +288,11 @@ pub fn load(directory: &Path) -> Result<Vec<AppManifest>> {
                     .git_commit
                     .as_deref()
                     .is_none_or(|s| s.len() != 40 || !s.bytes().all(|b| b.is_ascii_hexdigit()))
-                || app.build_command.is_empty()
+                || (app.prepare_command.is_empty() && app.build_command.is_empty())
                 || app.install_command.is_empty())
         {
             bail!(
-                "source app '{}' requires source_url and a full 40-character git_commit pin",
+                "source app '{}' requires source_url, a full 40-character git_commit pin, preparation or build commands, and install commands",
                 app.id
             );
         }
