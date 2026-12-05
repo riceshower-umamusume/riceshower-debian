@@ -300,3 +300,34 @@ is started. Place your GGUF model there and invoke, for example,
 explicitly want the local OpenAI-compatible server. Add `-ngl 99` to request GPU layer offload when the active Vulkan driver supports it. Source
 `~/.local/bin/llama-env.sh` to export `LLAMA_CPP_HOME` and
 `LLAMA_CPP_MODELS` into the current shell.
+
+
+## Desktop applications
+
+The optional desktop catalog includes the following applications:
+
+| App ID | Distribution | Notes |
+| --- | --- | --- |
+| `localsend` | Official LocalSend Flathub app | Local-network file transfer |
+| `spotify` | Spotify's signed Debian APT repository | Official amd64 Linux client; key fingerprint is checked before enabling the repository |
+| `obs-studio` | Debian APT (`obs-studio`, `obs-plugins`) | Recording and streaming; hardware encoders depend on GPU drivers |
+| `telegram` | Telegram Desktop Flathub app | Published by Telegram FZ-LLC |
+| `keepass` | Debian APT (`keepass2`) | Original KeePass 2.x with Mono; this is not KeePassXC |
+| `retroarch` | Debian APT | A post-install hook enables Online Updater/Core Downloader and creates writable per-user core and info directories |
+| `vscode` | Microsoft's signed Debian APT repository | Microsoft Visual Studio Code, not VSCodium |
+
+RetroArch's Debian package normally hides the Core Downloader and points at a
+system-owned core directory. RiceShower runs
+`scripts/enable-retroarch-core-downloads.py` after installation to set
+`menu_show_online_updater` and `menu_show_core_updater` to true and move
+`libretro_directory` and `libretro_info_path` under the user's RetroArch
+configuration directory. The helper preserves unrelated settings, replaces
+stale values, removes duplicate copies of the four managed keys, and is safe
+to run repeatedly. It does not download cores, BIOS files, games, or copyrighted
+content. Use RetroArch's Online Updater → Core Downloader to select cores
+yourself.
+
+Install any of these optional applications from the CLI with
+`./install.sh install-app <app-id>`; list them with
+`./install.sh list-apps`. The TUI and GUI app managers use the same catalog.
+Use `--dry-run` to inspect the install plan before making changes.
