@@ -44,7 +44,7 @@ assert "LLAMA_TOOLS_INSTALL=OFF" in source_build_test
 assert 'for name in llama-cli llama-server' in source_build_test
 assert 'install -m 0755 "$source_dir/build/bin/$name"' in source_build_test
 assert 'install -m 0644 "$library"' in source_build_test
-assert any("spirv-headers" in item for item in llama["build_command"]), "Vulkan build must install SPIRV-Headers"
+assert any("spirv-headers" in item for item in llama["prepare_command"]), "Vulkan build must reconcile SPIRV-Headers on every install"
 source_build_test = (root / "tests" / "llama-cpp-source-build.sh").read_text()
 assert "spirv-headers" in source_build_test, "CI source-build dependency installer must include SPIRV-Headers"
 assert "/usr/share/cmake/SPIRV-Headers/SPIRV-HeadersConfig.cmake" in source_build_test
