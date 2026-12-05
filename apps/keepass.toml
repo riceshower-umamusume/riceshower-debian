@@ -2,6 +2,7 @@ id = "keepass"
 name = "KeePass 2"
 kind = "apt"
 repo = "https://keepass.info/"
-packages = ["keepass2"]
-verify_command = ["dpkg-query", "-W", "-f=${Status}", "keepass2"]
-notes = "The original KeePass 2.x application by Dominik Reichl, using Debian's keepass2 package and Mono runtime. This is deliberately not KeePassXC. KeePass databases remain ordinary user-owned KDBX files."
+packages = ["mono-complete", "libgdiplus"]
+post_install_command = ["python3 \"{catalog}/../scripts/install-keepass.py\""]
+verify_command = ["sh", "-c", "test -x \"$HOME/.local/bin/keepass\" && test -f \"$HOME/.local/opt/noctalia-apps/keepass/current/KeePass.exe\""]
+notes = "Original KeePass 2.62 by Dominik Reichl, downloaded from the official SourceForge project link and SHA-256 verified. Runs with Debian Mono; settings are stored under XDG_CONFIG_HOME/KeePass. This is not KeePassXC and does not install the broken keepass2 Debian package on Sid."
