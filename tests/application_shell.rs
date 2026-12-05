@@ -82,9 +82,10 @@ fn installer_refreshes_both_frontends_after_an_update() {
 #[test]
 fn desktop_polkit_runtime_is_installed_on_every_supported_debian_suite() {
     let root = root();
-    let noctalia: toml::Value =
-        toml::from_str(&fs::read_to_string(root.join("manifest/components/noctalia.toml")).unwrap())
-            .unwrap();
+    let noctalia: toml::Value = toml::from_str(
+        &fs::read_to_string(root.join("manifest/components/noctalia.toml")).unwrap(),
+    )
+    .unwrap();
     let runtime = noctalia["runtime_dependencies"]
         .as_array()
         .expect("Noctalia must declare runtime dependencies");
