@@ -529,11 +529,10 @@ fn normalized_build_environment(env: &[(String, String)]) -> Vec<(String, String
         .find(|(key, _)| key == "PATH")
         .map(|(_, value)| std::ffi::OsString::from(value))
         .or_else(|| std::env::var_os("PATH"));
-    let mut paths = current
-        .as_deref()
-        .map(std::env::split_paths)
-        .map(Iterator::collect::<Vec<_>>)
-        .unwrap_or_default();
+    let mut paths = match current.as_deref() {
+        Some(current) => std::env::split_paths(current).collect::<Vec<_>>(),
+        None => Vec::new(),
+    };
     for directory in [
         "/usr/local/sbin",
         "/usr/local/bin",
