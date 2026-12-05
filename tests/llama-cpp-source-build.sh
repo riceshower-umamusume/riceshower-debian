@@ -42,9 +42,17 @@ stage="$build_root/stage"
 git clone --filter=blob:none --depth=1 --no-checkout "$repository" "$source_dir"
 git -C "$source_dir" checkout --detach "$commit"
 test "$(git -C "$source_dir" rev-parse HEAD)" = "$commit"
-cmake -S "$source_dir" -B "$source_dir/build" -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=ON -DGGML_CUDA=OFF -DGGML_VULKAN=ON -DLLAMA_BUILD_SERVER=ON -DLLAMA_BUILD_TESTS=OFF
+cmake -S "$source_dir" -B "$source_dir/build" -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=ON -DGGML_CUDA=OFF -DGGML_VULKAN=ON -DLLAMA_BUILD_SERVER=ON -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_TOOLS_INSTALL=OFF
 cmake --build "$source_dir/build" --config Release --parallel "$(nproc)" --target llama-cli llama-server
 cmake --install "$source_dir/build" --prefix "$stage/usr/local"
+install -d "$stage/usr/local/bin" "$stage/usr/local/lib"
+for name in llama-cli llama-server; do
+  install -m 0755 "$source_dir/build/bin/$name" "$stage/usr/local/bin/$name"
+done
+for library in "$source_dir/build/bin/"*.so*; do
+  [ -f "$library" ] || continue
+  install -m 0644 "$library" "$stage/usr/local/lib/$(basename "$library")"
+done
 test -x "$stage/usr/local/bin/llama-cli"
 test -x "$stage/usr/local/bin/llama-server"
 LD_LIBRARY_PATH="$stage/usr/local/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "$stage/usr/local/bin/llama-cli" --version
