@@ -30,10 +30,10 @@ pub fn environment() -> Vec<(String, String)> {
     environment_with_fingerprint("")
 }
 
-fn build_path() -> String {
+fn build_path_from(current: Option<&std::ffi::OsStr>) -> String {
     let mut paths = vec![Path::new(PREFIX).join("bin")];
-    if let Some(current) = env::var_os("PATH") {
-        paths.extend(env::split_paths(&current));
+    if let Some(current) = current {
+        paths.extend(env::split_paths(current));
     }
     for directory in [
         "/usr/local/sbin",
@@ -52,6 +52,10 @@ fn build_path() -> String {
         .unwrap_or_else(|_| std::ffi::OsString::from("/opt/noctalia/deps/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"))
         .to_string_lossy()
         .into_owned()
+}
+
+fn build_path() -> String {
+    build_path_from(env::var_os("PATH").as_deref())
 }
 
 fn environment_with_fingerprint(fingerprint: &str) -> Vec<(String, String)> {
@@ -143,6 +147,15 @@ pub fn build_all(manifest: &Manifest, cache: &Path, sudo: &SudoRunner<SystemRunn
 #[cfg(test)]
 mod environment_tests {
     use super::{environment, PREFIX};
+
+    #[test]
+    fn private_build_path_adds_linker_directories_when_calling_path_omits_sbin() {
+        let path = super::build_path_from(Some(std::ffi::OsStr::new("/usr/bin:/bin")));
+        let entries = std::env::split_paths(std::ffi::OsStr::new(&path)).collect::<Vec<_>>();
+        assert!(entries.iter().any(|entry| entry == std::path::Path::new("/usr/sbin")));
+        assert!(entries.iter().any(|entry| entry == std::path::Path::new("/usr/bin")));
+        assert!(entries.iter().any(|entry| entry == std::path::Path::new("/opt/noctalia/deps/bin")));
+    }
 
     #[test]
     fn private_dependency_manifest_changes_invalidate_component_build_environment() {
