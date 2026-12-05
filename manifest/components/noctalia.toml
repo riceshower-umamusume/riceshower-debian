@@ -8,7 +8,7 @@ cxx_standard = 23
 build_tools = ["git", "meson", "ninja", "just", "cc", "cxx", "pkg-config", "wayland-scanner"]
 build_dependencies = ["sdbus-cpp", "wayland-client", "wayland-server", "wayland-protocols", "cairo", "pango", "xkbcommon", "glib", "libsecret", "libsodium", "polkit-agent", "polkit-gobject", "pipewire-dev", "wireplumber-dev", "curl", "qalculate", "libxml", "md4c", "nlohmann-json", "tomlplusplus", "libical", "webp", "sndfile", "pam", "stb", "libjxl"]
 build_options = ["-Dtests=disabled", "-Djemalloc=disabled"]
-runtime_dependencies = ["pipewire", "wireplumber"]
+runtime_dependencies = ["pipewire", "wireplumber", "pkexec"]
 artifacts = [
   "bin/noctalia",
   "libexec/noctalia/noctalia-pam-helper",

@@ -157,6 +157,8 @@ run `cf login`, write API tokens, or install Wrangler / cloudflared. If the
 installed Node.js is older than 22, the app install stops with an actionable
 error; it does not silently add a third-party Node.js repository.
 
+Noctalia's GUI management actions use the session Polkit agent through `pkexec`. The runtime package is declared explicitly for Debian stable, Testing and Sid; the Polkit development packages alone do not provide the `pkexec` executable. Debian's `pkexec` package also installs its required `polkitd` service dependencies.
+
 ## Fcitx5 Lotus source build
 
 The `fcitx5-lotus` app checks out a pinned upstream revision and builds its
