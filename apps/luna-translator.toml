@@ -11,7 +11,6 @@ prepare_command = [
 ]
 build_command = [
   "grep -Fq '127.0.0.1:' \"{source}/compose.yaml\""
-  "grep -Fq '127.0.0.1:' \"{source}/compose.yaml\""
 ]
 install_command = [
   "root=\"$HOME/.local/share/luna-translator\"; install -d \"$root\" \"$HOME/.local/bin\" \"$HOME/.local/share/applications\"; rsync -a --delete --exclude=.env \"{source}/\" \"$root/\"",
