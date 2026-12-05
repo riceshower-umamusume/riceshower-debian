@@ -707,6 +707,19 @@ mod tests {
     }
 
     #[test]
+    fn build_environment_forces_gcc_to_search_system_linker_directory() {
+        let environment = vec![
+            ("PATH".to_string(), "/opt/noctalia/deps/bin:/usr/bin:/bin".to_string()),
+            ("CFLAGS".to_string(), "-O2".to_string()),
+            ("CXXFLAGS".to_string(), "-O3".to_string()),
+        ];
+        let normalized = super::normalized_build_environment(&environment);
+        let value = |key: &str| normalized.iter().find(|(name, _)| name == key).unwrap().1.as_str();
+        assert!(value("CFLAGS").split_whitespace().any(|flag| flag == "-B/usr/bin/"));
+        assert!(value("CXXFLAGS").split_whitespace().any(|flag| flag == "-B/usr/bin/"));
+        assert!(value("PATH").split(':').any(|entry| entry == "/usr/bin"));
+    }
+    #[test]
     fn validates_multi_binary_cargo_workspace_declarations() {
         assert!(validate_cargo_packages(
             &["yazi-fm".to_string(), "yazi-cli".to_string()],
