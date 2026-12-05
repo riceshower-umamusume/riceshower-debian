@@ -162,7 +162,7 @@ pub fn build_component(
                 args.push("--package".to_string());
                 args.push(package.clone());
             }
-            let mut cargo_env = env.to_vec();
+            let mut cargo_env = cargo_build_environment(env);
             cargo_env.retain(|(key, _)| key != "CARGO_TARGET_DIR");
             cargo_env.push(("CARGO_TARGET_DIR".to_string(), path_string(&build_dir)?));
             cargo_env.push(("RUSTC_BOOTSTRAP".to_string(), "1".to_string()));
@@ -534,10 +534,23 @@ fn append_environment_flag(environment: &mut Vec<(String, String)>, key: &str, f
         environment.push((key.to_string(), flag.to_string()));
     }
 }
+fn set_environment_default(environment: &mut Vec<(String, String)>, key: &str, value: &str) {
+    if !environment.iter().any(|(name, _)| name == key) {
+        environment.push((key.to_string(), value.to_string()));
+    }
+}
+
+fn cargo_build_environment(env: &[(String, String)]) -> Vec<(String, String)> {
+    let mut environment = normalized_build_environment(env);
+    set_environment_default(&mut environment, "CC", "/usr/bin/gcc");
+    set_environment_default(&mut environment, "CXX", "/usr/bin/g++");
+    append_environment_flag(&mut environment, "RUSTFLAGS", "-C linker=/usr/bin/gcc");
+    append_environment_flag(&mut environment, "RUSTFLAGS", "-C link-arg=-B/usr/bin/");
+    environment
+}
+
 fn normalized_build_environment(env: &[(String, String)]) -> Vec<(String, String)> {
     let mut normalized = env.to_vec();
-    // GCC's collect2 may fail to locate ld when the compiler's private search path is altered.
-    // -B directs GCC and collect2 to the Debian system tool directory explicitly.
     append_environment_flag(&mut normalized, "CFLAGS", "-B/usr/bin/");
     append_environment_flag(&mut normalized, "CXXFLAGS", "-B/usr/bin/");
     let current = env
