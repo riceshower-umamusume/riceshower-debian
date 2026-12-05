@@ -312,7 +312,7 @@ The optional desktop catalog includes the following applications:
 | `spotify` | Spotify's signed Debian APT repository | Official amd64 Linux client; key fingerprint is checked before enabling the repository |
 | `obs-studio` | Debian APT (`obs-studio`, `obs-plugins`) | Recording and streaming; hardware encoders depend on GPU drivers |
 | `telegram` | Telegram Desktop Flathub app | Published by Telegram FZ-LLC |
-| `keepass` | Debian APT (`keepass2`) | Original KeePass 2.x with Mono; this is not KeePassXC |
+| `keepass` | Official KeePass 2.62 portable ZIP, SHA-256 pinned; Debian Mono runtime | Original KeePass by Dominik Reichl; deliberately not KeePassXC and avoids Debian Sid's currently uninstallable `keepass2` package |
 | `retroarch` | Debian APT | A post-install hook enables Online Updater/Core Downloader and creates writable per-user core and info directories |
 | `vscode` | Microsoft's signed Debian APT repository | Microsoft Visual Studio Code, not VSCodium |
 
