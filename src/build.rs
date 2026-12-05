@@ -656,6 +656,17 @@ mod tests {
     use crate::process::{CommandOutput, Runner};
 
     #[test]
+    fn build_environment_restores_system_linker_directories_after_custom_path_override() {
+        let environment = vec![("PATH".to_string(), "/opt/noctalia/deps/bin:/usr/bin:/bin".to_string())];
+        let normalized = super::normalized_build_environment(&environment);
+        let path = normalized.iter().find(|(key, _)| key == "PATH").unwrap().1.clone();
+        let entries = std::env::split_paths(std::ffi::OsStr::new(&path)).collect::<Vec<_>>();
+        assert!(entries.iter().any(|entry| entry == Path::new("/usr/sbin")));
+        assert!(entries.iter().any(|entry| entry == Path::new("/usr/bin")));
+        assert_eq!(entries.first(), Some(&Path::new("/opt/noctalia/deps/bin").to_path_buf()));
+    }
+
+    #[test]
     fn validates_multi_binary_cargo_workspace_declarations() {
         assert!(validate_cargo_packages(
             &["yazi-fm".to_string(), "yazi-cli".to_string()],
