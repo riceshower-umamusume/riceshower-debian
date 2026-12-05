@@ -1,0 +1,7 @@
+id = "keepass"
+name = "KeePass 2"
+kind = "apt"
+repo = "https://keepass.info/"
+packages = ["keepass2"]
+verify_command = ["dpkg-query", "-W", "-f=${Status}", "keepass2"]
+notes = "The original KeePass 2.x application by Dominik Reichl, using Debian's keepass2 package and Mono runtime. This is deliberately not KeePassXC. KeePass databases remain ordinary user-owned KDBX files."
