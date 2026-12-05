@@ -1,0 +1,8 @@
+id = "telegram"
+name = "Telegram Desktop"
+kind = "flatpak"
+repo = "https://telegram.org/desktop"
+flatpak_ref = "org.telegram.desktop"
+flatpak_remote = "flathub"
+verify_command = ["flatpak", "info", "org.telegram.desktop"]
+notes = "Telegram Desktop published on Flathub by Telegram FZ-LLC. Keeps the application separate from Debian's potentially older package while retaining Flatpak-managed updates."
