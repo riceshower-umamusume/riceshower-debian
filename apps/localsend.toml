@@ -1,0 +1,8 @@
+id = "localsend"
+name = "LocalSend"
+kind = "flatpak"
+repo = "https://localsend.org/"
+flatpak_ref = "org.localsend.localsend_app"
+flatpak_remote = "flathub"
+verify_command = ["flatpak", "info", "org.localsend.localsend_app"]
+notes = "Official LocalSend Linux desktop app distributed by the project through Flathub. Transfers files directly over the local network; no cloud account is required."
