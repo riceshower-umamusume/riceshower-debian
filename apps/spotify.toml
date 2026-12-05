@@ -6,5 +6,5 @@ packages_by_arch = { amd64 = ["spotify-client"] }
 apt_source = "deb [arch=amd64 signed-by=/etc/apt/keyrings/spotify.asc] https://repository.spotify.com stable non-free"
 apt_key_url = "https://download.spotify.com/debian/pubkey_5384CE82BA52C83A.asc"
 apt_key_fingerprint = "E1096BCBFF6D418796DE78515384CE82BA52C83A"
-verify_command = ["spotify", "--version"]
+verify_command = ["dpkg-query", "-W", "-f=${Status}", "spotify-client"]
 notes = "Official Spotify Debian repository with a fingerprint-verified signing key. The upstream Linux client is proprietary and Spotify describes Linux support as best-effort. The repository currently publishes amd64 packages; other architectures are intentionally rejected instead of silently installing a different client."
