@@ -14,16 +14,24 @@ for path in sorted(directory.glob("*.toml")):
     app_id = app["id"]
     assert app_id not in seen, f"duplicate app id: {app_id}"
     seen.add(app_id)
+    if app["kind"] == "source":
+        assert re.fullmatch(r"[0-9a-f]{40}", app.get("git_commit", "")), f"{path.name}: source app must use a full commit SHA"
+        assert app.get("source_url", "").startswith("https://"), f"{path.name}: source URL must use HTTPS"
+        preparation = app.get("prepare_command", [])
+        build = app.get("build_command", [])
+        install = app.get("install_command", [])
+        assert preparation or build, f"{path.name}: source app must define preparation or build commands"
+        assert install, f"{path.name}: source app must define install commands"
+        assert not any("apt-get install" in command for command in build), f"{path.name}: host package setup must live in prepare_command, not the cached build"
+        for key, commands in [
+            ("prepare_command", preparation),
+            ("build_command", build),
+            ("install_command", install),
+            ("post_install_command", app.get("post_install_command", [])),
+        ]:
+            assert all(isinstance(command, str) and command.strip() for command in commands), f"{path.name}: {key} must contain non-empty shell commands"
 
-required_apps = {
-    "localsend",
-    "spotify",
-    "obs-studio",
-    "telegram",
-    "keepass",
-    "retroarch",
-    "vscode",
-}
+required_apps = {"localsend", "spotify", "obs-studio", "telegram", "keepass", "retroarch", "vscode"}
 missing = required_apps - seen
 assert not missing, f"missing requested applications: {sorted(missing)}"
 
@@ -48,19 +56,9 @@ assert tomllib.loads((directory / "localsend.toml").read_text(encoding="utf-8"))
 assert tomllib.loads((directory / "telegram.toml").read_text(encoding="utf-8"))["flatpak_ref"] == "org.telegram.desktop"
 assert tomllib.loads((directory / "obs-studio.toml").read_text(encoding="utf-8"))["packages"] == ["obs-studio", "obs-plugins"]
 
-for app_id in required_apps - {"keepass", "retroarch"}:
+for app_id in required_apps:
     manifest = tomllib.loads((directory / f"{app_id}.toml").read_text(encoding="utf-8"))
     assert manifest.get("verify_command"), f"{app_id} must declare an executable verification command"
-    if app["kind"] == "source":
-        assert re.fullmatch(r"[0-9a-f]{40}", app.get("git_commit", "")), f"{path.name}: source app must use a full commit SHA"
-        assert app.get("source_url", "").startswith("https://"), f"{path.name}: source URL must use HTTPS"
-        preparation = app.get("prepare_command", [])
-        build = app.get("build_command", [])
-        install = app.get("install_command", [])
-        assert preparation or build, f"{path.name}: source app must define preparation or build commands"
-        assert install, f"{path.name}: source app must define install commands"
-        assert not any("apt-get install" in command for command in build), f"{path.name}: host package setup must live in prepare_command, not the cached build"
-        for key, commands in [("prepare_command", preparation), ("build_command", build), ("install_command", install)]:
-            assert all(isinstance(command, str) and command.strip() for command in commands), f"{path.name}: {key} must contain non-empty shell commands"
+    assert all(isinstance(command, str) and command.strip() for command in manifest.get("post_install_command", [])), f"{app_id} has an empty post-install command"
 PY
 printf '%s\\n' 'App catalog TOML and source pin checks passed'
