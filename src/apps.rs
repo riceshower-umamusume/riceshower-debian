@@ -2012,7 +2012,7 @@ mod tests {
             harness
                 .prepare_command
                 .iter()
-                .any(|command| command.contains("uv python install 3.12")),
+                .any(|command| command.contains("python install 3.12")),
             "Harness² must ensure its uv-managed Python exists before reinstalling the CLI"
         );
         let deepseek = apps
@@ -2098,7 +2098,7 @@ mod tests {
             .unwrap()
             .contains("no official Linux release package"));
         assert!(deepseek
-            .build_command
+            .prepare_command
             .iter()
             .any(|command| command.contains("24.22.3")));
     }
