@@ -10,7 +10,7 @@ rolling = true
 notes = "Sid; uses Debian system libraries; full source builds from upstream main."
 
 [package_map]
-linker = "binutils"
+ld = "binutils"
 greetd = "greetd"
 dbus = "dbus"
 pipewire = "pipewire"
