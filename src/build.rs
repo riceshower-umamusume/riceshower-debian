@@ -522,8 +522,24 @@ fn run_meson(
     run_program(runner, "meson", args, action, env)
 }
 
+fn append_environment_flag(environment: &mut Vec<(String, String)>, key: &str, flag: &str) {
+    if let Some((_, value)) = environment.iter_mut().find(|(name, _)| name == key) {
+        if !value.split_whitespace().any(|existing| existing == flag) {
+            if !value.is_empty() {
+                value.push(' ');
+            }
+            value.push_str(flag);
+        }
+    } else {
+        environment.push((key.to_string(), flag.to_string()));
+    }
+}
 fn normalized_build_environment(env: &[(String, String)]) -> Vec<(String, String)> {
     let mut normalized = env.to_vec();
+    // GCC's collect2 may fail to locate ld when the compiler's private search path is altered.
+    // -B directs GCC and collect2 to the Debian system tool directory explicitly.
+    append_environment_flag(&mut normalized, "CFLAGS", "-B/usr/bin/");
+    append_environment_flag(&mut normalized, "CXXFLAGS", "-B/usr/bin/");
     let current = env
         .iter()
         .find(|(key, _)| key == "PATH")
