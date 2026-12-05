@@ -1311,6 +1311,7 @@ fn lock_source_cache(home: &Path, app_id: &str) -> Result<fs::File> {
     let lock_path = lock_directory.join(format!("{app_id}.lock"));
     let lock = fs::OpenOptions::new()
         .create(true)
+        .truncate(false)
         .read(true)
         .write(true)
         .open(&lock_path)
