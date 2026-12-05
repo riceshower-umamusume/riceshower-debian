@@ -522,6 +522,45 @@ fn run_meson(
     run_program(runner, "meson", args, action, env)
 }
 
+fn normalized_build_environment(env: &[(String, String)]) -> Vec<(String, String)> {
+    let mut normalized = env.to_vec();
+    let current = env
+        .iter()
+        .find(|(key, _)| key == "PATH")
+        .map(|(_, value)| std::ffi::OsString::from(value))
+        .or_else(|| std::env::var_os("PATH"));
+    let mut paths = current
+        .as_deref()
+        .map(std::env::split_paths)
+        .map(Iterator::collect::<Vec<_>>)
+        .unwrap_or_default();
+    for directory in [
+        "/usr/local/sbin",
+        "/usr/local/bin",
+        "/usr/sbin",
+        "/usr/bin",
+        "/sbin",
+        "/bin",
+    ] {
+        let path = PathBuf::from(directory);
+        if !paths.contains(&path) {
+            paths.push(path);
+        }
+    }
+    let path = std::env::join_paths(paths)
+        .unwrap_or_else(|_| {
+            std::ffi::OsString::from("/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")
+        })
+        .to_string_lossy()
+        .into_owned();
+    if let Some((_, value)) = normalized.iter_mut().find(|(key, _)| key == "PATH") {
+        *value = path;
+    } else {
+        normalized.push(("PATH".to_string(), path));
+    }
+    normalized
+}
+
 fn run_program(
     runner: &dyn Runner,
     program: &str,
@@ -530,7 +569,9 @@ fn run_program(
     env: &[(String, String)],
 ) -> Result<()> {
     let arguments: Vec<&str> = args.iter().map(String::as_str).collect();
-    let output = runner.run_streaming_env(program, &arguments, env, BUILD_TIMEOUT)?;
+    let normalized_env = normalized_build_environment(env);
+    let output =
+        runner.run_streaming_env(program, &arguments, &normalized_env, BUILD_TIMEOUT)?;
     if !output.success {
         let details = if output.stderr.trim().is_empty() {
             output.stdout.trim()
