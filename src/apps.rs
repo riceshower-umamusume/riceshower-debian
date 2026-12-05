@@ -1317,12 +1317,7 @@ fn lock_source_cache(home: &Path, app_id: &str) -> Result<fs::File> {
         .open(&lock_path)
         .with_context(|| format!("opening source cache lock {}", lock_path.display()))?;
     use std::os::fd::AsRawFd;
-    let result = unsafe {
-        libc::flock(
-            lock.as_raw_fd(),
-            libc::LOCK_EX | libc::LOCK_NB,
-        )
-    };
+    let result = unsafe { libc::flock(lock.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
     if result != 0 {
         let error = std::io::Error::last_os_error();
         if error.kind() == std::io::ErrorKind::WouldBlock {
@@ -1330,9 +1325,7 @@ fn lock_source_cache(home: &Path, app_id: &str) -> Result<fs::File> {
                 "another RiceShower process is already installing or updating app '{app_id}'; retry after it finishes"
             );
         }
-        return Err(error).with_context(|| {
-            format!("locking source cache for app '{app_id}'")
-        });
+        return Err(error).with_context(|| format!("locking source cache for app '{app_id}'"));
     }
     Ok(lock)
 }
@@ -1363,7 +1356,9 @@ fn install_source_at(
         .as_deref()
         .context("source app requires git_commit pin")?;
     let root = home.join(".cache/noctalia-setup/apps").join(&app.id);
-    let root_text = root.to_str().context("invalid source cache path (non-UTF-8)")?;
+    let root_text = root
+        .to_str()
+        .context("invalid source cache path (non-UTF-8)")?;
     if dry_run {
         println!(
             "dry-run: git clone --filter=blob:none --depth=1 {url}; checkout {commit}; execute preparation recipes; reuse build cache when commit and recipe fingerprint match; execute install recipes"
