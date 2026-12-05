@@ -1,0 +1,7 @@
+id = "obs-studio"
+name = "OBS Studio"
+kind = "apt"
+repo = "https://obsproject.com/"
+packages = ["obs-studio", "obs-plugins"]
+verify_command = ["obs", "--version"]
+notes = "Debian-maintained OBS Studio and its plugin bundle. Uses Debian packages so updates remain integrated with APT; hardware encoder availability depends on the installed GPU driver and codecs."
