@@ -20,7 +20,7 @@ assert luna["id"] == "luna-translator"
 assert luna["kind"] == "source"
 assert luna["source_url"] == "https://github.com/VUILabsAI/Luna-Translator.git"
 assert re.fullmatch(r"[0-9a-f]{40}", luna["git_commit"])
-assert any("docker compose version" in item for item in luna["build_command"])
+assert any("docker compose version" in item for item in luna["prepare_command"])
 assert any("docker compose" in item and "up --build -d --wait" in item for item in luna["install_command"])
 assert any("127.0.0.1" in item for item in luna["build_command"])
 assert any(".env.example" in item for item in luna["install_command"])
