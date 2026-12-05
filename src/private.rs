@@ -49,7 +49,11 @@ fn build_path_from(current: Option<&std::ffi::OsStr>) -> String {
         }
     }
     env::join_paths(paths)
-        .unwrap_or_else(|_| std::ffi::OsString::from("/opt/noctalia/deps/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"))
+        .unwrap_or_else(|_| {
+            std::ffi::OsString::from(
+                "/opt/noctalia/deps/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+            )
+        })
         .to_string_lossy()
         .into_owned()
 }
@@ -152,9 +156,15 @@ mod environment_tests {
     fn private_build_path_adds_linker_directories_when_calling_path_omits_sbin() {
         let path = super::build_path_from(Some(std::ffi::OsStr::new("/usr/bin:/bin")));
         let entries = std::env::split_paths(std::ffi::OsStr::new(&path)).collect::<Vec<_>>();
-        assert!(entries.iter().any(|entry| entry == std::path::Path::new("/usr/sbin")));
-        assert!(entries.iter().any(|entry| entry == std::path::Path::new("/usr/bin")));
-        assert!(entries.iter().any(|entry| entry == std::path::Path::new("/opt/noctalia/deps/bin")));
+        assert!(
+            entries.iter().any(|entry| entry == std::path::Path::new("/usr/sbin"))
+        );
+        assert!(
+            entries.iter().any(|entry| entry == std::path::Path::new("/usr/bin"))
+        );
+        assert!(
+            entries.iter().any(|entry| entry == std::path::Path::new("/opt/noctalia/deps/bin"))
+        );
     }
 
     #[test]
