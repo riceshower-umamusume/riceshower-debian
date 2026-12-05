@@ -78,3 +78,41 @@ fn installer_refreshes_both_frontends_after_an_update() {
     assert!(install.contains("wizard|install|update"));
     assert!(install.contains("scripts/install-riceshower-app.sh"));
 }
+
+#[test]
+fn desktop_polkit_runtime_is_installed_on_every_supported_debian_suite() {
+    let root = root();
+    let noctalia: toml::Value =
+        toml::from_str(&fs::read_to_string(root.join("manifest/components/noctalia.toml")).unwrap())
+            .unwrap();
+    let runtime = noctalia["runtime_dependencies"]
+        .as_array()
+        .expect("Noctalia must declare runtime dependencies");
+    assert!(
+        runtime.iter().any(|dependency| dependency.as_str() == Some("pkexec")),
+        "the GUI invokes pkexec, so Noctalia must install the pkexec runtime"
+    );
+
+    for suite in ["stable", "testing", "sid"] {
+        let distro: toml::Value = toml::from_str(
+            &fs::read_to_string(root.join(format!("manifest/distros/debian-{suite}.toml")))
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            distro["package_map"]["pkexec"].as_str(),
+            Some("pkexec"),
+            "Debian {suite} must map the pkexec runtime package"
+        );
+    }
+
+    let workflow = fs::read_to_string(root.join(".github/workflows/ci.yml")).unwrap();
+    let package_probe = workflow
+        .lines()
+        .find(|line| line.contains("apt-cache show"))
+        .expect("Debian CI must probe runtime package availability");
+    assert!(
+        package_probe.split_whitespace().any(|package| package == "pkexec"),
+        "Debian CI must verify pkexec is available in every supported suite"
+    );
+}
