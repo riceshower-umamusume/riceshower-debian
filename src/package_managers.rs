@@ -684,7 +684,7 @@ mod tests {
                         .collect::<Vec<_>>()
                         .join(" "),
                 );
-                let (success, stdout, stderr) = if program == "swapon" {
+                let (success, stdout, stderr) = if program == "/usr/sbin/swapon" {
                     (true, String::new(), String::new())
                 } else if program == "dpkg-query" {
                     let installed = args.last() == Some(&"nodejs");
@@ -766,7 +766,7 @@ mod tests {
                         .collect::<Vec<_>>()
                         .join(" "),
                 );
-                let (success, stdout, stderr) = if program == "swapon" {
+                let (success, stdout, stderr) = if program == "/usr/sbin/swapon" {
                     (true, String::new(), String::new())
                 } else if program == "dpkg-query" {
                     (false, String::new(), "not installed".into())
