@@ -1460,7 +1460,7 @@ fn install_source_at(
     let actual = run(
         runner,
         "git",
-        &["-C", root.to_str().unwrap(), "rev-parse", "HEAD"],
+        &["-C", root_text, "rev-parse", "HEAD"],
         "verifying source commit",
     )?;
     if actual.trim() != commit {
@@ -1471,7 +1471,7 @@ fn install_source_at(
     }
 
     for recipe in &app.prepare_command {
-        let script = recipe.replace("{source}", root.to_str().unwrap()).replace(
+        let script = recipe.replace("{source}", root_text).replace(
             "{catalog}",
             catalog_directory
                 .to_str()
@@ -1494,7 +1494,7 @@ fn install_source_at(
         println!("reusing source build cache for {} at {}", app.id, commit);
     } else {
         for recipe in &app.build_command {
-            let script = recipe.replace("{source}", root.to_str().unwrap()).replace(
+            let script = recipe.replace("{source}", root_text).replace(
                 "{catalog}",
                 catalog_directory
                     .to_str()
@@ -1517,7 +1517,7 @@ fn install_source_at(
     }
 
     for recipe in &app.install_command {
-        let script = recipe.replace("{source}", root.to_str().unwrap()).replace(
+        let script = recipe.replace("{source}", root_text).replace(
             "{catalog}",
             catalog_directory
                 .to_str()
