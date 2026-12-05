@@ -149,7 +149,7 @@ fn package_installed(runner: &dyn Runner, package: &str) -> Result<bool> {
 }
 
 fn zram_already_present(runner: &dyn Runner) -> Result<bool> {
-    let swaps = runner.run("swapon", &["--show=NAME", "--noheadings"])?;
+    let swaps = runner.run("/usr/sbin/swapon", &["--show=NAME", "--noheadings"])?;
     if swaps.success
         && swaps
             .stdout
@@ -179,7 +179,7 @@ fn configure_zram(runner: &dyn Runner) -> Result<()> {
     )?;
     let swaps = run(
         runner,
-        "swapon",
+        "/usr/sbin/swapon",
         &["--show=NAME", "--noheadings"],
         "verifying zram swap activation",
     )?;
