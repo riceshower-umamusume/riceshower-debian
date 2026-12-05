@@ -36,6 +36,13 @@ build = "\\n".join(llama["build_command"])
 assert "GGML_CUDA=OFF" in build
 assert "GGML_VULKAN=ON" in build
 assert "llama-cli" in build and "llama-server" in build
+assert "LLAMA_BUILD_EXAMPLES=OFF" in build, "disable unrelated examples so CMake install has no unbuilt example binaries"
+assert "LLAMA_TOOLS_INSTALL=OFF" in build, "install only the requested CLI/server runtime"
+source_build_test = (root / "tests" / "llama-cpp-source-build.sh").read_text()
+assert "LLAMA_BUILD_EXAMPLES=OFF" in source_build_test
+assert "LLAMA_TOOLS_INSTALL=OFF" in source_build_test
+assert 'install -m 0755 "$source_dir/build/bin/llama-cli"' in source_build_test
+assert 'install -m 0644 "$library"' in source_build_test
 assert any("spirv-headers" in item for item in llama["build_command"]), "Vulkan build must install SPIRV-Headers"
 source_build_test = (root / "tests" / "llama-cpp-source-build.sh").read_text()
 assert "spirv-headers" in source_build_test, "CI source-build dependency installer must include SPIRV-Headers"
