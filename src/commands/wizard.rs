@@ -162,7 +162,45 @@ fn progress_label(title: &str) -> &'static str {
     }
 }
 
+fn toggle_exclusive_selection(
+    selected: &mut [bool],
+    values: &[String],
+    cursor: usize,
+    exclusive_value: Option<&str>,
+) {
+    if selected.get(cursor).copied().unwrap_or(false) {
+        selected[cursor] = false;
+        return;
+    }
+    if let Some(exclusive) = exclusive_value {
+        if values.get(cursor).is_some_and(|value| value == exclusive) {
+            selected.fill(false);
+        } else if let Some(index) = values.iter().position(|value| value == exclusive) {
+            selected[index] = false;
+        }
+    }
+    if let Some(value) = selected.get_mut(cursor) {
+        *value = true;
+    }
+}
+
+fn exclusive_select_all(values: &[String], exclusive_value: Option<&str>) -> Vec<bool> {
+    if let Some(exclusive) = exclusive_value {
+        return values.iter().map(|value| value == exclusive).collect();
+    }
+    vec![true; values.len()]
+}
+
 fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Option<Vec<usize>>> {
+    multi_select_with_exclusive(title, choices, defaults, None)
+}
+
+fn multi_select_with_exclusive(
+    title: &str,
+    choices: &[Choice],
+    defaults: &[bool],
+    exclusive_value: Option<&str>,
+) -> Result<Option<Vec<usize>>> {
     if choices.is_empty() {
         return Ok(Some(Vec::new()));
     }
@@ -321,7 +359,10 @@ fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Op
         match read_key()? {
             Key::Up => cursor = cursor.saturating_sub(1),
             Key::Down => cursor = (cursor + 1).min(choices.len() - 1),
-            Key::Space => selected[cursor] = !selected[cursor],
+            Key::Space => {
+                let values = choices.iter().map(|choice| choice.value.clone()).collect::<Vec<_>>();
+                toggle_exclusive_selection(&mut selected, &values, cursor, exclusive_value);
+            },
             Key::Enter => {
                 return Ok(Some(
                     selected
@@ -331,7 +372,10 @@ fn multi_select(title: &str, choices: &[Choice], defaults: &[bool]) -> Result<Op
                         .collect(),
                 ));
             }
-            Key::SelectAll => selected.fill(true),
+            Key::SelectAll => {
+                let values = choices.iter().map(|choice| choice.value.clone()).collect::<Vec<_>>();
+                selected = exclusive_select_all(&values, exclusive_value);
+            },
             Key::SelectNone => selected.fill(false),
             Key::ConfirmYes => {}
             Key::Cancel => return Ok(None),
@@ -500,17 +544,22 @@ pub(super) fn wizard(
             .map(|(id, profile)| Choice {
                 value: id.clone(),
                 label: profile.name.clone(),
-                description: format!("profile: {id}"),
+                description: if id == "all" {
+                    "preset · mutually exclusive with individual profiles".to_string()
+                } else {
+                    format!("individual profile · {id}")
+                },
             })
             .collect::<Vec<_>>();
         let profile_defaults = profile_choices
             .iter()
             .map(|choice| choice.value == "all")
             .collect::<Vec<_>>();
-        let selected = multi_select(
-            "2/5 · Select software profiles",
+        let selected = multi_select_with_exclusive(
+            "2/5 · Select software profiles (All is a preset; otherwise combine individual profiles)",
             &profile_choices,
             &profile_defaults,
+            Some("all"),
         )?
         .context("wizard cancelled")?;
         if selected.is_empty() {
