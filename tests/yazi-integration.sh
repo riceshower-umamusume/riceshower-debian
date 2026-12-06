@@ -2,7 +2,6 @@
 set -eu
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 python3 - "$root" <<'PY'
-import collections
 import pathlib
 import sys
 import tomllib
@@ -17,13 +16,28 @@ assert {"file", "ffmpeg", "7zip", "jq", "poppler-utils", "xdg-utils"} <= set(pro
 manifest = tomllib.loads((root / "manifest/tools/yazi.toml").read_text())
 assert manifest["repo"] == "https://github.com/sxyazi/yazi"
 assert manifest["build_system"] == "cargo"
-assert {"cc", "ld"} <= set(manifest["build_tools"]), "Yazi Rust builds require GCC and the system linker"
+assert {"cargo", "rustc", "cc", "ld"} <= set(manifest["build_tools"]), "Yazi must declare the complete Rust/C toolchain"
 distro = tomllib.loads((root / "manifest/distros/debian-sid.toml").read_text())
 assert distro["package_map"]["ld"] == "binutils", "Debian Sid must map linker to binutils"
+assert distro["package_map"]["cc"] == "gcc", "Debian Sid must map C compiler to gcc"
+assert distro["package_map"]["cargo"] == "cargo"
+assert distro["package_map"]["rustc"] == "rustc"
 assert manifest["required"] is True
 assert set(manifest["cargo_packages"]) == {"yazi-fm", "yazi-cli"}
 assert set(manifest["artifacts"]) == {"bin/yazi", "bin/ya"}
 assert len(manifest["ref"]) == 40
+
+for distro_id in ("debian-sid", "debian-testing", "debian-stable"):
+    distro = tomllib.loads((root / f"manifest/distros/{distro_id}.toml").read_text())
+    for tool, package in (("cargo", "cargo"), ("rustc", "rustc"), ("cc", "gcc"), ("ld", "binutils")):
+        assert distro["package_map"].get(tool) == package, f"{distro_id} must map {tool} to {package}"
+
+install = (root / "src/commands/install.rs").read_text()
+assert "source_tool_build_packages" in install, "install must add selected source-tool build packages to apt plan"
+assert "tool_build_packages" in install, "source-tool build packages must be installed before source builds"
+
+starship = tomllib.loads((root / "manifest/tools/starship.toml").read_text())
+assert {"cargo", "rustc"} <= set(starship.get("build_tools", []))
 
 dotfiles = tomllib.loads((root / "dotfiles/manifest.toml").read_text())
 ids = [item["id"] for item in dotfiles["files"]]
@@ -73,7 +87,7 @@ for shell_config in "$root/dotfiles/files/shell/bashrc" "$root/dotfiles/files/sh
     test "$(grep -Fc 'export VISUAL=nvim' "$shell_config")" -eq 1
     test "$(grep -Fc 'export SUDO_EDITOR=nvim' "$shell_config")" -eq 1
     if grep -Fq 'export TERMINAL=' "$shell_config"; then
-        printf '%s\\n' "shell config must not override the user terminal" >&2
+        printf '%s\n' "shell config must not override the user terminal" >&2
         exit 1
     fi
     grep -Fq "command yazi \"\$@\" --cwd-file=\"\$tmp\"" "$shell_config"
@@ -89,4 +103,4 @@ grep -Fq 'change_neovim_cwd_on_close = true' "$plugins"
 grep -Fq 'Yazi cwd' "$plugins"
 grep -Fq '<leader>eo' "$keymaps"
 
-printf '%s\n' "Yazi terminal, system editor, Luciole and Neovim integration contract passed"
+printf '%s\n' "Yazi terminal, toolchain dependencies and desktop integration contract passed"
