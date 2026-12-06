@@ -24,6 +24,14 @@ grep -Fq 'libxtst-dev' "$SCRIPT" || {
   echo "FAIL: missing XTest development headers required by upstream Linux helper" >&2
   exit 1
 }
+grep -Fq 'Node.js 18 or newer is required' "$SCRIPT" || {
+  echo "FAIL: TwinDesk Node.js runtime requirement must be checked before build" >&2
+  exit 1
+}
+grep -Fq 'git -C "$WORK_DIR/TwinDesk" rev-parse HEAD' "$SCRIPT" || {
+  echo "FAIL: source commit must be recorded for build diagnostics" >&2
+  exit 1
+}
 grep -Fq 'libpam0g-dev' "$SCRIPT" || {
   echo "FAIL: missing PAM headers required by Full KVM biometric helper" >&2
   exit 1
