@@ -164,6 +164,28 @@ pub fn check(
     Ok(report)
 }
 
+pub fn check_with_source_tools(
+    manifest: &Manifest,
+    distro: &DistroManifest,
+    selected_components: &[String],
+    selected_source_tools: &[String],
+    runner: &dyn Runner,
+) -> Result<PreflightReport> {
+    let mut report = check(manifest, distro, selected_components, runner)?;
+    if selected_source_tools.is_empty() {
+        return Ok(report);
+    }
+
+    let tools = crate::manifest::load_tools(&manifest.root)?;
+    for id in selected_source_tools {
+        let tool = tools
+            .get(id)
+            .with_context(|| format!("source tool '{id}' disappeared from the manifest"))?;
+        check_component(&mut report, distro, tool, runner)?;
+    }
+    Ok(report)
+}
+
 fn check_component(
     report: &mut PreflightReport,
     distro: &DistroManifest,
@@ -734,6 +756,39 @@ mod tests {
             pkg_config_version_status("libfoo", "not-a-version", &requirement).0,
             CheckStatus::PkgConfigInvalid
         );
+    }
+
+    #[test]
+    fn source_tool_preflight_includes_its_declared_linker_packages() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("manifest");
+        let manifest = crate::manifest::load(&root).unwrap();
+        let distro = manifest.distros["debian-sid"].clone();
+        let runner = FakeRunner(|program: &str, _args: &[&str]| match program {
+            "dpkg-query" => Ok(output(false, "", "not installed")),
+            "apt-cache" => Ok(output(true, "  Candidate: 1.0\n", "")),
+            other => panic!("unexpected command {other}"),
+        });
+
+        let report = check_with_source_tools(
+            &manifest,
+            &distro,
+            &[],
+            &["yazi".to_string()],
+            &runner,
+        )
+        .unwrap();
+
+        for dependency in ["lld", "build-essential"] {
+            assert!(
+                report.entries.iter().any(|entry| {
+                    entry.component == "yazi"
+                        && entry.key == dependency
+                        && entry.scope == CheckScope::BuildPackage
+                        && entry.status == CheckStatus::Installable
+                }),
+                "source-tool preflight omitted package dependency {dependency}"
+            );
+        }
     }
 
     #[test]
