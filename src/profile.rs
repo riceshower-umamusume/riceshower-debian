@@ -12,6 +12,8 @@ pub struct Profile {
     #[serde(default)]
     pub includes: Vec<String>,
     #[serde(default)]
+    pub conflicts: Vec<String>,
+    #[serde(default)]
     pub packages: Vec<String>,
     #[serde(default)]
     pub sources: Vec<String>,
@@ -85,6 +87,25 @@ pub fn resolve(root: &Path, ids: &[String]) -> Result<ResolvedProfiles> {
         microcode |= profile.microcode;
         pending.extend(profile.includes.iter().cloned());
     }
+
+    for id in &seen {
+        let profile = profiles
+            .get(id)
+            .with_context(|| format!("resolved profile '{id}' disappeared"))?;
+        for conflicting_id in &profile.conflicts {
+            if !profiles.contains_key(conflicting_id) {
+                bail!(
+                    "profile '{id}' declares a conflict with unknown profile '{conflicting_id}'"
+                );
+            }
+            if seen.contains(conflicting_id) {
+                bail!(
+                    "profiles '{id}' and '{conflicting_id}' conflict; select only one of them"
+                );
+            }
+        }
+    }
+
     Ok(ResolvedProfiles {
         names: names.into_iter().collect(),
         packages: packages.into_iter().collect(),
