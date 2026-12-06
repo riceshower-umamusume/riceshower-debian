@@ -369,7 +369,11 @@ fn write_managed_file(runner: &dyn Runner, path: &str, content: &str, marker: &s
         if current == content {
             return Ok(());
         }
-        if current.contains(marker) && !(path == DROP_IN && current == legacy_resolved_config()) {
+        if current.contains(marker)
+            && !(path == DROP_IN
+                && (current == legacy_resolved_config()
+                    || is_legacy_default_resolved_config(&current)))
+        {
             bail!("{path} was modified after RiceShower managed it; preserving the custom file");
         }
     }
@@ -690,6 +694,11 @@ pub fn configure_cloudflare(
         match fs::read_to_string(path) {
             Ok(current) if current == expected => {}
             Ok(current) if path == DROP_IN && is_legacy_default_resolved_config(&current) => {
+                if existing_state.is_some() {
+                    bail!(
+                        "{path} contains a legacy resolver drop-in but existing DNS state does not establish ownership of its backup; preserving it"
+                    );
+                }
                 let backup = snapshot_path(runner, path)?
                     .context("legacy RiceShower resolver drop-in disappeared during migration")?;
                 resolved_dropin_backup = Some(backup.clone());
