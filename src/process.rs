@@ -126,6 +126,7 @@ fn configure_build_command(command: &mut Command, env: &[(String, String)]) {
     for variable in [
         "GCC_EXEC_PREFIX",
         "COMPILER_PATH",
+        "RUSTFLAGS",
         "CARGO_ENCODED_RUSTFLAGS",
     ] {
         command.env_remove(variable);
@@ -371,6 +372,7 @@ mod tests {
         command
             .env("GCC_EXEC_PREFIX", "/tmp/broken-gcc-prefix")
             .env("COMPILER_PATH", "/tmp/broken-compiler-path")
+            .env("RUSTFLAGS", "-C linker=/tmp/missing-linker")
             .env("CARGO_ENCODED_RUSTFLAGS", "-C linker=/tmp/missing-linker");
 
         super::configure_build_command(&mut command, &[]);
@@ -378,6 +380,7 @@ mod tests {
         for key in [
             "GCC_EXEC_PREFIX",
             "COMPILER_PATH",
+            "RUSTFLAGS",
             "CARGO_ENCODED_RUSTFLAGS",
         ] {
             assert!(
