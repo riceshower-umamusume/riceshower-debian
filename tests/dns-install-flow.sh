@@ -31,6 +31,11 @@ grep -Fq 'fn is_legacy_default_resolved_config' "$DNS_SOURCE" || {
     exit 1
 }
 
+grep -Fq 'should_manage_default_dns_dropin(current.as_deref())' "$DNS_SOURCE" || {
+    echo "FAIL: default DNS apply must preserve unmanaged resolver drop-ins" >&2
+    exit 1
+}
+
 grep -Fq 'fn is_valid_resolved_dropin_backup' "$DNS_SOURCE" || {
     echo "FAIL: persisted DNS drop-in backups need path validation" >&2
     exit 1
