@@ -14,9 +14,12 @@ Tài liệu này ghi các quyết định đã chốt cho repo mới. Repo cũ v
 ## 2. Nguồn và tính tái lập
 
 - Component luôn build từ source upstream, không dùng package Noctalia native.
-- Quyết định hiện tại: resolve upstream `main` khi cài; **không last-good, không
-  rollback**. Đây là rủi ro đã được người dùng chấp nhận; không tự đổi sang lockfile.
-- Lockfile hiện chỉ phục vụ lệnh `build`/snapshot, không phải nguồn cài mặc định.
+- Mặc định, install dùng commit đã pin trong lockfile để tái lập.
+- `install --latest` resolve ref upstream đã khai báo (thường là `main`), build/deploy,
+  rồi chỉ cập nhật lockfile sau khi triển khai thành công.
+- `update` mặc định giữ commit pin; `update --latest` mới yêu cầu ref upstream mới.
+- Không tự động rollback phiên bản component trước đó khi build/deploy lỗi; deploy
+  transaction bảo vệ file đang được quản lý nhưng không thay thế chính sách last-good.
 
 ## 3. Prefix và tác động hệ thống
 
@@ -33,19 +36,23 @@ Tài liệu này ghi các quyết định đã chốt cho repo mới. Repo cũ v
 
 - Mặc định là wizard; `--yes` chạy hoàn toàn tự động với default đã ghi trong README.
 - Sudo một lần qua kitty popup nếu có; fallback terminal.
-- Trong Wizard, Greeter được chọn mặc định cùng hệ sinh thái; người dùng có thể bỏ tick.
-  Khi Greeter được chọn, greetd trở thành display manager mặc định cho lần boot tiếp theo:
-  disable DM cũ (nếu có), đặt `graphical.target`, enable greetd và xác minh alias
-  `display-manager.service`. Không stop phiên DM hiện tại, không sửa PAM của Debian,
-  không disable getty và không cấp group `input`.
+- Greeter được chọn mặc định trong install; có thể bỏ qua bằng `--no-greeter`.
+  Khi cài Greeter, greetd trở thành display manager cho lần boot tiếp theo: disable DM
+  cũ (nếu có), đặt `graphical.target`, enable greetd và xác minh alias
+  `display-manager.service`. Installer lưu backup/hash/state để unconfigure có thể
+  phục hồi cấu hình và DM trước đó nếu các file chưa bị người dùng sửa. Không stop phiên
+  DM hiện tại, không tự sửa PAM Debian, không disable getty và không cấp group `input`.
+  Login/seat thực tế vẫn cần nghiệm thu trên máy có GPU.
 - Không tự migrate/xoá bản Noctalia cũ ở `/usr` trên host hiện tại. Test v1 trên VM
   sạch Debian stable/testing/sid.
 
 ## 5. Trạng thái engine
 
-Đã port từ repo cũ: manifest, preflight APT/pkg-config/compiler, source cache theo SHA,
-Meson build/staging/inventory, tests. Chưa có: deploy transaction, private dependency
-builder cho stable, wizard, greeter setup, update/repair/uninstall, CI matrix và release.
+Engine hiện có: manifest Debian-only; preflight APT/pkg-config/compiler; source cache
+và commit pin; build/staging/inventory SHA256; deploy transaction với backup/state/
+rollback; private dependency builder cho Debian stable; wizard; cấu hình/rollback
+Greeter; update/repair/uninstall; CI matrix Debian 13/testing/sid. Các giới hạn nghiệm
+thu phần cứng, login/seat và release attestation được ghi trong `docs/roadmap.md`.
 
 ## 6. Wizard
 
@@ -74,9 +81,13 @@ dotfiles/display. Install Noctalia vẫn là lệnh `install` riêng vì cần q
 - `hardware` đọc GPU từ `/sys/class/drm`, chạy `umbriel outputs`, chọn mode cao nhất
   theo resolution rồi refresh; hiện tại DP-1 1920x1080@144.
 - `config` sinh `~/.config/umbriel/display.toml`, Umbriel include file này.
-- `apps/*.toml` là catalog app; hiện có fcitx5-lotus và Brave Origin Nightly.
-  `install-app <id>` cài bằng `sudo apt-get` từ repo mà catalog khai báo; dry-run
-  in lệnh. Chưa hỗ trợ source build cho app.
+- `apps/*.toml` là catalog có nhiều loại cài đặt: `kind = "apt"` cho ứng dụng Debian
+  hoặc repo upstream có chữ ký; `kind = "source"` cho ứng dụng build từ commit pin.
+  Các source recipe gồm llama.cpp, NeoHtop, Harness² và những ứng dụng khác; pipeline
+  có prepare/build/install/verify riêng. KeePass 2 dùng script tải bản upstream và
+  kiểm tra SHA-256. `install-app <id>` thực thi recipe tương ứng; dry-run in kế hoạch.
+  Các source integration độc lập như Yazi, TwinDesk Full KVM, Fcitx5 Lotus và GitHub CLI
+  có script/build step CI riêng, không phải tất cả đều nằm trong catalog app.
 - Zram là cấu hình nền tảng độc lập với lựa chọn package manager: nếu chưa có swap zram và chưa cài `zram-tools`/`systemd-zram-generator`, cài `systemd-zram-generator`, reload systemd generators, bật `dev-zram0.swap` và xác minh `/dev/zram*`. Không sửa cấu hình hoặc cài chồng nếu phát hiện zram hiện hữu. Dùng default config Debian.
 - Package manager suite: APT bắt buộc; Flatpak, AppImage, Nix và Kiri được chọn
   mặc định trong Wizard nhưng có thể bỏ chọn. Flatpak dùng package Debian và Flathub
