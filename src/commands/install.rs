@@ -69,19 +69,18 @@ fn gpu_packages_for_devices(devices: &[crate::hardware::GpuDevice]) -> Vec<Strin
 
 fn source_tool_build_packages(
     tools: &BTreeMap<String, crate::manifest::ComponentManifest>,
-    selected: &[String],
+    ordered_tools: &[String],
     distro: &DistroManifest,
 ) -> Result<Vec<String>> {
-    let order = build::build_order_components(tools, selected)?;
     let mut packages = Vec::new();
-    for id in order {
+    for id in ordered_tools {
         let tool = tools
-            .get(&id)
+            .get(id)
             .with_context(|| format!("source tool '{id}' disappeared"))?;
-        for build_tool in &tool.build_tools {
-            let package = distro.package_map.get(build_tool).with_context(|| {
+        for dependency in tool.build_tools.iter().chain(&tool.build_dependencies) {
+            let package = distro.package_map.get(dependency).with_context(|| {
                 format!(
-                    "distro '{}' has no package mapping for source-tool build tool '{build_tool}' ({id})",
+                    "distro '{}' has no package mapping for source-tool dependency '{dependency}' ({id})",
                     distro.id
                 )
             })?;
@@ -201,7 +200,13 @@ pub(super) fn install_plan(
             profiles.source_tools.join(", ")
         );
     }
-    let report = preflight::check(manifest, distro, &resolved.components, &SystemRunner)?;
+    let report = preflight::check_with_source_tools(
+        manifest,
+        distro,
+        &resolved.components,
+        &profiles.source_tools,
+        &SystemRunner,
+    )?;
     report.print();
     if dry_run {
         system::prepare(&profiles, &SystemRunner, true)?;
@@ -317,7 +322,13 @@ pub(super) fn install_plan(
             Ok(())
         },
     )?;
-    let report = preflight::check(manifest, distro, &resolved.components, &SystemRunner)?;
+    let report = preflight::check_with_source_tools(
+        manifest,
+        distro,
+        &resolved.components,
+        &profiles.source_tools,
+        &SystemRunner,
+    )?;
     report.print();
     if report.has_blocking() {
         bail!("preflight still failing after package installation; no files were deployed");
