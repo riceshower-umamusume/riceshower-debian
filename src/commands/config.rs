@@ -7,6 +7,14 @@ use std::fs;
 use std::path::Path;
 
 pub(super) fn config(dotfiles_dir: &Path, dry_run: bool) -> Result<()> {
+    config_for_install(dotfiles_dir, dry_run, true)
+}
+
+pub(super) fn config_for_install(
+    dotfiles_dir: &Path,
+    dry_run: bool,
+    apply_default_dns: bool,
+) -> Result<()> {
     let home = crate::xdg::home()?;
     let home = home.as_path();
     let detected = hardware::detect(&SystemRunner)?;
@@ -40,7 +48,11 @@ pub(super) fn config(dotfiles_dir: &Path, dry_run: bool) -> Result<()> {
         dotfiles::write_display(home, &display, &default_display, dry_run)?;
     }
     let sudo = SudoRunner::new(SystemRunner);
-    dns::apply(&sudo, dry_run)?;
+    if apply_default_dns {
+        dns::apply(&sudo, dry_run)?;
+    } else {
+        println!("dns: skipping default resolver drop-in because Cloudflare DoH is selected");
+    }
     crate::shell::ensure_zsh(&sudo, dry_run)?;
     Ok(())
 }
