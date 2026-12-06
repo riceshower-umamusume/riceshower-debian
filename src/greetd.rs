@@ -144,96 +144,90 @@ pub fn configure(runner: &dyn Runner, dry_run: bool) -> Result<()> {
     install_state.tmpfiles_sha256 = content_hash(tmpfiles.as_bytes());
     save_install_state(runner, &install_state)?;
 
-    if current != updated {
-        if !Path::new(GREETD_CONFIG).exists() {
+    let configure_result = (|| -> Result<()> {
+        if current != updated {
+            if !Path::new(GREETD_CONFIG).exists() {
+                checked(
+                    runner,
+                    "install",
+                    &["-d", "-m", "0755", "--", "/etc/greetd"],
+                )?;
+            }
+            write_file(runner, GREETD_CONFIG, &updated)?;
+        }
+
+        if current_tmpfiles != tmpfiles {
             checked(
                 runner,
                 "install",
-                &["-d", "-m", "0755", "--", "/etc/greetd"],
+                &["-d", "-m", "0755", "--", "/etc/tmpfiles.d"],
             )?;
+            write_file(runner, TMPFILES_CONFIG, &tmpfiles)?;
         }
-        write_file(runner, GREETD_CONFIG, &updated)?;
-    }
 
-    if current_tmpfiles != tmpfiles {
         checked(
             runner,
             "install",
-            &["-d", "-m", "0755", "--", "/etc/tmpfiles.d"],
-        )?;
-        write_file(runner, TMPFILES_CONFIG, &tmpfiles)?;
-    }
-    checked(
-        runner,
-        "install",
-        &[
-            "-d",
-            "-m",
-            "0750",
-            "-o",
-            &greeter_user,
-            "-g",
-            &greeter_group,
-            "--",
-            GREETER_STATE,
-        ],
-    )?;
-    checked(runner, "systemd-tmpfiles", &["--create", TMPFILES_CONFIG])?;
-
-    if let Some(helper) = find_program("noctalia-greeter-apply-appearance")? {
-        checked(
-            runner,
-            "env",
             &[
-                &format!("GREETER_USER={greeter_user}"),
-                &helper,
-                "--setup-system",
+                "-d",
+                "-m",
+                "0750",
+                "-o",
+                &greeter_user,
+                "-g",
+                &greeter_group,
+                "--",
+                GREETER_STATE,
             ],
-        )
-        .context("initializing Noctalia Greeter system state")?;
-    }
+        )?;
+        checked(runner, "systemd-tmpfiles", &["--create", TMPFILES_CONFIG])?;
 
-    if let Some(unit) = &old_dm {
-        println!("  replacing display manager: {unit}");
-        checked(runner, "systemctl", &["disable", unit])
-            .with_context(|| format!("disabling previous display manager {unit}"))?;
-    }
+        if let Some(helper) = find_program("noctalia-greeter-apply-appearance")? {
+            checked(
+                runner,
+                "env",
+                &[
+                    &format!("GREETER_USER={greeter_user}"),
+                    &helper,
+                    "--setup-system",
+                ],
+            )
+            .context("initializing Noctalia Greeter system state")?;
+        }
 
-    if old_target != "graphical.target" {
-        if let Err(error) = checked(runner, "systemctl", &["set-default", "graphical.target"]) {
-            if let Some(unit) = &old_dm {
-                let _ = runner.run("systemctl", &["enable", unit]);
-            }
-            return Err(error).context(
-                "setting graphical.target failed; attempted to restore the previous display manager",
+        if let Some(unit) = &old_dm {
+            println!("  replacing display manager: {unit}");
+            checked(runner, "systemctl", &["disable", unit])
+                .with_context(|| format!("disabling previous display manager {unit}"))?;
+        }
+
+        if old_target != "graphical.target" {
+            checked(runner, "systemctl", &["set-default", "graphical.target"])?;
+        }
+        checked(runner, "systemctl", &["enable", "greetd.service"])?;
+
+        let selected_dm = display_manager_unit(runner).ok().flatten();
+        if !is_greetd_display_manager(selected_dm.as_deref()) {
+            bail!(
+                "greetd was enabled but display-manager.service does not resolve to greetd.service (detected: {}). Check the installed Debian greetd package version and systemd unit aliases",
+                selected_dm.as_deref().unwrap_or("not configured")
             );
         }
-    }
+        Ok(())
+    })();
 
-    if let Err(error) = checked(runner, "systemctl", &["enable", "greetd.service"]) {
-        if let Some(unit) = &old_dm {
-            let _ = runner.run("systemctl", &["enable", unit]);
-        }
-        if old_target != "graphical.target" {
-            let _ = runner.run("systemctl", &["set-default", &old_target]);
-        }
-        return Err(error)
-            .context("enabling greetd failed; attempted to restore the previous display manager");
-    }
-
-    let selected_dm = display_manager_unit(runner).ok().flatten();
-    if !is_greetd_display_manager(selected_dm.as_deref()) {
-        let _ = runner.run("systemctl", &["disable", "greetd.service"]);
-        if let Some(unit) = &old_dm {
-            let _ = runner.run("systemctl", &["enable", unit]);
-        }
-        if old_target != "graphical.target" {
-            let _ = runner.run("systemctl", &["set-default", &old_target]);
-        }
-        bail!(
-            "greetd was enabled but display-manager.service does not resolve to greetd.service (detected: {}). The previous display manager/default target were restored where possible; check the installed Debian greetd package version and systemd unit aliases",
-            selected_dm.as_deref().unwrap_or("not configured")
-        );
+    if let Err(error) = configure_result {
+        return match rollback_failed_configuration(runner, &install_state) {
+            Ok(false) => Err(error).context(
+                "Noctalia Greeter configuration failed; managed files and previous boot settings were rolled back",
+            ),
+            Ok(true) => Err(error).context(
+                "Noctalia Greeter configuration failed; user-modified files were preserved and rollback metadata was retained",
+            ),
+            Err(rollback_error) => Err(error).context(format!(
+                "Noctalia Greeter configuration failed and automatic rollback was incomplete: {rollback_error:#}; rollback metadata was retained"
+            )),
+        };
     }
 
     println!(
@@ -326,6 +320,121 @@ pub fn unconfigure(runner: &dyn Runner) -> Result<bool> {
     )?;
     let _ = runner.run("rmdir", &["--", BACKUP_DIR]);
     println!("greeter rollback: restored previous display manager and configuration");
+    Ok(false)
+}
+
+fn rollback_failed_configuration(
+    runner: &dyn Runner,
+    state: &GreeterInstallState,
+) -> Result<bool> {
+    rollback_failed_configuration_with_paths(
+        runner,
+        state,
+        GREETD_CONFIG,
+        TMPFILES_CONFIG,
+        INSTALL_STATE,
+        BACKUP_DIR,
+    )
+}
+
+fn rollback_failed_configuration_with_paths(
+    runner: &dyn Runner,
+    state: &GreeterInstallState,
+    config_path: &str,
+    tmpfiles_path: &str,
+    state_path: &str,
+    backup_dir: &str,
+) -> Result<bool> {
+    let mut failures = Vec::new();
+    let selected_greetd = match display_manager_unit(runner) {
+        Ok(unit) => is_greetd_display_manager(unit.as_deref()),
+        Err(error) => {
+            failures.push(format!("checking selected display manager: {error:#}"));
+            false
+        }
+    };
+    let greetd_enabled = match runner.run("systemctl", &["is-enabled", "greetd.service"]) {
+        Ok(output) => output.success && output.stdout.trim() == "enabled",
+        Err(error) => {
+            failures.push(format!("checking greetd service state: {error:#}"));
+            false
+        }
+    };
+
+    if selected_greetd || greetd_enabled {
+        if let Err(error) = checked(runner, "systemctl", &["disable", "greetd.service"]) {
+            failures.push(format!("disabling greetd: {error:#}"));
+        }
+    }
+    if let Some(unit) = &state.previous_display_manager {
+        if let Err(error) = checked(runner, "systemctl", &["enable", unit]) {
+            failures.push(format!("restoring display manager {unit}: {error:#}"));
+        }
+    }
+
+    match command_output(runner, "systemctl", &["get-default"]) {
+        Ok(current_target)
+            if current_target == "graphical.target"
+                && !state.previous_default_target.is_empty()
+                && state.previous_default_target != current_target =>
+        {
+            if let Err(error) = checked(
+                runner,
+                "systemctl",
+                &["set-default", &state.previous_default_target],
+            ) {
+                failures.push(format!("restoring default target: {error:#}"));
+            }
+        }
+        Ok(_) => {}
+        Err(error) => failures.push(format!("checking default target: {error:#}")),
+    }
+
+    let mut preserved = false;
+    match restore_managed_file(
+        runner,
+        config_path,
+        state.config_backup.as_deref(),
+        &state.config_sha256,
+    ) {
+        Ok(user_modified) => preserved |= user_modified,
+        Err(error) => failures.push(format!("restoring {config_path}: {error:#}")),
+    }
+    match restore_managed_file(
+        runner,
+        tmpfiles_path,
+        state.tmpfiles_backup.as_deref(),
+        &state.tmpfiles_sha256,
+    ) {
+        Ok(user_modified) => preserved |= user_modified,
+        Err(error) => failures.push(format!("restoring {tmpfiles_path}: {error:#}")),
+    }
+    if let Err(error) = checked(runner, "systemctl", &["daemon-reload"]) {
+        failures.push(format!("reloading systemd units: {error:#}"));
+    }
+
+    if !failures.is_empty() {
+        bail!("Greeter rollback incomplete: {}", failures.join("; "));
+    }
+    if preserved {
+        println!("greeter rollback: user-modified configuration was preserved; rollback metadata retained");
+        return Ok(true);
+    }
+
+    checked(runner, "rm", &["-f", "--", state_path])?;
+    let mut backup_paths = Vec::new();
+    if let Some(path) = &state.config_backup {
+        backup_paths.push(path.as_str());
+    }
+    if let Some(path) = &state.tmpfiles_backup {
+        backup_paths.push(path.as_str());
+    }
+    if !backup_paths.is_empty() {
+        let mut args = vec!["-f", "--"];
+        args.extend(backup_paths);
+        checked(runner, "rm", &args)?;
+    }
+    let _ = runner.run("rmdir", &["--", backup_dir]);
     Ok(false)
 }
 
@@ -596,9 +705,52 @@ fn display_manager_unit(runner: &dyn Runner) -> Result<Option<String>> {
 }
 
 fn write_file(runner: &dyn Runner, path: &str, content: &str) -> Result<()> {
-    let output = runner.run_with_stdin("tee", &[path], content)?;
+    let destination = Path::new(path);
+    let parent = destination
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("/"));
+    let parent = parent
+        .to_str()
+        .context("non-UTF-8 Greeter configuration directory")?;
+
+    let output = runner.run("mktemp", &["-p", parent, ".noctalia-greeter.XXXXXX"])?;
     if !output.success {
-        bail!("writing {path} failed: {}", output.stderr.trim());
+        bail!("staging {path} failed: {}", output.stderr.trim());
+    }
+    let temporary = output.stdout.trim();
+    let temporary_path = Path::new(temporary);
+    if temporary.is_empty()
+        || temporary_path.parent() != Some(Path::new(parent))
+        || !temporary_path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.starts_with(".noctalia-greeter."))
+    {
+        bail!("mktemp returned an unsafe Greeter staging path: {temporary}");
+    }
+
+    let result = (|| -> Result<()> {
+        let output = runner.run_with_stdin("tee", &["--", temporary], content)?;
+        if !output.success {
+            bail!("writing staged {path} failed: {}", output.stderr.trim());
+        }
+        if destination.exists() {
+            checked(runner, "chmod", &["--reference", path, "--", temporary])?;
+        } else {
+            checked(runner, "chmod", &["0644", "--", temporary])?;
+        }
+        checked(runner, "mv", &["-fT", "--", temporary, path])?;
+        Ok(())
+    })();
+
+    if let Err(error) = result {
+        return match checked(runner, "rm", &["-f", "--", temporary]) {
+            Ok(()) => Err(error),
+            Err(cleanup_error) => Err(error.context(format!(
+                "also failed to remove staged Greeter file {temporary}: {cleanup_error:#}"
+            ))),
+        };
     }
     Ok(())
 }
