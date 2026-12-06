@@ -1003,7 +1003,10 @@ fn is_legacy_default_resolved_config(content: &str) -> bool {
         return false;
     }
     let mut lines = content.lines();
-    if lines.next() != Some("# Managed by riceshower-debian") || lines.next() != Some("[Resolve]") {
+        assert!(!should_manage_default_dns_dropin(
+            Some("[Resolve]\\nDNS=10.0.0.53\\n"),
+            generated
+        ));
         return false;
     }
     let Some(servers) = lines.next().and_then(|line| line.strip_prefix("DNS=")) else {
