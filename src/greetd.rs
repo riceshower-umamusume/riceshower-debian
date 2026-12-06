@@ -1357,14 +1357,19 @@ command = "noctalia-greeter-session"
         let config_backup = state.config_backup.clone().unwrap();
         let runner = MockRunner::failing_remove(config_backup.clone());
 
-        let result = restore_unconfigure_files_with_paths(
+        let preserved = restore_unconfigure_files_with_paths(
             &runner,
             &state,
             &config,
             &tmpfiles,
             &state_path,
             &backup_dir,
-        );
+        )
+        .unwrap();
+        assert!(!preserved);
+
+        let result =
+            cleanup_unconfigure_state_with_paths(&runner, &state, &state_path, &backup_dir);
 
         assert!(result.is_err());
         assert_eq!(
