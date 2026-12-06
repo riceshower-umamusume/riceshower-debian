@@ -1114,10 +1114,7 @@ mod tests {
             Self::with_failures(None, Some(path))
         }
 
-        fn with_failures(
-            fail_cp_source: Option<String>,
-            fail_rm_path: Option<String>,
-        ) -> Self {
+        fn with_failures(fail_cp_source: Option<String>, fail_rm_path: Option<String>) -> Self {
             Self {
                 commands: std::sync::Mutex::new(Vec::new()),
                 fail_cp_source,
