@@ -111,4 +111,31 @@ mod tests {
         assert!(resolved.source_tools.contains(&"starship".to_string()));
         assert!(resolved.source_tools.contains(&"gamescope".to_string()));
     }
+    #[test]
+    fn resolving_all_rejects_conflicting_included_profiles_before_install_planning() {
+        let directory = tempfile::tempdir().unwrap();
+        fs::write(
+            directory.path().join("all.toml"),
+            "schema = 1\\nid = \\"all\\"\\nname = \\"All profiles\\"\\nincludes = [\\"gaming\\", \\"terminal\\"]\\n",
+        )
+        .unwrap();
+        fs::write(
+            directory.path().join("gaming.toml"),
+            "schema = 1\\nid = \\"gaming\\"\\nname = \\"Gaming\\"\\nconflicts = [\\"terminal\\"]\\n",
+        )
+        .unwrap();
+        fs::write(
+            directory.path().join("terminal.toml"),
+            "schema = 1\\nid = \\"terminal\\"\\nname = \\"Terminal\\"\\n",
+        )
+        .unwrap();
+
+        let error = resolve(directory.path(), &[])
+            .expect_err("the all profile must not resolve mutually exclusive profiles")
+            .to_string();
+        assert!(error.contains("conflict"), "unexpected error: {error}");
+        assert!(error.contains("gaming"), "unexpected error: {error}");
+        assert!(error.contains("terminal"), "unexpected error: {error}");
+    }
+
 }
