@@ -74,11 +74,121 @@ fn save_install_state(runner: &dyn Runner, state: &GreeterInstallState) -> Resul
     )?;
     let content =
         toml::to_string_pretty(state).context("serializing Noctalia Greeter rollback state")?;
-    let output = runner.run_with_stdin("tee", &[INSTALL_STATE], &content)?;
+    write_state_atomically(runner, INSTALL_STATE, &content)
+}
+
+fn write_state_atomically(runner: &dyn Runner, path: &str, content: &str) -> Result<()> {
+    let destination = Path::new(path);
+    let parent = destination
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("/"));
+    let parent = parent
+        .to_str()
+        .context("non-UTF-8 Greeter state directory")?;
+    let output = runner.run("mktemp", &["-p", parent, ".noctalia-greeter-state.XXXXXX"])?;
     if !output.success {
-        bail!("writing {INSTALL_STATE} failed: {}", output.stderr.trim());
+        bail!("staging {path} failed: {}", output.stderr.trim());
     }
-    checked(runner, "chmod", &["0600", INSTALL_STATE])
+
+    let temporary = output.stdout.trim();
+    let temporary_path = Path::new(temporary);
+    if temporary.is_empty()
+        || temporary_path.parent() != Some(Path::new(parent))
+        || !temporary_path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.starts_with(".noctalia-greeter-state."))
+    {
+        bail!("mktemp returned an unsafe Greeter state path: {temporary}");
+    }
+
+    let result = (|| -> Result<()> {
+        let output = runner.run_with_stdin("tee", &["--", temporary], content)?;
+        if !output.success {
+            bail!("writing staged {path} failed: {}", output.stderr.trim());
+        }
+        checked(runner, "chmod", &["0600", "--", temporary])?;
+        checked(runner, "mv", &["-fT", "--", temporary, path])?;
+        Ok(())
+    })();
+
+    if let Err(error) = result {
+        return match checked(runner, "rm", &["-f", "--", temporary]) {
+            Ok(()) => Err(error),
+            Err(cleanup_error) => Err(error.context(format!(
+                "also failed to remove staged Greeter state {temporary}: {cleanup_error:#}"
+            ))),
+        };
+    }
+    Ok(())
+}
+
+fn create_reconfiguration_backup_dir(runner: &dyn Runner) -> Result<String> {
+    checked(runner, "install", &["-d", "-m", "0700", "--", BACKUP_DIR])?;
+    let output = runner.run("mktemp", &["-d", "-p", BACKUP_DIR, "reconfigure.XXXXXXXX"])?;
+    if !output.success {
+        bail!("creating Greeter reconfiguration snapshot failed: {}", output.stderr.trim());
+    }
+    let directory = output.stdout.trim();
+    let path = Path::new(directory);
+    if directory.is_empty()
+        || path.parent() != Some(Path::new(BACKUP_DIR))
+        || !path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.starts_with("reconfigure."))
+    {
+        bail!("mktemp returned an unsafe Greeter reconfiguration directory: {directory}");
+    }
+    Ok(directory.to_string())
+}
+
+fn backup_optional_file(
+    runner: &dyn Runner,
+    source: &str,
+    destination: &str,
+) -> Result<Option<String>> {
+    if !Path::new(source).exists() {
+        return Ok(None);
+    }
+    checked(runner, "cp", &["-a", "--", source, destination])?;
+    Ok(Some(destination.to_string()))
+}
+
+fn save_reconfiguration_state(
+    runner: &dyn Runner,
+    directory: &str,
+    state: &GreeterInstallState,
+) -> Result<String> {
+    let path = format!("{directory}/rollback.toml");
+    let content = toml::to_string_pretty(state)
+        .context("serializing Greeter reconfiguration rollback state")?;
+    let output = runner.run_with_stdin("tee", &["--", &path], &content)?;
+    if !output.success {
+        bail!("writing Greeter reconfiguration rollback state failed: {}", output.stderr.trim());
+    }
+    checked(runner, "chmod", &["0600", "--", &path])?;
+    Ok(path)
+}
+
+fn cleanup_reconfiguration_backup(
+    runner: &dyn Runner,
+    directory: &str,
+    state_path: &str,
+    state: &GreeterInstallState,
+) -> Result<()> {
+    let mut paths = vec![state_path.to_string()];
+    if let Some(path) = &state.config_backup {
+        paths.push(path.clone());
+    }
+    if let Some(path) = &state.tmpfiles_backup {
+        paths.push(path.clone());
+    }
+    let mut args = vec!["-f", "--"];
+    args.extend(paths.iter().map(String::as_str));
+    checked(runner, "rm", &args)?;
+    checked(runner, "rmdir", &["--", directory])
 }
 
 pub fn configure(runner: &dyn Runner, dry_run: bool) -> Result<()> {
@@ -111,25 +221,27 @@ pub fn configure(runner: &dyn Runner, dry_run: bool) -> Result<()> {
     }
 
     let old_target = command_output(runner, "systemctl", &["get-default"])?;
-    let old_dm = display_manager_unit(runner)?.filter(|unit| unit != "greetd.service");
-    let mut install_state = if let Some(saved) = load_install_state(runner)? {
+    let current_dm = display_manager_unit(runner)?;
+    let old_dm = current_dm
+        .clone()
+        .filter(|unit| unit != "greetd.service");
+    let previous_install_state = load_install_state(runner)?;
+    let reconfiguring = previous_install_state.is_some();
+
+    let mut install_state = if let Some(saved) = previous_install_state {
         saved
     } else {
         checked(runner, "install", &["-d", "-m", "0700", "--", BACKUP_DIR])?;
-        let config_backup = if Path::new(GREETD_CONFIG).exists() {
-            let backup = format!("{BACKUP_DIR}/greetd-config.original");
-            checked(runner, "cp", &["-a", "--", GREETD_CONFIG, &backup])?;
-            Some(backup)
-        } else {
-            None
-        };
-        let tmpfiles_backup = if Path::new(TMPFILES_CONFIG).exists() {
-            let backup = format!("{BACKUP_DIR}/tmpfiles.original");
-            checked(runner, "cp", &["-a", "--", TMPFILES_CONFIG, &backup])?;
-            Some(backup)
-        } else {
-            None
-        };
+        let config_backup = backup_optional_file(
+            runner,
+            GREETD_CONFIG,
+            &format!("{BACKUP_DIR}/greetd-config.original"),
+        )?;
+        let tmpfiles_backup = backup_optional_file(
+            runner,
+            TMPFILES_CONFIG,
+            &format!("{BACKUP_DIR}/tmpfiles.original"),
+        )?;
         GreeterInstallState {
             schema: 1,
             config_backup,
@@ -140,9 +252,59 @@ pub fn configure(runner: &dyn Runner, dry_run: bool) -> Result<()> {
             previous_display_manager: old_dm.clone(),
         }
     };
-    install_state.config_sha256 = content_hash(updated.as_bytes());
-    install_state.tmpfiles_sha256 = content_hash(tmpfiles.as_bytes());
-    save_install_state(runner, &install_state)?;
+
+    let mut reconfiguration_transaction: Option<(String, String, GreeterInstallState)> = None;
+    if reconfiguring {
+        let transaction_dir = create_reconfiguration_backup_dir(runner)?;
+        let transaction_result = (|| -> Result<(String, GreeterInstallState)> {
+            let config_backup = backup_optional_file(
+                runner,
+                GREETD_CONFIG,
+                &format!("{transaction_dir}/greetd.current"),
+            )?;
+            let tmpfiles_backup = backup_optional_file(
+                runner,
+                TMPFILES_CONFIG,
+                &format!("{transaction_dir}/tmpfiles.current"),
+            )?;
+            let transaction_state = reconfiguration_rollback_state(
+                config_backup,
+                tmpfiles_backup,
+                &updated,
+                &tmpfiles,
+                &old_target,
+                current_dm.clone(),
+            );
+            let transaction_state_path =
+                save_reconfiguration_state(runner, &transaction_dir, &transaction_state)?;
+            Ok((transaction_state_path, transaction_state))
+        })();
+
+        match transaction_result {
+            Ok((transaction_state_path, transaction_state)) => {
+                reconfiguration_transaction = Some((
+                    transaction_dir,
+                    transaction_state_path,
+                    transaction_state,
+                ));
+            }
+            Err(error) => {
+                let cleanup = checked(runner, "rm", &["-rf", "--", &transaction_dir]);
+                return match cleanup {
+                    Ok(()) => Err(error).context(
+                        "could not prepare a complete Greeter reconfiguration snapshot; no configuration was changed",
+                    ),
+                    Err(cleanup_error) => Err(error).context(format!(
+                        "could not prepare a complete Greeter reconfiguration snapshot; cleanup of {transaction_dir} also failed: {cleanup_error:#}"
+                    )),
+                };
+            }
+        }
+    } else {
+        install_state.config_sha256 = content_hash(updated.as_bytes());
+        install_state.tmpfiles_sha256 = content_hash(tmpfiles.as_bytes());
+        save_install_state(runner, &install_state)?;
+    }
 
     let configure_result = (|| -> Result<()> {
         if current != updated {
@@ -213,13 +375,32 @@ pub fn configure(runner: &dyn Runner, dry_run: bool) -> Result<()> {
                 selected_dm.as_deref().unwrap_or("not configured")
             );
         }
+
+        install_state.config_sha256 = content_hash(updated.as_bytes());
+        install_state.tmpfiles_sha256 = content_hash(tmpfiles.as_bytes());
+        save_install_state(runner, &install_state)?;
         Ok(())
     })();
 
     if let Err(error) = configure_result {
-        return match rollback_failed_configuration(runner, &install_state) {
+        let rollback_result = if let Some((transaction_dir, transaction_state_path, transaction_state)) =
+            reconfiguration_transaction.as_ref()
+        {
+            rollback_failed_configuration_with_paths(
+                runner,
+                transaction_state,
+                GREETD_CONFIG,
+                TMPFILES_CONFIG,
+                transaction_state_path,
+                transaction_dir,
+            )
+        } else {
+            rollback_failed_configuration(runner, &install_state)
+        };
+
+        return match rollback_result {
             Ok(false) => Err(error).context(
-                "Noctalia Greeter configuration failed; managed files and previous boot settings were rolled back",
+                "Noctalia Greeter configuration failed; the previous working configuration and boot settings were restored",
             ),
             Ok(true) => Err(error).context(
                 "Noctalia Greeter configuration failed; user-modified files were preserved and rollback metadata was retained",
@@ -228,6 +409,21 @@ pub fn configure(runner: &dyn Runner, dry_run: bool) -> Result<()> {
                 "Noctalia Greeter configuration failed and automatic rollback was incomplete: {rollback_error:#}; rollback metadata was retained"
             )),
         };
+    }
+
+    if let Some((transaction_dir, transaction_state_path, transaction_state)) =
+        reconfiguration_transaction.as_ref()
+    {
+        if let Err(error) = cleanup_reconfiguration_backup(
+            runner,
+            transaction_dir,
+            transaction_state_path,
+            transaction_state,
+        ) {
+            eprintln!(
+                "warning: Greeter reconfiguration succeeded, but temporary rollback snapshot cleanup failed at {transaction_dir}: {error:#}"
+            );
+        }
     }
 
     println!(
@@ -321,6 +517,25 @@ pub fn unconfigure(runner: &dyn Runner) -> Result<bool> {
     let _ = runner.run("rmdir", &["--", BACKUP_DIR]);
     println!("greeter rollback: restored previous display manager and configuration");
     Ok(false)
+}
+
+fn reconfiguration_rollback_state(
+    config_backup: Option<String>,
+    tmpfiles_backup: Option<String>,
+    next_config: &str,
+    next_tmpfiles: &str,
+    previous_default_target: &str,
+    previous_display_manager: Option<String>,
+) -> GreeterInstallState {
+    GreeterInstallState {
+        schema: 1,
+        config_backup,
+        config_sha256: content_hash(next_config.as_bytes()),
+        tmpfiles_backup,
+        tmpfiles_sha256: content_hash(next_tmpfiles.as_bytes()),
+        previous_default_target: previous_default_target.to_string(),
+        previous_display_manager,
+    }
 }
 
 fn rollback_failed_configuration(runner: &dyn Runner, state: &GreeterInstallState) -> Result<bool> {
