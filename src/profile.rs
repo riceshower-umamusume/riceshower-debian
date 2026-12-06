@@ -94,14 +94,10 @@ pub fn resolve(root: &Path, ids: &[String]) -> Result<ResolvedProfiles> {
             .with_context(|| format!("resolved profile '{id}' disappeared"))?;
         for conflicting_id in &profile.conflicts {
             if !profiles.contains_key(conflicting_id) {
-                bail!(
-                    "profile '{id}' declares a conflict with unknown profile '{conflicting_id}'"
-                );
+                bail!("profile '{id}' declares a conflict with unknown profile '{conflicting_id}'");
             }
             if seen.contains(conflicting_id) {
-                bail!(
-                    "profiles '{id}' and '{conflicting_id}' conflict; select only one of them"
-                );
+                bail!("profiles '{id}' and '{conflicting_id}' conflict; select only one of them");
             }
         }
     }
