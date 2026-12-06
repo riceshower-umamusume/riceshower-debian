@@ -1508,6 +1508,18 @@ mod tests {
     }
 
     #[test]
+    fn default_dns_preserves_unmanaged_resolver_dropins() {
+        let generated = "# Managed by riceshower-debian\n[Resolve]\nDNS=192.0.2.1\n";
+        let custom = "# administrator-managed\n[Resolve]\nDNS=10.0.0.53\nDomains=corp.example\n";
+
+        assert!(should_manage_default_dns_dropin(None, generated));
+        assert!(should_manage_default_dns_dropin(Some(generated), generated));
+        assert!(should_manage_default_dns_dropin(Some(generated), "new generated config"));
+        assert!(!should_manage_default_dns_dropin(Some(custom), generated));
+        assert!(!should_manage_default_dns_dropin(Some("[Resolve]\nDNS=10.0.0.53\n"), generated));
+    }
+
+    #[test]
     fn validates_only_resolver_dropin_backups_in_the_expected_directory() {
         assert!(is_valid_resolved_dropin_backup(
             "/etc/systemd/resolved.conf.d/90-riceshower-debian.conf.riceshower-backup-123456-42"
