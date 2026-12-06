@@ -696,7 +696,10 @@ fn restore_unconfigure_files_with_paths(
     }
 
     if !failures.is_empty() {
-        bail!("Greeter configuration restore incomplete: {}", failures.join("; "));
+        bail!(
+            "Greeter configuration restore incomplete: {}",
+            failures.join("; ")
+        );
     }
     Ok(preserved)
 }
