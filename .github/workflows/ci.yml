@@ -140,6 +140,10 @@ jobs:
         run: |
           su ci -c 'cd "$GITHUB_WORKSPACE" && export PATH="/opt/cargo/bin:$PATH" CARGO_HOME=/opt/cargo RUSTUP_HOME=/opt/rustup && ./install.sh build --tool yazi'
 
+      - name: Build and install TwinDesk Full KVM from source on Debian Sid
+        if: matrix.image == 'debian:sid'
+        run: bash scripts/install-twindesk-fullkvm.sh
+
       - name: Install llama.cpp CPU and Vulkan source build dependencies on Debian Sid
         if: matrix.image == 'debian:sid'
         run: sh tests/llama-cpp-source-build.sh --install-deps
