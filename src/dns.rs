@@ -2,6 +2,7 @@ use crate::process::Runner;
 use anyhow::{bail, Context, Result};
 use sha2::{Digest, Sha256};
 use std::fs;
+use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -332,7 +333,10 @@ fn backup_unmanaged(runner: &dyn Runner, path: &str, marker: &str) -> Result<Opt
     if !exists(runner, path)? {
         return Ok(None);
     }
-    if fs::read_to_string(path).is_ok_and(|content| content.contains(marker)) {
+    if fs::read_to_string(path).is_ok_and(|content| {
+        content.contains(marker)
+            || (path == DROP_IN && is_legacy_default_resolved_config(&content))
+    }) {
         return Ok(None);
     }
     let backup = backup_name(path);
@@ -635,6 +639,17 @@ pub fn configure_cloudflare(
     } else {
         preinstall_resolv_backup.map(str::to_string)
     };
+    let mut resolved_dropin_backup = existing_state
+        .as_deref()
+        .and_then(|content| dns_state_value(content, "resolved_dropin_backup"))
+        .filter(|value| !value.is_empty())
+        .map(str::to_string);
+    if resolved_dropin_backup
+        .as_deref()
+        .is_some_and(|path| !is_valid_resolved_dropin_backup(path))
+    {
+        bail!("DNS state contains an unrecognized resolver drop-in backup path");
+    }
     let files = [
         (CLOUDFLARE_CONFIG, cloudflare_instance_config()),
         (QUAD9_CONFIG, quad9_instance_config()),
@@ -657,6 +672,12 @@ pub fn configure_cloudflare(
     for (path, expected) in files {
         match fs::read_to_string(path) {
             Ok(current) if current == expected => {}
+            Ok(current) if path == DROP_IN && is_legacy_default_resolved_config(&current) => {
+                let backup = snapshot_path(runner, path)?
+                    .context("legacy RiceShower resolver drop-in disappeared during migration")?;
+                resolved_dropin_backup = Some(backup.clone());
+                snapshots.push((path.to_string(), Some(backup)));
+            }
             Ok(current) if path == DROP_IN && current == legacy_resolved_config() => {
                 snapshots.push((path.to_string(), snapshot_path(runner, path)?));
             }
@@ -726,8 +747,9 @@ pub fn configure_cloudflare(
                 String::new()
             };
             let state_content = format!(
-                "{CLOUDFLARE_MARKER}\nresolv_backup={}\ndefault_proxy_config_sha256={}\ndefault_proxy_config_preexisting={}\ndefault_dnscrypt_preexisting={}\n",
+                "{CLOUDFLARE_MARKER}\nresolv_backup={}\nresolved_dropin_backup={}\ndefault_proxy_config_sha256={}\ndefault_proxy_config_preexisting={}\ndefault_dnscrypt_preexisting={}\n",
                 persistent_resolv_backup.as_deref().unwrap_or(""),
+                resolved_dropin_backup.as_deref().unwrap_or(""),
                 default_proxy_hash,
                 default_proxy_config_preexisting,
                 preserve_default_dnscrypt
@@ -936,6 +958,96 @@ DNSStubListener=yes
 "#
 }
 
+fn is_legacy_default_resolved_config(content: &str) -> bool {
+    if !content.ends_with('\n') {
+        return false;
+    }
+    let mut lines = content.lines();
+    if lines.next() != Some("# Managed by riceshower-debian")
+        || lines.next() != Some("[Resolve]")
+    {
+        return false;
+    }
+    let Some(servers) = lines.next().and_then(|line| line.strip_prefix("DNS=")) else {
+        return false;
+    };
+    if lines.next().is_some() {
+        return false;
+    }
+    let servers = servers.split_whitespace().collect::<Vec<_>>();
+    !servers.is_empty()
+        && servers
+            .iter()
+            .all(|server| server.parse::<IpAddr>().is_ok())
+}
+
+fn is_valid_resolved_dropin_backup(path: &str) -> bool {
+    let Some(name) = Path::new(path).file_name().and_then(|name| name.to_str()) else {
+        return false;
+    };
+    Path::new(path).parent() == Some(Path::new("/etc/systemd/resolved.conf.d"))
+        && name
+            .strip_prefix("90-riceshower-debian.conf.riceshower-backup-")
+            .is_some_and(|suffix| {
+                !suffix.is_empty()
+                    && suffix
+                        .chars()
+                        .all(|character| character.is_ascii_digit() || character == '-')
+            })
+}
+
+fn is_managed_dns_state(content: &str) -> bool {
+    let mut lines = content.lines();
+    if lines.next() != Some(CLOUDFLARE_MARKER) {
+        return false;
+    }
+    lines.all(|line| {
+        if let Some(value) = line.strip_prefix("resolv_backup=") {
+            value.is_empty() || is_valid_resolv_backup(value)
+        } else if let Some(value) = line.strip_prefix("resolved_dropin_backup=") {
+            value.is_empty() || is_valid_resolved_dropin_backup(value)
+        } else if let Some(value) = line.strip_prefix("default_proxy_config_sha256=") {
+            value.is_empty()
+                || (value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit()))
+        } else if let Some(value) = line.strip_prefix("default_proxy_config_preexisting=")
+            .or_else(|| line.strip_prefix("default_dnscrypt_preexisting="))
+        {
+            matches!(value, "true" | "false")
+        } else {
+            false
+        }
+    })
+}
+
+fn restore_resolved_dropin_backup(runner: &dyn Runner, state: &str) -> Result<bool> {
+    let Some(backup) = dns_state_value(state, "resolved_dropin_backup")
+        .filter(|value| !value.is_empty())
+    else {
+        return Ok(true);
+    };
+    if !is_valid_resolved_dropin_backup(backup) {
+        println!("dns: refusing to restore from unrecognized resolver drop-in backup {backup}");
+        return Ok(false);
+    }
+    if !exists(runner, backup)? {
+        println!("dns: resolver drop-in backup {backup} is missing; preserving DNS state");
+        return Ok(false);
+    }
+    if exists(runner, DROP_IN)? {
+        println!("dns: preserving {DROP_IN}; it exists, so the saved resolver drop-in was not restored");
+        return Ok(false);
+    }
+    let output = runner.run("mv", &["--", backup, DROP_IN])?;
+    if !output.success {
+        bail!(
+            "restoring {DROP_IN} from {backup} failed: {}",
+            output.stderr.trim()
+        );
+    }
+    println!("dns: restored previous resolver drop-in from {backup}");
+    Ok(true)
+}
+
 fn file_matches(path: &str, expected: &str) -> bool {
     if fs::symlink_metadata(path).is_ok_and(|metadata| metadata.file_type().is_symlink()) {
         return false;
@@ -1101,14 +1213,10 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
                 }
             }
         }
-        let state_is_managed = content.lines().next() == Some(CLOUDFLARE_MARKER)
-            && content.lines().all(|line| {
-                line == CLOUDFLARE_MARKER
-                    || line.starts_with("resolv_backup=")
-                    || line.starts_with("default_proxy_config_sha256=")
-                    || line.starts_with("default_proxy_config_preexisting=")
-                    || line.starts_with("default_dnscrypt_preexisting=")
-            });
+        if !restore_resolved_dropin_backup(runner, content)? {
+            preserved = true;
+        }
+        let state_is_managed = is_managed_dns_state(content);
         let default_dnscrypt_preexisting = dns_state_value(content, "default_dnscrypt_preexisting");
         if default_dnscrypt_preexisting == Some("true")
             || (default_dnscrypt_preexisting != Some("true")
