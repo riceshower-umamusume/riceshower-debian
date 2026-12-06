@@ -1059,11 +1059,11 @@ mod tests {
     fn reconfiguration_rollback_keeps_last_good_greeter_and_original_uninstall_state() {
         let directory = tempfile::tempdir().unwrap();
         let previous_config =
-            "[default_session]\\ncommand = \\"previous-noctalia-greeter\\"\\n";
-        let previous_tmpfiles = "# previously managed greeter tmpfiles\\n";
+            "[default_session]\ncommand = \\"previous-noctalia-greeter\\"\n";
+        let previous_tmpfiles = "# previously managed greeter tmpfiles\n";
         let next_config =
-            "[default_session]\\ncommand = \\"next-noctalia-greeter\\"\\n";
-        let next_tmpfiles = "d /var/lib/noctalia-greeter 0750 greeter greeter -\\n";
+            "[default_session]\ncommand = \\"next-noctalia-greeter\\"\n";
+        let next_tmpfiles = "d /var/lib/noctalia-greeter 0750 greeter greeter -\n";
         let (saved_state, config, tmpfiles, permanent_state_path, permanent_backup_dir) =
             fixture_install_state(directory.path(), previous_config, previous_tmpfiles);
         let permanent_state_contents = std::fs::read_to_string(&permanent_state_path).unwrap();
@@ -1111,14 +1111,14 @@ mod tests {
         );
         assert_eq!(
             std::fs::read_to_string(original_config_backup).unwrap(),
-            "[default_session]\\ncommand = \\"agreety\\"\\n"
+            "[default_session]\ncommand = \\"agreety\\"\n"
         );
         assert_eq!(
             std::fs::read_to_string(original_tmpfiles_backup).unwrap(),
-            "# previous tmpfiles config\\n"
+            "# previous tmpfiles config\n"
         );
 
-        let commands = runner.commands.lock().unwrap().join("\\n");
+        let commands = runner.commands.lock().unwrap().join("\n");
         assert!(commands.contains("systemctl enable greetd.service"));
         assert!(!commands.contains("systemctl enable lightdm.service"));
         assert!(!commands.contains("systemctl set-default multi-user.target"));
