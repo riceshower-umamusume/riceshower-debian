@@ -32,7 +32,8 @@ run() {
 }
 
 if [ "$DRY_RUN" -eq 1 ]; then
-  say "dry-run: would install Node.js/npm and native build dependencies with APT"
+  say "dry-run: would install native build dependencies with APT"
+  say "dry-run: would use Node.js >= 22.12 with bundled npm, downloading a checksum-verified Node.js 24 binary if needed"
   say "dry-run: would clone https://github.com/InukaAsith/TwinDesk at ref $REF"
   say "dry-run: would validate the pinned git dependency allowlist, then run npm ci --allow-git=all, build Linux helpers, and TWINDESK_EDITION=full-kvm npm run dist"
   say "dry-run: would install the generated TwinDesk-FullKVM-*.deb with APT"
@@ -55,19 +56,45 @@ if [ "$(id -u)" -ne 0 ]; then SUDO=(sudo); fi
 
 run "${SUDO[@]}" apt-get update
 run "${SUDO[@]}" apt-get install -y --no-install-recommends \
-  build-essential ca-certificates curl git pkg-config nodejs npm \
+  build-essential ca-certificates curl git pkg-config \
   libx11-dev libxi-dev libxtst-dev libxext-dev libxrandr-dev \
-  libxfixes-dev libglib2.0-dev libpam0g-dev
-
-NODE_MAJOR="$(node -p 'Number(process.versions.node.split(".")[0])')"
-if [ "$NODE_MAJOR" -lt 18 ]; then
-  say "Node.js 18 or newer is required by upstream TwinDesk (found: $(node --version))"
-  exit 1
-fi
+  libxfixes-dev libglib2.0-dev
 
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/riceshower-twindesk-fullkvm.XXXXXX")"
 cleanup() { rm -rf -- "$WORK_DIR"; }
 trap cleanup EXIT
+
+node_version_ok() {
+  command -v node >/dev/null 2>&1 || return 1
+  command -v npm >/dev/null 2>&1 || return 1
+  node -e '
+    const [major, minor] = process.versions.node.split(".").map(Number);
+    process.exit(major > 22 || (major === 22 && minor >= 12) || major >= 24 ? 0 : 1);
+  '
+}
+
+if ! node_version_ok; then
+  say "installing a temporary, checksum-verified Node.js 24 runtime with bundled npm"
+  NODE_DIST="https://nodejs.org/dist/latest-v24.x"
+  run curl -fsS "$NODE_DIST/SHASUMS256.txt" -o "$WORK_DIR/SHASUMS256.txt"
+  NODE_ARCHIVE="$(awk '$2 ~ /^node-v.*-linux-x64\.tar\.xz$/ { print $2; exit }' "$WORK_DIR/SHASUMS256.txt")"
+  [ -n "$NODE_ARCHIVE" ] || { say "could not find the Node.js 24 linux-x64 archive"; exit 1; }
+  run curl -fsS "$NODE_DIST/$NODE_ARCHIVE" -o "$WORK_DIR/$NODE_ARCHIVE"
+  (cd "$WORK_DIR" && grep -E "^[0-9a-f]{64}  ${NODE_ARCHIVE}$" SHASUMS256.txt | sha256sum -c -)
+  run tar -xJf "$WORK_DIR/$NODE_ARCHIVE" -C "$WORK_DIR"
+  NODE_BIN="$WORK_DIR/${NODE_ARCHIVE%.tar.xz}/bin"
+  export PATH="$NODE_BIN:$PATH"
+fi
+
+node_version_ok || {
+  say "Node.js 22.12 or newer is required by upstream Electron (found: $(node --version 2>/dev/null || echo unavailable))"
+  exit 1
+}
+say "using Node.js $(node --version) and npm $(npm --version)"
+
+if ! [ -r /usr/include/security/pam_modules.h ]; then
+  say "PAM development headers are unavailable; upstream will omit the optional biometric PAM module"
+fi
 
 run git clone --filter=blob:none --depth=1 https://github.com/InukaAsith/TwinDesk.git "$WORK_DIR/TwinDesk"
 if [ "$REF" != main ]; then
