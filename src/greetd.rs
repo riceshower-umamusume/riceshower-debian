@@ -166,7 +166,10 @@ fn save_reconfiguration_state(
         .context("serializing Greeter reconfiguration rollback state")?;
     let output = runner.run_with_stdin("tee", &["--", &path], &content)?;
     if !output.success {
-        bail!("writing Greeter reconfiguration rollback state failed: {}", output.stderr.trim());
+        bail!(
+            "writing Greeter reconfiguration rollback state failed: {}",
+            output.stderr.trim()
+        );
     }
     checked(runner, "chmod", &["0600", "--", &path])?;
     Ok(path)
@@ -222,9 +225,7 @@ pub fn configure(runner: &dyn Runner, dry_run: bool) -> Result<()> {
 
     let old_target = command_output(runner, "systemctl", &["get-default"])?;
     let current_dm = display_manager_unit(runner)?;
-    let old_dm = current_dm
-        .clone()
-        .filter(|unit| unit != "greetd.service");
+    let old_dm = current_dm.clone().filter(|unit| unit != "greetd.service");
     let previous_install_state = load_install_state(runner)?;
     let reconfiguring = previous_install_state.is_some();
 
@@ -282,11 +283,8 @@ pub fn configure(runner: &dyn Runner, dry_run: bool) -> Result<()> {
 
         match transaction_result {
             Ok((transaction_state_path, transaction_state)) => {
-                reconfiguration_transaction = Some((
-                    transaction_dir,
-                    transaction_state_path,
-                    transaction_state,
-                ));
+                reconfiguration_transaction =
+                    Some((transaction_dir, transaction_state_path, transaction_state));
             }
             Err(error) => {
                 let cleanup = checked(runner, "rm", &["-rf", "--", &transaction_dir]);
@@ -383,20 +381,21 @@ pub fn configure(runner: &dyn Runner, dry_run: bool) -> Result<()> {
     })();
 
     if let Err(error) = configure_result {
-        let rollback_result = if let Some((transaction_dir, transaction_state_path, transaction_state)) =
-            reconfiguration_transaction.as_ref()
-        {
-            rollback_failed_configuration_with_paths(
-                runner,
-                transaction_state,
-                GREETD_CONFIG,
-                TMPFILES_CONFIG,
-                transaction_state_path,
-                transaction_dir,
-            )
-        } else {
-            rollback_failed_configuration(runner, &install_state)
-        };
+        let rollback_result =
+            if let Some((transaction_dir, transaction_state_path, transaction_state)) =
+                reconfiguration_transaction.as_ref()
+            {
+                rollback_failed_configuration_with_paths(
+                    runner,
+                    transaction_state,
+                    GREETD_CONFIG,
+                    TMPFILES_CONFIG,
+                    transaction_state_path,
+                    transaction_dir,
+                )
+            } else {
+                rollback_failed_configuration(runner, &install_state)
+            };
 
         return match rollback_result {
             Ok(false) => Err(error).context(
