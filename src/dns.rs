@@ -309,7 +309,7 @@ fn snapshot_path(runner: &dyn Runner, path: &str) -> Result<Option<String>> {
 
 fn restore_snapshots(runner: &dyn Runner, snapshots: &[(String, Option<String>)]) -> Result<()> {
     for (path, backup) in snapshots.iter().rev() {
-        let output = runner.run("rm", &["-f", path])?;
+        let output = runner.run("rm", &["-f", "--", path])?;
         if !output.success {
             bail!(
                 "removing failed DNS target {path} during rollback: {}",
@@ -317,16 +317,32 @@ fn restore_snapshots(runner: &dyn Runner, snapshots: &[(String, Option<String>)]
             );
         }
         if let Some(backup) = backup {
-            let output = runner.run("cp", &["-a", backup, path])?;
+            let output = runner.run("cp", &["-a", "--", backup, path])?;
             if !output.success {
                 bail!(
                     "restoring {path} from {backup} failed: {}",
                     output.stderr.trim()
                 );
             }
+            let output = runner.run("rm", &["-f", "--", backup])?;
+            if !output.success {
+                bail!(
+                    "removing rollback snapshot {backup} after restoring {path} failed: {}",
+                    output.stderr.trim()
+                );
+            }
         }
     }
     Ok(())
+}
+
+fn ensure_regular_managed_target(path: &str) -> Result<()> {
+    match fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.file_type().is_file() => Ok(()),
+        Ok(_) => bail!("refusing to replace non-regular DNS target {path}"),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error).with_context(|| format!("inspecting DNS target {path}")),
+    }
 }
 
 fn backup_unmanaged(runner: &dyn Runner, path: &str, marker: &str) -> Result<Option<PathBuf>> {
@@ -349,6 +365,7 @@ fn backup_unmanaged(runner: &dyn Runner, path: &str, marker: &str) -> Result<Opt
 }
 
 fn write_managed_file(runner: &dyn Runner, path: &str, content: &str, marker: &str) -> Result<()> {
+    ensure_regular_managed_target(path)?;
     if let Ok(current) = fs::read_to_string(path) {
         if current == content {
             return Ok(());
@@ -670,6 +687,7 @@ pub fn configure_cloudflare(
         snapshots.push((resolv_path.to_string(), snapshot_path(runner, resolv_path)?));
     }
     for (path, expected) in files {
+        ensure_regular_managed_target(path)?;
         match fs::read_to_string(path) {
             Ok(current) if current == expected => {}
             Ok(current) if path == DROP_IN && is_legacy_default_resolved_config(&current) => {
