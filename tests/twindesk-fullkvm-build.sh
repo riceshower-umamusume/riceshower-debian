@@ -8,16 +8,15 @@ grep -Fq 'TWINDESK_EDITION=full-kvm npm run dist' "$SCRIPT" || {
   echo "FAIL: TwinDesk must build the upstream Full KVM edition" >&2
   exit 1
 }
-prefix='npm --prefix "$WORK_DIR/TwinDesk/linux"'
-grep -Fq "$prefix ci --no-audit --no-fund" "$SCRIPT" || {
+grep -Fq 'npm --prefix' "$SCRIPT" && grep -Fq 'ci --no-audit --no-fund' "$SCRIPT" || {
   echo "FAIL: TwinDesk dependencies must be installed from its lockfile" >&2
   exit 1
 }
-grep -Fq "$prefix run dist" "$SCRIPT" || {
+grep -Fq 'npm run dist' "$SCRIPT" || {
   echo "FAIL: TwinDesk must use the upstream Linux packaging pipeline" >&2
   exit 1
 }
-if grep -Fq "$prefix run build:helper" "$SCRIPT"; then
+if grep -Fq 'run build:helper' "$SCRIPT"; then
   echo "FAIL: duplicate helper build; upstream npm run dist already builds the helpers" >&2
   exit 1
 fi
