@@ -32,8 +32,16 @@ grep -Fq 'libxtst-dev' "$SCRIPT" || {
   echo "FAIL: missing XTest development headers required by upstream Linux helper" >&2
   exit 1
 }
-grep -Fq 'Node.js 18 or newer is required' "$SCRIPT" || {
-  echo "FAIL: TwinDesk Node.js runtime requirement must be checked before build" >&2
+grep -Fq 'Node.js 22.12 or newer is required' "$SCRIPT" || {
+  echo "FAIL: current upstream Electron requires Node.js 22.12 or newer" >&2
+  exit 1
+}
+if grep -Eq 'apt-get install[^\n]*(nodejs|npm)|libpam0g-dev' "$SCRIPT"; then
+  echo "FAIL: avoid Sid's broken npm dependency closure and do not require optional PAM headers" >&2
+  exit 1
+fi
+grep -Fq 'SHASUMS256.txt' "$SCRIPT" || {
+  echo "FAIL: downloaded Node.js runtime must be checksum-verified" >&2
   exit 1
 }
 grep -Fq 'rev-parse HEAD' "$SCRIPT" || {
