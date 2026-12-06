@@ -78,9 +78,6 @@ fi
 UPSTREAM_COMMIT="$(git -C "$WORK_DIR/TwinDesk" rev-parse HEAD)"
 say "Building upstream commit $UPSTREAM_COMMIT"
 
-# npm 12 denies git dependencies by default. TwinDesk's lockfile currently
-# contains exactly one git dependency: Electron's node-gyp fork pinned to a
-# reviewed commit. Validate the complete allowlist before opting in to git.
 validate_git_dependencies() {
   node - "$WORK_DIR/TwinDesk/linux/package-lock.json" <<'NODE'
 const fs = require("node:fs");
