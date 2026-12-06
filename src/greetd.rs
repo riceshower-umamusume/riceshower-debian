@@ -654,8 +654,6 @@ fn restore_managed_file(
         if !managed_hash_matches(Some(actual_hash), expected_hash) {
             if let Some(backup) = backup {
                 if path_hash(backup)?.as_deref() == Some(actual_hash.as_str()) {
-                    // A prior unconfigure attempt already restored this file.
-                    // Treat it as complete so a later retry can finish metadata cleanup.
                     return Ok(false);
                 }
             }
