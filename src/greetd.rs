@@ -1058,11 +1058,9 @@ mod tests {
     #[test]
     fn reconfiguration_rollback_keeps_last_good_greeter_and_original_uninstall_state() {
         let directory = tempfile::tempdir().unwrap();
-        let previous_config =
-            "[default_session]\ncommand = \"previous-noctalia-greeter\"\n";
+        let previous_config = "[default_session]\ncommand = \"previous-noctalia-greeter\"\n";
         let previous_tmpfiles = "# previously managed greeter tmpfiles\n";
-        let next_config =
-            "[default_session]\ncommand = \"next-noctalia-greeter\"\n";
+        let next_config = "[default_session]\ncommand = \"next-noctalia-greeter\"\n";
         let next_tmpfiles = "d /var/lib/noctalia-greeter 0750 greeter greeter -\n";
         let (saved_state, config, tmpfiles, permanent_state_path, permanent_backup_dir) =
             fixture_install_state(directory.path(), previous_config, previous_tmpfiles);
@@ -1104,7 +1102,10 @@ mod tests {
 
         assert!(!preserved);
         assert_eq!(std::fs::read_to_string(&config).unwrap(), previous_config);
-        assert_eq!(std::fs::read_to_string(&tmpfiles).unwrap(), previous_tmpfiles);
+        assert_eq!(
+            std::fs::read_to_string(&tmpfiles).unwrap(),
+            previous_tmpfiles
+        );
         assert_eq!(
             std::fs::read_to_string(&permanent_state_path).unwrap(),
             permanent_state_contents
@@ -1125,5 +1126,4 @@ mod tests {
         assert!(!std::path::Path::new(transaction_state_path.to_str().unwrap()).exists());
         assert!(std::path::Path::new(&permanent_backup_dir).is_dir());
     }
-
 }
