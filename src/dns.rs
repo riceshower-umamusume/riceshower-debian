@@ -1011,7 +1011,7 @@ fn is_valid_nameserver_address(value: &str) -> bool {
 }
 
 fn should_manage_default_dns_dropin(current: Option<&str>) -> bool {
-    current.map_or(true, is_legacy_default_resolved_config)
+    current.is_none_or(is_legacy_default_resolved_config)
 }
 
 fn is_legacy_default_resolved_config(content: &str) -> bool {
