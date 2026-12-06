@@ -1473,6 +1473,21 @@ mod tests {
     }
 
     #[test]
+    fn managed_dns_temporary_paths_are_unique_siblings() {
+        let target = "/etc/systemd/resolved.conf.d/90-riceshower-debian.conf";
+        let first = temporary_name(target);
+        let second = temporary_name(target);
+
+        assert_ne!(first, target);
+        assert_ne!(first, second);
+        assert!(first.starts_with(&format!("{target}.riceshower-tmp-")));
+        assert_eq!(
+            Path::new(&first).parent(),
+            Path::new(target).parent()
+        );
+    }
+
+    #[test]
     fn refuses_symlink_and_non_file_dns_targets() {
         let directory = tempfile::tempdir().unwrap();
         let regular = directory.path().join("regular.conf");
