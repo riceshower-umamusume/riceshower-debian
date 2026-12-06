@@ -8,7 +8,15 @@ grep -Fq 'TWINDESK_EDITION=full-kvm npm run dist' "$SCRIPT" || {
   echo "FAIL: TwinDesk must build the upstream Full KVM edition" >&2
   exit 1
 }
-if ! grep -Fq 'npm --prefix' "$SCRIPT" || ! grep -Fq 'ci --no-audit --no-fund' "$SCRIPT"; then
+if ! grep -Fq 'npm ci --allow-git=all' "$SCRIPT" || {
+  echo "FAIL: npm 12 blocks the pinned upstream Electron node-gyp git dependency unless explicitly allowed" >&2
+  exit 1
+}
+grep -Fq 'validate_git_dependencies' "$SCRIPT" || {
+  echo "FAIL: git dependencies must be checked against the pinned upstream allowlist before npm is allowed to fetch them" >&2
+  exit 1
+}
+grep -Fq 'npm --prefix' "$SCRIPT" || ! grep -Fq 'ci --no-audit --no-fund' "$SCRIPT"; then
   echo "FAIL: TwinDesk dependencies must be installed from its lockfile" >&2
   exit 1
 fi
