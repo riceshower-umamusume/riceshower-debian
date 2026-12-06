@@ -542,33 +542,43 @@ fn append_environment_flag(environment: &mut Vec<(String, String)>, key: &str, f
     }
 }
 
-fn append_environment_tokens(environment: &mut Vec<(String, String)>, key: &str, value: &str) {
-    let tokens = value.split_whitespace().collect::<Vec<_>>();
-    if let Some((_, current)) = environment.iter_mut().find(|(name, _)| name == key) {
-        let existing = current.split_whitespace().collect::<Vec<_>>();
-        if !tokens.iter().all(|token| existing.contains(token)) {
-            if !current.is_empty() {
-                current.push(' ');
-            }
-            current.push_str(value);
-        }
-    } else {
-        environment.push((key.to_string(), value.to_string()));
-    }
-}
-
 fn set_environment_default(environment: &mut Vec<(String, String)>, key: &str, value: &str) {
     if !environment.iter().any(|(name, _)| name == key) {
         environment.push((key.to_string(), value.to_string()));
     }
 }
 
+fn cargo_target_linker_environment_key(os: &str, arch: &str) -> Option<String> {
+    if os != "linux" {
+        return None;
+    }
+    let target = match arch {
+        "x86_64" => "x86_64-unknown-linux-gnu",
+        "x86" => "i686-unknown-linux-gnu",
+        "aarch64" => "aarch64-unknown-linux-gnu",
+        "arm" => "armv7-unknown-linux-gnueabihf",
+        "riscv64" => "riscv64gc-unknown-linux-gnu",
+        "powerpc64" => "powerpc64le-unknown-linux-gnu",
+        "s390x" => "s390x-unknown-linux-gnu",
+        "loongarch64" => "loongarch64-unknown-linux-gnu",
+        _ => return None,
+    };
+    Some(format!(
+        "CARGO_TARGET_{}_LINKER",
+        target.replace('-', "_").to_ascii_uppercase()
+    ))
+}
+
 fn cargo_build_environment(env: &[(String, String)]) -> Vec<(String, String)> {
     let mut environment = normalized_build_environment(env);
+    environment.retain(|(key, _)| key != "RUSTFLAGS" && key != "CARGO_ENCODED_RUSTFLAGS");
     set_environment_default(&mut environment, "CC", "/usr/bin/gcc");
     set_environment_default(&mut environment, "CXX", "/usr/bin/g++");
-    append_environment_tokens(&mut environment, "RUSTFLAGS", "-C linker=/usr/bin/gcc");
-    append_environment_tokens(&mut environment, "RUSTFLAGS", "-C link-arg=-B/usr/bin/");
+    if let Some(key) =
+        cargo_target_linker_environment_key(std::env::consts::OS, std::env::consts::ARCH)
+    {
+        set_environment_default(&mut environment, &key, "/usr/bin/gcc");
+    }
     environment
 }
 
@@ -797,21 +807,49 @@ mod tests {
     }
 
     #[test]
-    fn cargo_build_environment_pins_gcc_linker_and_preserves_existing_rustflags() {
-        let environment = vec![("RUSTFLAGS".to_string(), "-C opt-level=2".to_string())];
+    fn cargo_build_environment_selects_gcc_without_overriding_upstream_rustflags() {
+        let environment = vec![
+            ("RUSTFLAGS".to_string(), "-C opt-level=2".to_string()),
+            (
+                "CARGO_ENCODED_RUSTFLAGS".to_string(),
+                "-C linker=/tmp/invalid".to_string(),
+            ),
+        ];
         let normalized = super::cargo_build_environment(&environment);
-        let rustflags = normalized
-            .iter()
-            .find(|(key, _)| key == "RUSTFLAGS")
-            .unwrap()
-            .1
-            .clone();
-        assert!(rustflags.contains("-C opt-level=2"));
-        assert!(rustflags.contains("-C linker=/usr/bin/gcc"));
-        assert!(rustflags.contains("-C link-arg=-B/usr/bin/"));
-        assert!(normalized
-            .iter()
-            .any(|(key, value)| key == "CC" && value == "/usr/bin/gcc"));
+        let value = |key: &str| {
+            normalized
+                .iter()
+                .find(|(name, _)| name == key)
+                .map(|(_, value)| value.as_str())
+        };
+
+        if let Some(key) =
+            super::cargo_target_linker_environment_key(std::env::consts::OS, std::env::consts::ARCH)
+        {
+            assert_eq!(value(&key), Some("/usr/bin/gcc"));
+        }
+        assert!(value("RUSTFLAGS").is_none());
+        assert!(value("CARGO_ENCODED_RUSTFLAGS").is_none());
+        assert_eq!(value("CC"), Some("/usr/bin/gcc"));
+        assert_eq!(value("CXX"), Some("/usr/bin/g++"));
+    }
+
+    #[test]
+    fn cargo_target_linker_environment_keys_match_debian_rust_triples() {
+        assert_eq!(
+            super::cargo_target_linker_environment_key("linux", "x86_64").as_deref(),
+            Some("CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER")
+        );
+        assert_eq!(
+            super::cargo_target_linker_environment_key("linux", "aarch64").as_deref(),
+            Some("CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER")
+        );
+        assert_eq!(
+            super::cargo_target_linker_environment_key("linux", "riscv64").as_deref(),
+            Some("CARGO_TARGET_RISCV64GC_UNKNOWN_LINUX_GNU_LINKER")
+        );
+        assert!(super::cargo_target_linker_environment_key("macos", "x86_64").is_none());
+        assert!(super::cargo_target_linker_environment_key("linux", "unknown").is_none());
     }
 
     #[test]
