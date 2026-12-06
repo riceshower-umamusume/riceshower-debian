@@ -480,6 +480,51 @@ pub(super) fn install_plan(
     Ok(())
 }
 
+
+#[cfg(test)]
+mod source_tool_build_dependency_tests {
+    use super::source_tool_build_packages;
+    use crate::manifest;
+    use std::path::Path;
+
+    #[test]
+    fn yazi_installs_cargo_rustc_gcc_and_binutils_from_its_tool_manifest() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("manifest");
+        let tools = manifest::load_tools(&root).unwrap();
+        let distro = manifest::load(&root).unwrap().distros["debian-sid"].clone();
+        let packages = source_tool_build_packages(&tools, &["yazi".to_string()], &distro).unwrap();
+
+        for required in ["cargo", "rustc", "gcc", "binutils"] {
+            assert!(
+                packages.iter().any(|package| package == required),
+                "Yazi source build is missing package {required}"
+            );
+        }
+    }
+
+    #[test]
+    fn source_tool_build_packages_are_deduplicated_across_selected_tools() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("manifest");
+        let tools = manifest::load_tools(&root).unwrap();
+        let distro = manifest::load(&root).unwrap().distros["debian-sid"].clone();
+        let packages = source_tool_build_packages(
+            &tools,
+            &["starship".to_string(), "yazi".to_string()],
+            &distro,
+        )
+        .unwrap();
+
+        assert_eq!(
+            packages.iter().filter(|package| *package == "cargo").count(),
+            1
+        );
+        assert_eq!(
+            packages.iter().filter(|package| *package == "rustc").count(),
+            1
+        );
+    }
+}
+
 #[cfg(test)]
 mod greeter_selection_tests {
     use super::requested_components;
