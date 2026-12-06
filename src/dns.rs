@@ -1531,8 +1531,12 @@ mod tests {
         assert!(should_manage_default_dns_dropin(None));
         assert!(should_manage_default_dns_dropin(Some(generated)));
         assert!(!should_manage_default_dns_dropin(Some(custom)));
-        assert!(!should_manage_default_dns_dropin(Some(legacy_resolved_config())));
-        assert!(!should_manage_default_dns_dropin(Some("[Resolve]\nDNS=10.0.0.53\n")));
+        assert!(!should_manage_default_dns_dropin(Some(
+            legacy_resolved_config()
+        )));
+        assert!(!should_manage_default_dns_dropin(Some(
+            "[Resolve]\nDNS=10.0.0.53\n"
+        )));
     }
 
     #[test]
