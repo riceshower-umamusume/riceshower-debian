@@ -8,18 +8,18 @@ grep -Fq 'TWINDESK_EDITION=full-kvm npm run dist' "$SCRIPT" || {
   echo "FAIL: TwinDesk must build the upstream Full KVM edition" >&2
   exit 1
 }
-if ! grep -Fq 'npm ci --allow-git=all' "$SCRIPT" || {
-  echo "FAIL: npm 12 blocks the pinned upstream Electron node-gyp git dependency unless explicitly allowed" >&2
+grep -Fq 'npm ci --allow-git=all --prefix' "$SCRIPT" || {
+  echo "FAIL: npm 12 git access must be explicitly scoped to the TwinDesk install command" >&2
   exit 1
 }
 grep -Fq 'validate_git_dependencies' "$SCRIPT" || {
   echo "FAIL: git dependencies must be checked against the pinned upstream allowlist before npm is allowed to fetch them" >&2
   exit 1
 }
-grep -Fq 'npm --prefix' "$SCRIPT" || ! grep -Fq 'ci --no-audit --no-fund' "$SCRIPT"; then
-  echo "FAIL: TwinDesk dependencies must be installed from its lockfile" >&2
+grep -Fq '06b29aafb7708acef8b3669835c8a7857ebc92d2' "$SCRIPT" || {
+  echo "FAIL: the expected Electron node-gyp commit must be pinned in the allowlist" >&2
   exit 1
-fi
+}
 grep -Fq 'npm run dist' "$SCRIPT" || {
   echo "FAIL: TwinDesk must use the upstream Linux packaging pipeline" >&2
   exit 1
@@ -50,6 +50,10 @@ grep -Fq 'The Full KVM service is NOT enabled automatically' "$SCRIPT" || {
 }
 
 output="$(bash "$SCRIPT" --dry-run)"
+grep -Fq 'validate the pinned git dependency allowlist' <<<"$output" || {
+  echo "FAIL: dry-run does not describe dependency allowlist validation" >&2
+  exit 1
+}
 grep -Fq 'TWINDESK_EDITION=full-kvm npm run dist' <<<"$output" || {
   echo "FAIL: dry-run does not describe Full KVM build" >&2
   exit 1
