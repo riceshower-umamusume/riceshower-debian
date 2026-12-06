@@ -59,6 +59,12 @@ run "${SUDO[@]}" apt-get install -y --no-install-recommends \
   libx11-dev libxi-dev libxtst-dev libxext-dev libxrandr-dev \
   libxfixes-dev libglib2.0-dev libpam0g-dev
 
+NODE_MAJOR="$(node -p 'Number(process.versions.node.split(".")[0])')"
+if [ "$NODE_MAJOR" -lt 18 ]; then
+  say "Node.js 18 or newer is required by upstream TwinDesk (found: $(node --version))"
+  exit 1
+fi
+
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/riceshower-twindesk-fullkvm.XXXXXX")"
 cleanup() { rm -rf -- "$WORK_DIR"; }
 trap cleanup EXIT
@@ -69,8 +75,9 @@ if [ "$REF" != main ]; then
   run git -C "$WORK_DIR/TwinDesk" checkout --detach FETCH_HEAD
 fi
 
+UPSTREAM_COMMIT="$(git -C "$WORK_DIR/TwinDesk" rev-parse HEAD)"
+say "Building upstream commit $UPSTREAM_COMMIT"
 run npm --prefix "$WORK_DIR/TwinDesk/linux" ci --no-audit --no-fund
-run npm --prefix "$WORK_DIR/TwinDesk/linux" run build:helper
 (
   cd "$WORK_DIR/TwinDesk/linux"
   say "Building Full KVM edition (not the normal edition)"
