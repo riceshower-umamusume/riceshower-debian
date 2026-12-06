@@ -350,6 +350,12 @@ fn deploy_components_with_metadata(
                                 );
                                 writer.create_dir(parent, 0o755)?;
                             }
+                            applied.push(Applied {
+                                target: target.clone(),
+                                backup: backup.clone(),
+                                existed,
+                                directory: false,
+                            });
                             match file.kind {
                                 StagedKind::File => writer.install_file(
                                     &component.staging_dir.join(relative),
@@ -364,12 +370,6 @@ fn deploy_components_with_metadata(
                                 StagedKind::Directory => unreachable!(),
                             }
                         }
-                        applied.push(Applied {
-                            target,
-                            backup,
-                            existed,
-                            directory: false,
-                        });
                     }
                 }
             }
