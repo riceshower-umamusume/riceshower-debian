@@ -1438,6 +1438,28 @@ command = "noctalia-greeter-session"
         );
         assert!(std::path::Path::new(&state_path).exists());
         assert!(std::path::Path::new(&config_backup).exists());
+
+        let retry_runner = MockRunner::new();
+        let preserved = restore_unconfigure_files_with_paths(
+            &retry_runner,
+            &state,
+            &config,
+            &tmpfiles,
+            &state_path,
+            &backup_dir,
+        )
+        .unwrap();
+        assert!(!preserved, "already restored files must not be treated as user edits");
+
+        cleanup_unconfigure_state_with_paths(
+            &retry_runner,
+            &state,
+            &state_path,
+            &backup_dir,
+        )
+        .unwrap();
+        assert!(!std::path::Path::new(&state_path).exists());
+        assert!(!std::path::Path::new(&config_backup).exists());
     }
 
     #[test]
