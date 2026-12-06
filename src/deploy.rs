@@ -877,6 +877,68 @@ mod tests {
         );
     }
 
+    struct PartialInstallWriter;
+
+    impl DeployWriter for PartialInstallWriter {
+        fn create_dir(&self, path: &Path, mode: u32) -> Result<()> {
+            DirectWriter.create_dir(path, mode)
+        }
+
+        fn install_file(&self, _: &Path, target: &Path, _: u32) -> Result<()> {
+            fs::write(target, "partial write")?;
+            bail!("injected partial file installation failure")
+        }
+
+        fn symlink(&self, target: &Path, link: &Path) -> Result<()> {
+            DirectWriter.symlink(target, link)
+        }
+
+        fn copy(&self, source: &Path, target: &Path) -> Result<()> {
+            DirectWriter.copy(source, target)
+        }
+
+        fn remove_file(&self, path: &Path) -> Result<()> {
+            DirectWriter.remove_file(path)
+        }
+
+        fn remove_dir(&self, path: &Path) -> Result<()> {
+            DirectWriter.remove_dir(path)
+        }
+
+        fn write_file(&self, path: &Path, content: &[u8], mode: u32) -> Result<()> {
+            DirectWriter.write_file(path, content, mode)
+        }
+    }
+
+    #[test]
+    fn rollback_restores_existing_file_after_partial_install_failure() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().join("root");
+        let target = root.join("usr/local/bin/tool");
+        let staging = directory.path().join("staging");
+        fs::create_dir_all(target.parent().unwrap()).unwrap();
+        fs::create_dir_all(staging.join("usr/local/bin")).unwrap();
+        fs::write(&target, "original").unwrap();
+        fs::write(staging.join("usr/local/bin/tool"), "new").unwrap();
+
+        let result = deploy_components(
+            &root,
+            &[component(&staging)],
+            &[],
+            "debian-sid",
+            &directory.path().join("state/state.toml"),
+            &PartialInstallWriter,
+            false,
+        );
+
+        assert!(result.is_err());
+        assert_eq!(
+            fs::read_to_string(&target).unwrap(),
+            "original",
+            "a partially written target must be restored from its pre-deploy backup"
+        );
+    }
+
     struct FailingStateWriter;
 
     impl DeployWriter for FailingStateWriter {
