@@ -769,14 +769,9 @@ mod tests {
             other => panic!("unexpected command {other}"),
         });
 
-        let report = check_with_source_tools(
-            &manifest,
-            &distro,
-            &[],
-            &["yazi".to_string()],
-            &runner,
-        )
-        .unwrap();
+        let report =
+            check_with_source_tools(&manifest, &distro, &[], &["yazi".to_string()], &runner)
+                .unwrap();
 
         for dependency in ["lld", "build-essential"] {
             assert!(
