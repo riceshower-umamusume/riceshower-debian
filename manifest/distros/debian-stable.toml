@@ -21,6 +21,8 @@ dep_layer = [
 notes = "Stable 13/trixie; missing library floors are built into /opt/noctalia/deps and never overwrite system libraries."
 
 [package_map]
+cargo = "cargo"
+rustc = "rustc"
 ld = "binutils"
 greetd = "greetd"
 dbus = "dbus"
