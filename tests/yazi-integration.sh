@@ -19,7 +19,6 @@ assert manifest["build_system"] == "cargo"
 assert {"cargo", "rustc", "cc", "ld"} <= set(manifest["build_tools"]), "Yazi must declare the complete Rust/C toolchain"
 assert {"lld", "build-essential"} <= set(manifest["build_dependencies"]), "Yazi upstream release profile requires LLD and native build essentials"
 assert all(not manifest["build_requirements"][key]["pkg_config"] for key in ("lld", "build-essential"))
-assert {"lld", "build-essential"} <= set(manifest["build_dependencies"]), "Yazi upstream release profile requires LLD and native build essentials"
 distro = tomllib.loads((root / "manifest/distros/debian-sid.toml").read_text())
 assert distro["package_map"]["ld"] == "binutils", "Debian Sid must map linker to binutils"
 assert distro["package_map"]["cc"] == "gcc", "Debian Sid must map C compiler to gcc"
