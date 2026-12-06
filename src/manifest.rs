@@ -172,6 +172,8 @@ pub fn load_tools(root: &Path) -> Result<BTreeMap<String, ComponentManifest>> {
             bail!("duplicate tool id in {}", directory.display());
         }
     }
+    validate_component_dependencies(&components)?;
+    validate_component_requirements(&components)?;
     Ok(components)
 }
 
