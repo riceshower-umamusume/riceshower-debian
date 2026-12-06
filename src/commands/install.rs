@@ -493,7 +493,7 @@ mod source_tool_build_dependency_tests {
         let distro = manifest::load(&root).unwrap().distros["debian-sid"].clone();
         let packages = source_tool_build_packages(&tools, &["yazi".to_string()], &distro).unwrap();
 
-        for required in ["cargo", "rustc", "gcc", "binutils"] {
+        for required in ["cargo", "rustc", "gcc", "binutils", "build-essential"] {
             assert!(
                 packages.iter().any(|package| package == required),
                 "Yazi source build is missing package {required}"
