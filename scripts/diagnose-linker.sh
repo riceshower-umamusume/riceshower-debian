@@ -36,7 +36,10 @@ for file in /usr/bin/ld /usr/bin/ld.bfd /usr/bin/ld.gold /usr/bin/x86_64-linux-g
     if [[ -e "$file" || -L "$file" ]]; then ls -l "$file"; else printf 'MISSING %s\n' "$file"; fi
 done
 if command -v dpkg-query >/dev/null 2>&1; then
-    dpkg-query -W -f='${binary:Package} ${Version} ${Status}\n' binutils binutils-common gcc gcc-$(gcc -dumpversion 2>/dev/null | cut -d. -f1) 2>&1 || true
+    gcc_major="$(gcc -dumpversion 2>/dev/null | cut -d. -f1 || true)"
+    packages=(binutils binutils-common gcc)
+    if [[ -n "$gcc_major" ]]; then packages+=("gcc-$gcc_major"); fi
+    dpkg-query -W -f='${binary:Package} ${Version} ${Status}\n' "${packages[@]}" 2>&1 || true
 fi
 
 section "GCC toolchain resolution"
