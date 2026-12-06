@@ -2,7 +2,7 @@ use crate::process::Runner;
 use anyhow::{bail, Context, Result};
 use sha2::{Digest, Sha256};
 use std::fs;
-use std::net::IpAddr;
+use std::net::{IpAddr, Ipv6Addr};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -984,6 +984,20 @@ DNSStubListener=yes
 "#
 }
 
+fn is_valid_nameserver_address(value: &str) -> bool {
+    if value.parse::<IpAddr>().is_ok() {
+        return true;
+    }
+    let Some((address, scope)) = value.split_once('%') else {
+        return false;
+    };
+    address.parse::<Ipv6Addr>().is_ok()
+        && !scope.is_empty()
+        && scope
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || matches!(character, '_' | '-' | '.'))
+}
+
 fn is_legacy_default_resolved_config(content: &str) -> bool {
     if !content.ends_with('\n') {
         return false;
@@ -1002,7 +1016,7 @@ fn is_legacy_default_resolved_config(content: &str) -> bool {
     !servers.is_empty()
         && servers
             .iter()
-            .all(|server| server.parse::<IpAddr>().is_ok())
+            .all(|server| is_valid_nameserver_address(server))
 }
 
 fn is_valid_resolved_dropin_backup(path: &str) -> bool {
@@ -1434,6 +1448,16 @@ mod tests {
             std::os::unix::fs::symlink(&regular, &link).unwrap();
             assert!(ensure_regular_managed_target(link.to_str().unwrap()).is_err());
         }
+    }
+
+    #[test]
+    fn accepts_scoped_ipv6_nameservers_from_systemd_resolved() {
+        assert!(is_valid_nameserver_address("192.0.2.1"));
+        assert!(is_valid_nameserver_address("2001:db8::1"));
+        assert!(is_valid_nameserver_address("fe80::1%enp3s0"));
+        assert!(!is_valid_nameserver_address("fe80::1%"));
+        assert!(!is_valid_nameserver_address("fe80::1%bad/interface"));
+        assert!(!is_valid_nameserver_address("not-an-address"));
     }
 
     #[test]
