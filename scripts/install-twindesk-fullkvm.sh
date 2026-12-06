@@ -34,7 +34,7 @@ run() {
 if [ "$DRY_RUN" -eq 1 ]; then
   say "dry-run: would install Node.js/npm and native build dependencies with APT"
   say "dry-run: would clone https://github.com/InukaAsith/TwinDesk at ref $REF"
-  say "dry-run: would run npm ci, build Linux helpers, then TWINDESK_EDITION=full-kvm npm run dist"
+  say "dry-run: would validate the pinned git dependency allowlist, then run npm ci --allow-git=all, build Linux helpers, and TWINDESK_EDITION=full-kvm npm run dist"
   say "dry-run: would install the generated TwinDesk-FullKVM-*.deb with APT"
   say "dry-run: would leave the privileged Full KVM service disabled until the user enables it in the app"
   exit 0
@@ -77,7 +77,35 @@ fi
 
 UPSTREAM_COMMIT="$(git -C "$WORK_DIR/TwinDesk" rev-parse HEAD)"
 say "Building upstream commit $UPSTREAM_COMMIT"
-run npm --prefix "$WORK_DIR/TwinDesk/linux" ci --no-audit --no-fund
+
+# npm 12 denies git dependencies by default. TwinDesk's lockfile currently
+# contains exactly one git dependency: Electron's node-gyp fork pinned to a
+# reviewed commit. Validate the complete allowlist before opting in to git.
+validate_git_dependencies() {
+  node - "$WORK_DIR/TwinDesk/linux/package-lock.json" <<'NODE'
+const fs = require("node:fs");
+const lock = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+const allowed = new Set([
+  "git+ssh://git@github.com/electron/node-gyp.git#06b29aafb7708acef8b3669835c8a7857ebc92d2",
+]);
+const gitEntries = Object.entries(lock.packages || {}).filter(([, entry]) =>
+  typeof entry.resolved === "string" &&
+  /^(git\\+|github:)/.test(entry.resolved)
+);
+const unexpected = gitEntries.filter(([, entry]) => !allowed.has(entry.resolved));
+if (unexpected.length || gitEntries.length !== allowed.size ||
+    [...allowed].some(url => !gitEntries.some(([, entry]) => entry.resolved === url))) {
+  console.error("Unexpected TwinDesk git dependency set; refusing npm git access.");
+  for (const [name, entry] of gitEntries) {
+    console.error(`  ${name}: ${entry.resolved}`);
+  }
+  process.exit(1);
+}
+console.log("Validated pinned git dependency: @electron/node-gyp");
+NODE
+}
+validate_git_dependencies
+run npm ci --allow-git=all --prefix "$WORK_DIR/TwinDesk/linux" --no-audit --no-fund
 (
   cd "$WORK_DIR/TwinDesk/linux"
   say "Building Full KVM edition (not the normal edition)"
