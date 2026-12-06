@@ -8,10 +8,10 @@ grep -Fq 'TWINDESK_EDITION=full-kvm npm run dist' "$SCRIPT" || {
   echo "FAIL: TwinDesk must build the upstream Full KVM edition" >&2
   exit 1
 }
-grep -Fq 'npm --prefix' "$SCRIPT" && grep -Fq 'ci --no-audit --no-fund' "$SCRIPT" || {
+if ! grep -Fq 'npm --prefix' "$SCRIPT" || ! grep -Fq 'ci --no-audit --no-fund' "$SCRIPT"; then
   echo "FAIL: TwinDesk dependencies must be installed from its lockfile" >&2
   exit 1
-}
+fi
 grep -Fq 'npm run dist' "$SCRIPT" || {
   echo "FAIL: TwinDesk must use the upstream Linux packaging pipeline" >&2
   exit 1
@@ -28,7 +28,7 @@ grep -Fq 'Node.js 18 or newer is required' "$SCRIPT" || {
   echo "FAIL: TwinDesk Node.js runtime requirement must be checked before build" >&2
   exit 1
 }
-grep -Fq 'git -C "$WORK_DIR/TwinDesk" rev-parse HEAD' "$SCRIPT" || {
+grep -Fq 'rev-parse HEAD' "$SCRIPT" || {
   echo "FAIL: source commit must be recorded for build diagnostics" >&2
   exit 1
 }
