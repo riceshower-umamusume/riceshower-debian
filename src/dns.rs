@@ -1081,8 +1081,7 @@ fn is_managed_dns_state(content: &str) -> bool {
 
     (resolv_backup.is_empty() || is_valid_resolv_backup(resolv_backup))
         && (proxy_hash.is_empty()
-            || (proxy_hash.len() == 64
-                && proxy_hash.bytes().all(|byte| byte.is_ascii_hexdigit())))
+            || (proxy_hash.len() == 64 && proxy_hash.bytes().all(|byte| byte.is_ascii_hexdigit())))
         && matches!(proxy_preexisting, "true" | "false")
         && matches!(dnscrypt_preexisting, "true" | "false")
         && resolved_backup_valid
@@ -1534,10 +1533,9 @@ mod tests {
             "resolv_backup=\n",
             "resolv_backup=\nresolv_backup=\n"
         )));
-        assert!(!is_managed_dns_state(&valid.replace(
-            "default_dnscrypt_preexisting=false\n",
-            ""
-        )));
+        assert!(!is_managed_dns_state(
+            &valid.replace("default_dnscrypt_preexisting=false\n", "")
+        ));
         assert!(!is_managed_dns_state(&format!("{valid}arbitrary=value\n")));
     }
 
