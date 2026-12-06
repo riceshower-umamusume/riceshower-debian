@@ -727,4 +727,172 @@ mod tests {
         );
         assert_eq!(restored.config_sha256, state.config_sha256);
     }
+    struct MockRunner {
+        commands: std::sync::Mutex<Vec<String>>,
+    }
+
+    impl MockRunner {
+        fn new() -> Self {
+            Self {
+                commands: std::sync::Mutex::new(Vec::new()),
+            }
+        }
+
+        fn output(stdout: &str) -> crate::process::CommandOutput {
+            crate::process::CommandOutput {
+                success: true,
+                code: Some(0),
+                stdout: stdout.to_string(),
+                stderr: String::new(),
+            }
+        }
+    }
+
+    impl Runner for MockRunner {
+        fn run(&self, program: &str, args: &[&str]) -> anyhow::Result<crate::process::CommandOutput> {
+            self.commands.lock().unwrap().push(format!("{program} {}", args.join(" ")));
+            match program {
+                "cp" => {
+                    std::fs::copy(args[2], args[3])?;
+                    Ok(Self::output(""))
+                }
+                "rm" => {
+                    let separator = args.iter().position(|arg| *arg == "--").unwrap_or(args.len() - 1);
+                    for path in args.iter().skip(separator + 1) {
+                        if let Ok(metadata) = std::fs::symlink_metadata(path) {
+                            if metadata.is_dir() {
+                                std::fs::remove_dir_all(path)?;
+                            } else {
+                                std::fs::remove_file(path)?;
+                            }
+                        }
+                    }
+                    Ok(Self::output(""))
+                }
+                "rmdir" => {
+                    std::fs::remove_dir(args[1])?;
+                    Ok(Self::output(""))
+                }
+                "systemctl" => match args.first().copied() {
+                    Some("show") => Ok(Self::output("greetd.service\n")),
+                    Some("is-enabled") => Ok(Self::output("enabled\n")),
+                    Some("get-default") => Ok(Self::output("graphical.target\n")),
+                    _ => Ok(Self::output("")),
+                },
+                _ => Ok(Self::output("")),
+            }
+        }
+
+        fn run_with_stdin(
+            &self,
+            _program: &str,
+            _args: &[&str],
+            _input: &str,
+        ) -> anyhow::Result<crate::process::CommandOutput> {
+            Ok(Self::output(""))
+        }
+    }
+
+    fn fixture_install_state(
+        directory: &std::path::Path,
+        managed_config: &str,
+        managed_tmpfiles: &str,
+    ) -> (GreeterInstallState, String, String, String, String) {
+        let config_path = directory.join("greetd.toml");
+        let tmpfiles_path = directory.join("noctalia-greeter.conf");
+        let state_path = directory.join("greeter-state.toml");
+        let backup_dir = directory.join("backups");
+        std::fs::create_dir_all(&backup_dir).unwrap();
+
+        let config_backup = backup_dir.join("greetd.original");
+        let tmpfiles_backup = backup_dir.join("tmpfiles.original");
+        std::fs::write(&config_backup, "[default_session]\ncommand = \"agreety\"\n").unwrap();
+        std::fs::write(&tmpfiles_backup, "# previous tmpfiles config\n").unwrap();
+        std::fs::write(&config_path, managed_config).unwrap();
+        std::fs::write(&tmpfiles_path, managed_tmpfiles).unwrap();
+        std::fs::write(&state_path, "rollback state").unwrap();
+
+        let state = GreeterInstallState {
+            schema: 1,
+            config_backup: Some(config_backup.to_string_lossy().into_owned()),
+            config_sha256: content_hash(managed_config.as_bytes()),
+            tmpfiles_backup: Some(tmpfiles_backup.to_string_lossy().into_owned()),
+            tmpfiles_sha256: content_hash(managed_tmpfiles.as_bytes()),
+            previous_default_target: "multi-user.target".to_string(),
+            previous_display_manager: Some("lightdm.service".to_string()),
+        };
+        (
+            state,
+            config_path.to_string_lossy().into_owned(),
+            tmpfiles_path.to_string_lossy().into_owned(),
+            state_path.to_string_lossy().into_owned(),
+            backup_dir.to_string_lossy().into_owned(),
+        )
+    }
+
+    #[test]
+    fn failed_configuration_restores_files_and_previous_display_manager() {
+        let directory = tempfile::tempdir().unwrap();
+        let managed_config = "[default_session]\ncommand = \"noctalia-greeter-session\"\n";
+        let managed_tmpfiles = "d /var/lib/noctalia-greeter 0750 greeter greeter -\n";
+        let (state, config, tmpfiles, state_path, backup_dir) =
+            fixture_install_state(directory.path(), managed_config, managed_tmpfiles);
+        let runner = MockRunner::new();
+
+        let preserved = rollback_failed_configuration_with_paths(
+            &runner,
+            &state,
+            &config,
+            &tmpfiles,
+            &state_path,
+            &backup_dir,
+        )
+        .unwrap();
+
+        assert!(!preserved);
+        assert_eq!(
+            std::fs::read_to_string(&config).unwrap(),
+            "[default_session]\ncommand = \"agreety\"\n"
+        );
+        assert_eq!(
+            std::fs::read_to_string(&tmpfiles).unwrap(),
+            "# previous tmpfiles config\n"
+        );
+        assert!(!std::path::Path::new(&state_path).exists());
+        let commands = runner.commands.lock().unwrap().join("\n");
+        assert!(commands.contains("systemctl disable greetd.service"));
+        assert!(commands.contains("systemctl enable lightdm.service"));
+        assert!(commands.contains("systemctl set-default multi-user.target"));
+    }
+
+    #[test]
+    fn failed_configuration_preserves_user_edits_and_keeps_rollback_state() {
+        let directory = tempfile::tempdir().unwrap();
+        let managed_config = "[default_session]\ncommand = \"noctalia-greeter-session\"\n";
+        let managed_tmpfiles = "d /var/lib/noctalia-greeter 0750 greeter greeter -\n";
+        let (state, config, tmpfiles, state_path, backup_dir) =
+            fixture_install_state(directory.path(), managed_config, managed_tmpfiles);
+        let user_edit = "# user-customized greetd configuration\n";
+        std::fs::write(&config, user_edit).unwrap();
+        let runner = MockRunner::new();
+
+        let preserved = rollback_failed_configuration_with_paths(
+            &runner,
+            &state,
+            &config,
+            &tmpfiles,
+            &state_path,
+            &backup_dir,
+        )
+        .unwrap();
+
+        assert!(preserved);
+        assert_eq!(std::fs::read_to_string(&config).unwrap(), user_edit);
+        assert_eq!(
+            std::fs::read_to_string(&tmpfiles).unwrap(),
+            "# previous tmpfiles config\n"
+        );
+        assert!(std::path::Path::new(&state_path).exists());
+    }
+
 }
