@@ -48,8 +48,8 @@ grep -Fq 'rev-parse HEAD' "$SCRIPT" || {
   echo "FAIL: source commit must be recorded for build diagnostics" >&2
   exit 1
 }
-grep -Fq 'libpam0g-dev' "$SCRIPT" || {
-  echo "FAIL: missing PAM headers required by Full KVM biometric helper" >&2
+grep -Fq 'PAM development headers are unavailable; upstream will omit the optional biometric PAM module' "$SCRIPT" || {
+  echo "FAIL: missing optional PAM support must be reported without blocking the Full KVM build" >&2
   exit 1
 }
 grep -Fq 'The Full KVM service is NOT enabled automatically' "$SCRIPT" || {
