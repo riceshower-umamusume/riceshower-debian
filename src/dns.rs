@@ -1405,6 +1405,29 @@ mod tests {
     }
 
     #[test]
+    fn refuses_symlink_and_non_file_dns_targets() {
+        let directory = tempfile::tempdir().unwrap();
+        let regular = directory.path().join("regular.conf");
+        let link = directory.path().join("link.conf");
+        let subdirectory = directory.path().join("directory.conf");
+        fs::write(&regular, "user DNS configuration").unwrap();
+        fs::create_dir(&subdirectory).unwrap();
+
+        assert!(ensure_regular_managed_target(regular.to_str().unwrap()).is_ok());
+        assert!(ensure_regular_managed_target(
+            directory.path().join("missing.conf").to_str().unwrap()
+        )
+        .is_ok());
+        assert!(ensure_regular_managed_target(subdirectory.to_str().unwrap()).is_err());
+
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(&regular, &link).unwrap();
+            assert!(ensure_regular_managed_target(link.to_str().unwrap()).is_err());
+        }
+    }
+
+    #[test]
     fn recognizes_only_the_exact_legacy_default_dns_dropin_shape() {
         let generated = "# Managed by riceshower-debian\n[Resolve]\nDNS=192.0.2.1 2001:db8::1\n";
         assert!(is_legacy_default_resolved_config(generated));
