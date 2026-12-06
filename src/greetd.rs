@@ -1313,8 +1313,10 @@ mod tests {
     #[test]
     fn unconfigure_attempts_tmpfiles_restore_after_greetd_restore_failure() {
         let directory = tempfile::tempdir().unwrap();
-        let managed_config = "[default_session]\\ncommand = \\"noctalia-greeter-session\\"\\n";
-        let managed_tmpfiles = "d /var/lib/noctalia-greeter 0750 greeter greeter -\\n";
+        let managed_config = r#"[default_session]
+command = "noctalia-greeter-session"
+"#;
+        let managed_tmpfiles = "d /var/lib/noctalia-greeter 0750 greeter greeter -\n";
         let (state, config, tmpfiles, state_path, backup_dir) =
             fixture_install_state(directory.path(), managed_config, managed_tmpfiles);
         let config_backup = state.config_backup.clone().unwrap();
@@ -1330,18 +1332,15 @@ mod tests {
         );
 
         assert!(result.is_err());
-        assert_eq!(
-            std::fs::read_to_string(&config).unwrap(),
-            managed_config
-        );
+        assert_eq!(std::fs::read_to_string(&config).unwrap(), managed_config);
         assert_eq!(
             std::fs::read_to_string(&tmpfiles).unwrap(),
-            "# previous tmpfiles config\\n"
+            "# previous tmpfiles config\n"
         );
         assert!(std::path::Path::new(&state_path).exists());
         assert!(std::path::Path::new(&config_backup).exists());
 
-        let commands = runner.commands.lock().unwrap().join("\\n");
+        let commands = runner.commands.lock().unwrap().join("\n");
         assert!(commands.contains(&format!("cp -a -- {config_backup} {config}")));
         assert!(commands.contains(&format!(
             "cp -a -- {} {tmpfiles}",
@@ -1352,8 +1351,10 @@ mod tests {
     #[test]
     fn unconfigure_keeps_state_when_backup_cleanup_fails() {
         let directory = tempfile::tempdir().unwrap();
-        let managed_config = "[default_session]\\ncommand = \\"noctalia-greeter-session\\"\\n";
-        let managed_tmpfiles = "d /var/lib/noctalia-greeter 0750 greeter greeter -\\n";
+        let managed_config = r#"[default_session]
+command = "noctalia-greeter-session"
+"#;
+        let managed_tmpfiles = "d /var/lib/noctalia-greeter 0750 greeter greeter -\n";
         let (state, config, tmpfiles, state_path, backup_dir) =
             fixture_install_state(directory.path(), managed_config, managed_tmpfiles);
         let config_backup = state.config_backup.clone().unwrap();
@@ -1371,11 +1372,11 @@ mod tests {
         assert!(result.is_err());
         assert_eq!(
             std::fs::read_to_string(&config).unwrap(),
-            "[default_session]\\ncommand = \\"agreety\\"\\n"
+            "[default_session]\ncommand = \"agreety\"\n"
         );
         assert_eq!(
             std::fs::read_to_string(&tmpfiles).unwrap(),
-            "# previous tmpfiles config\\n"
+            "# previous tmpfiles config\n"
         );
         assert!(std::path::Path::new(&state_path).exists());
         assert!(std::path::Path::new(&config_backup).exists());
