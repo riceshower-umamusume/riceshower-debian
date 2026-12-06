@@ -128,7 +128,10 @@ fn create_reconfiguration_backup_dir(runner: &dyn Runner) -> Result<String> {
     checked(runner, "install", &["-d", "-m", "0700", "--", BACKUP_DIR])?;
     let output = runner.run("mktemp", &["-d", "-p", BACKUP_DIR, "reconfigure.XXXXXXXX"])?;
     if !output.success {
-        bail!("creating Greeter reconfiguration snapshot failed: {}", output.stderr.trim());
+        bail!(
+            "creating Greeter reconfiguration snapshot failed: {}",
+            output.stderr.trim()
+        );
     }
     let directory = output.stdout.trim();
     let path = Path::new(directory);
