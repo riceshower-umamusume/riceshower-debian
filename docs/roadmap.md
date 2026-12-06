@@ -54,8 +54,9 @@ Giai đoạn 4 — Stable private dependency builder
 - [x] Wizard mặc định (không subcommand): distro/GPU/output/DNS/dotfiles/apps.
 - [x] `--dry-run` in kế hoạch; `--yes` áp dụng dotfiles/display.
 - [x] Wizard `--yes` chạy luôn full install.
-- [x] Greeter được chọn mặc định cùng 5 component trong Wizard; có thể bỏ tick; không tự đổi DM.
-- [ ] PAM/getty rollback-safe trên máy thật.
+- [x] Greeter được chọn mặc định cùng hệ sinh thái; có thể bỏ qua bằng `--no-greeter`.
+- [x] Khi cài Greeter, cấu hình greetd làm display manager cho lần boot tiếp theo; lưu trạng thái và backup để rollback.
+- [ ] Nghiệm thu login/logout, PAM và chuyển DM trên máy thật (CI không có GPU/seat).
 
 ## Giai đoạn 7 — Update/repair/uninstall
 
@@ -69,7 +70,7 @@ Giai đoạn 4 — Stable private dependency builder
 - [ ] Login/logout và greeter thật.
 - [ ] Release x86_64 với SHA256/attestation.
 
-Các mục còn lại: app build-from-source, login/greeter thật, release có attestation, GUI.
+Các mục còn lại: login/greeter thật trên phần cứng, release có attestation và hoàn thiện GUI.
 
 ## Giai đoạn 10 — DNS privacy và resilience
 
@@ -116,8 +117,9 @@ Các mục còn lại: app build-from-source, login/greeter thật, release có 
 - [x] Debian package path cho Nix multi-user; không dùng unpinned pipe-to-shell installer.
 - [x] Node.js + npm từ Debian; pnpm cài global qua npm nếu chưa có.
 - [x] Script source-build TwinDesk đúng `full-kvm` edition, chỉ cài package `.deb` sau khi build thành công; Full KVM service cần người dùng bật/chấp thuận trong app.
-- [ ] Build/test TwinDesk Full KVM thật trên Debian Sid amd64; kiểm tra Simple mode, uinput và lock-screen thực tế.
-- [ ] Cargo fmt/check/Clippy/test/build và CI matrix Debian 13/testing/sid xanh.
+- [x] CI Debian Sid amd64 build và cài gói TwinDesk Full KVM từ upstream source; giữ privileged service opt-in.
+- [ ] Nghiệm thu Simple mode, uinput và lock-screen trên máy thật.
+- [x] Cargo fmt/check/Clippy/test/release build và CI matrix Debian 13/testing/sid xanh (workflow #47652941792).
 - [ ] VM acceptance: Flatpak remote, AppImage FUSE 2, Nix daemon/group sau logout-login,
   Kiri Lite service, socket và container smoke test.
 - [ ] Test lỗi mạng, apt package đã cài, apt install thất bại, Flathub đã tồn tại,
