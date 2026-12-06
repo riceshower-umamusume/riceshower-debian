@@ -1022,7 +1022,10 @@ fn is_legacy_default_resolved_config(content: &str) -> bool {
     }
     let mut lines = content.lines();
     if lines.next() != Some("# Managed by riceshower-debian")
-        || lines.next() != Some("[Resolve]")
+        assert!(!should_manage_default_dns_dropin(
+            Some("[Resolve]\\nDNS=10.0.0.53\\n"),
+            generated
+        ));
     {
         return false;
     }
@@ -1539,7 +1542,10 @@ mod tests {
             "new generated config"
         ));
         assert!(!should_manage_default_dns_dropin(Some(custom), generated));
-        assert!(!should_manage_default_dns_dropin(Some(legacy_resolved_config()), generated));
+        assert!(!should_manage_default_dns_dropin(
+            Some(legacy_resolved_config()),
+            generated
+        ));
         assert!(!should_manage_default_dns_dropin(Some("[Resolve]\nDNS=10.0.0.53\n"), generated));
     }
 
