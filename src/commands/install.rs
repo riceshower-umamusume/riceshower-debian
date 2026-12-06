@@ -493,10 +493,29 @@ mod source_tool_build_dependency_tests {
         let distro = manifest::load(&root).unwrap().distros["debian-sid"].clone();
         let packages = source_tool_build_packages(&tools, &["yazi".to_string()], &distro).unwrap();
 
-        for required in ["cargo", "rustc", "gcc", "binutils", "build-essential"] {
+        for required in ["cargo", "rustc", "gcc", "binutils", "build-essential", "lld"] {
             assert!(
                 packages.iter().any(|package| package == required),
                 "Yazi source build is missing package {required}"
+            );
+        }
+    }
+
+    #[test]
+    fn yazi_manifest_declares_lld_and_native_build_essentials_as_package_dependencies() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("manifest");
+        let tools = manifest::load_tools(&root).unwrap();
+        let yazi = &tools["yazi"];
+
+        assert!(yazi.build_dependencies.contains(&"lld".to_string()));
+        assert!(yazi
+            .build_dependencies
+            .contains(&"build-essential".to_string()));
+        for dependency in ["lld", "build-essential"] {
+            assert!(
+                yazi.build_requirements
+                    .get(dependency)
+                    .is_some_and(|requirement| requirement.pkg_config.is_empty())
             );
         }
     }
