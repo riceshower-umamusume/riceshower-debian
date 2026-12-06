@@ -1039,23 +1039,53 @@ fn is_managed_dns_state(content: &str) -> bool {
     if lines.next() != Some(CLOUDFLARE_MARKER) {
         return false;
     }
-    lines.all(|line| {
-        if let Some(value) = line.strip_prefix("resolv_backup=") {
-            value.is_empty() || is_valid_resolv_backup(value)
-        } else if let Some(value) = line.strip_prefix("resolved_dropin_backup=") {
-            value.is_empty() || is_valid_resolved_dropin_backup(value)
-        } else if let Some(value) = line.strip_prefix("default_proxy_config_sha256=") {
-            value.is_empty()
-                || (value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit()))
-        } else if let Some(value) = line
-            .strip_prefix("default_proxy_config_preexisting=")
-            .or_else(|| line.strip_prefix("default_dnscrypt_preexisting="))
-        {
-            matches!(value, "true" | "false")
-        } else {
-            false
+
+    let mut fields = std::collections::BTreeMap::new();
+    for line in lines {
+        let Some((key, value)) = line.split_once('=') else {
+            return false;
+        };
+        if fields.insert(key, value).is_some() {
+            return false;
         }
-    })
+    }
+
+    let required = [
+        "resolv_backup",
+        "default_proxy_config_sha256",
+        "default_proxy_config_preexisting",
+        "default_dnscrypt_preexisting",
+    ];
+    if required.iter().any(|key| !fields.contains_key(key))
+        || fields.keys().any(|key| {
+            !matches!(
+                *key,
+                "resolv_backup"
+                    | "resolved_dropin_backup"
+                    | "default_proxy_config_sha256"
+                    | "default_proxy_config_preexisting"
+                    | "default_dnscrypt_preexisting"
+            )
+        })
+    {
+        return false;
+    }
+
+    let resolv_backup = fields["resolv_backup"];
+    let proxy_hash = fields["default_proxy_config_sha256"];
+    let proxy_preexisting = fields["default_proxy_config_preexisting"];
+    let dnscrypt_preexisting = fields["default_dnscrypt_preexisting"];
+    let resolved_backup_valid = fields
+        .get("resolved_dropin_backup")
+        .is_none_or(|value| value.is_empty() || is_valid_resolved_dropin_backup(value));
+
+    (resolv_backup.is_empty() || is_valid_resolv_backup(resolv_backup))
+        && (proxy_hash.is_empty()
+            || (proxy_hash.len() == 64
+                && proxy_hash.bytes().all(|byte| byte.is_ascii_hexdigit())))
+        && matches!(proxy_preexisting, "true" | "false")
+        && matches!(dnscrypt_preexisting, "true" | "false")
+        && resolved_backup_valid
 }
 
 fn restore_resolved_dropin_backup(runner: &dyn Runner, state: &str) -> Result<bool> {
@@ -1492,6 +1522,23 @@ mod tests {
         assert!(!is_valid_resolved_dropin_backup(
             "/etc/systemd/resolved.conf.d/90-riceshower-debian.conf.riceshower-backup-../../etc/passwd"
         ));
+    }
+
+    #[test]
+    fn rejects_duplicate_missing_and_unknown_dns_state_fields() {
+        let valid = format!(
+            "{CLOUDFLARE_MARKER}\nresolv_backup=\ndefault_proxy_config_sha256=\ndefault_proxy_config_preexisting=false\ndefault_dnscrypt_preexisting=false\n"
+        );
+        assert!(is_managed_dns_state(&valid));
+        assert!(!is_managed_dns_state(&valid.replace(
+            "resolv_backup=\n",
+            "resolv_backup=\nresolv_backup=\n"
+        )));
+        assert!(!is_managed_dns_state(&valid.replace(
+            "default_dnscrypt_preexisting=false\n",
+            ""
+        )));
+        assert!(!is_managed_dns_state(&format!("{valid}arbitrary=value\n")));
     }
 
     #[test]
