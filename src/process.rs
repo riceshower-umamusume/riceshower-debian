@@ -121,6 +121,13 @@ pub trait Runner {
     }
 }
 
+fn configure_build_command(command: &mut Command, env: &[(String, String)]) {
+    command.envs(env.iter().map(|(key, value)| (key, value)));
+    for variable in ["GCC_EXEC_PREFIX", "COMPILER_PATH", "CARGO_ENCODED_RUSTFLAGS"] {
+        command.env_remove(variable);
+    }
+}
+
 pub struct SystemRunner;
 
 impl Runner for SystemRunner {
@@ -181,8 +188,9 @@ impl Runner for SystemRunner {
         let mut command = Command::new(program);
         command
             .env("PATH", normalized_path())
-            .args(args)
-            .envs(env.iter().map(|(key, value)| (key, value)))
+            .args(args);
+        configure_build_command(&mut command, env);
+        command
             .stdout(Stdio::inherit())
             .stderr(Stdio::inherit());
         #[cfg(unix)]
@@ -356,6 +364,26 @@ mod tests {
     use std::sync::mpsc;
     use std::thread;
     use std::time::Duration;
+
+    #[test]
+    fn build_commands_ignore_ambient_gcc_and_cargo_linker_overrides() {
+        let mut command = std::process::Command::new("true");
+        command
+            .env("GCC_EXEC_PREFIX", "/tmp/broken-gcc-prefix")
+            .env("COMPILER_PATH", "/tmp/broken-compiler-path")
+            .env("CARGO_ENCODED_RUSTFLAGS", "-C linker=/tmp/missing-linker");
+
+        super::configure_build_command(&mut command, &[]);
+
+        for key in ["GCC_EXEC_PREFIX", "COMPILER_PATH", "CARGO_ENCODED_RUSTFLAGS"] {
+            assert!(
+                command
+                    .get_envs()
+                    .any(|(name, value)| name == std::ffi::OsStr::new(key) && value.is_none()),
+                "{key} must be removed from the build process environment"
+            );
+        }
+    }
 
     #[test]
     fn normalized_path_includes_sbin() {
