@@ -376,9 +376,12 @@ fn multi_select_with_exclusive(
                 ));
             }
             Key::SelectAll => {
-                let values = choices.iter().map(|choice| choice.value.clone()).collect::<Vec<_>>();
+                let values = choices
+                    .iter()
+                    .map(|choice| choice.value.clone())
+                    .collect::<Vec<_>>();
                 selected = exclusive_select_all(&values, exclusive_value);
-            },
+            }
             Key::SelectNone => selected.fill(false),
             Key::ConfirmYes => {}
             Key::Cancel => return Ok(None),
