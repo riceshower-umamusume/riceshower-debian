@@ -63,6 +63,7 @@ jobs:
       - run: find dotfiles/files/nvim -type f -name '*.lua' -exec luac5.4 -p {} +
       - run: shellcheck --exclude=SC1091 install.sh scripts/upgrade-to-sid.sh scripts/riceshower-dns-monitor scripts/riceshower-dns-egress scripts/riceshower-security-pqc scripts/install-twindesk-fullkvm.sh tests/dns-monitor.sh tests/dns-egress.sh tests/neovim-config.sh tests/neovim-runtime.sh tests/yazi-integration.sh scripts/install-opencode-desktop.sh tests/opencode-desktop.sh scripts/luna-translator scripts/llama-env.sh scripts/llama-cli scripts/llama-server tests/llama-cpp-source-build.sh tests/fcitx5-lotus-source-build.sh tests/fcitx5-lotus-patch.sh tests/gh-cli-source-build.sh tests/omp-orca.sh tests/agent-integrations.sh tests/gh-cli-install-staging.sh tests/audit-regressions.sh tests/pqc-ssh-key.sh tests/pqc-live-probes.sh tests/pqc-system-audit.sh tests/umbriel-keybinds.sh tests/profile-package-availability.sh tests/install-riceshower-app.sh tests/app-catalog-manifests.sh tests/retroarch-core-downloads.sh tests/gui-smoke.sh tests/gui-smoke-inner.sh scripts/install-riceshower-app.sh scripts/diagnose-linker.sh
       - run: sh tests/dns-monitor.sh
+      - run: sh tests/dns-install-flow.sh
       - run: sh tests/dns-egress.sh
       - run: bash tests/install-riceshower-app.sh
       - run: bash scripts/install-twindesk-fullkvm.sh --dry-run
