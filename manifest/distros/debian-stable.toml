@@ -22,6 +22,7 @@ notes = "Stable 13/trixie; missing library floors are built into /opt/noctalia/d
 
 [package_map]
 build-essential = "build-essential"
+lld = "lld"
 cargo = "cargo"
 rustc = "rustc"
 ld = "binutils"
