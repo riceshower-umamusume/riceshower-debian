@@ -481,18 +481,20 @@ pub fn unconfigure(runner: &dyn Runner) -> Result<bool> {
         failures.push(format!("reloading systemd units: {error:#}"));
     }
 
-    let mut preserved = restore_managed_file(
+    let preserved = match restore_unconfigure_files_with_paths(
         runner,
+        &saved,
         GREETD_CONFIG,
-        saved.config_backup.as_deref(),
-        &saved.config_sha256,
-    )?;
-    preserved |= restore_managed_file(
-        runner,
         TMPFILES_CONFIG,
-        saved.tmpfiles_backup.as_deref(),
-        &saved.tmpfiles_sha256,
-    )?;
+        INSTALL_STATE,
+        BACKUP_DIR,
+    ) {
+        Ok(preserved) => preserved,
+        Err(error) => {
+            failures.push(format!("restoring Greeter configuration files: {error:#}"));
+            false
+        }
+    };
 
     if !failures.is_empty() {
         bail!(
@@ -505,18 +507,7 @@ pub fn unconfigure(runner: &dyn Runner) -> Result<bool> {
         return Ok(true);
     }
 
-    checked(runner, "rm", &["-f", "--", INSTALL_STATE])?;
-    checked(
-        runner,
-        "rm",
-        &[
-            "-f",
-            "--",
-            &format!("{BACKUP_DIR}/greetd-config.original"),
-            &format!("{BACKUP_DIR}/tmpfiles.original"),
-        ],
-    )?;
-    let _ = runner.run("rmdir", &["--", BACKUP_DIR]);
+    cleanup_unconfigure_state_with_paths(runner, &saved, INSTALL_STATE, BACKUP_DIR)?;
     println!("greeter rollback: restored previous display manager and configuration");
     Ok(false)
 }
@@ -673,6 +664,71 @@ fn restore_managed_file(
         checked(runner, "rm", &["-f", "--", path])?;
     }
     Ok(false)
+}
+
+fn restore_unconfigure_files_with_paths(
+    runner: &dyn Runner,
+    saved: &GreeterInstallState,
+    config_path: &str,
+    tmpfiles_path: &str,
+    _state_path: &str,
+    _backup_dir: &str,
+) -> Result<bool> {
+    let mut failures = Vec::new();
+    let mut preserved = false;
+
+    for (path, backup, expected_hash) in [
+        (
+            config_path,
+            saved.config_backup.as_deref(),
+            saved.config_sha256.as_str(),
+        ),
+        (
+            tmpfiles_path,
+            saved.tmpfiles_backup.as_deref(),
+            saved.tmpfiles_sha256.as_str(),
+        ),
+    ] {
+        match restore_managed_file(runner, path, backup, expected_hash) {
+            Ok(user_modified) => preserved |= user_modified,
+            Err(error) => failures.push(format!("restoring {path}: {error:#}")),
+        }
+    }
+
+    if !failures.is_empty() {
+        bail!("Greeter configuration restore incomplete: {}", failures.join("; "));
+    }
+    Ok(preserved)
+}
+
+fn cleanup_unconfigure_state_with_paths(
+    runner: &dyn Runner,
+    saved: &GreeterInstallState,
+    state_path: &str,
+    backup_dir: &str,
+) -> Result<()> {
+    let mut backups = [
+        saved.config_backup.as_deref(),
+        saved.tmpfiles_backup.as_deref(),
+    ]
+    .into_iter()
+    .flatten()
+    .map(str::to_string)
+    .collect::<Vec<_>>();
+    backups.sort();
+    backups.dedup();
+
+    if !backups.is_empty() {
+        let mut args = vec!["-f", "--"];
+        args.extend(backups.iter().map(String::as_str));
+        checked(runner, "rm", &args)
+            .context("removing original Noctalia Greeter configuration backups")?;
+    }
+
+    checked(runner, "rm", &["-f", "--", state_path])
+        .context("removing Noctalia Greeter rollback state")?;
+    let _ = runner.run("rmdir", &["--", backup_dir]);
+    Ok(())
 }
 
 pub fn doctor(runner: &dyn Runner) -> Result<()> {
