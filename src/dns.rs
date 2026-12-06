@@ -1514,7 +1514,10 @@ mod tests {
 
         assert!(should_manage_default_dns_dropin(None, generated));
         assert!(should_manage_default_dns_dropin(Some(generated), generated));
-        assert!(should_manage_default_dns_dropin(Some(generated), "new generated config"));
+        assert!(should_manage_default_dns_dropin(
+            Some(generated),
+            "new generated config"
+        ));
         assert!(!should_manage_default_dns_dropin(Some(custom), generated));
         assert!(!should_manage_default_dns_dropin(Some("[Resolve]\nDNS=10.0.0.53\n"), generated));
     }
