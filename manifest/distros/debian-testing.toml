@@ -9,6 +9,8 @@ tier = 1
 notes = "Testing 14/forky; uses Debian system libraries."
 
 [package_map]
+cargo = "cargo"
+rustc = "rustc"
 ld = "binutils"
 greetd = "greetd"
 dbus = "dbus"
