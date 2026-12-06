@@ -993,9 +993,9 @@ fn is_valid_nameserver_address(value: &str) -> bool {
     };
     address.parse::<Ipv6Addr>().is_ok()
         && !scope.is_empty()
-        && scope
-            .chars()
-            .all(|character| character.is_ascii_alphanumeric() || matches!(character, '_' | '-' | '.'))
+        && scope.chars().all(|character| {
+            character.is_ascii_alphanumeric() || matches!(character, '_' | '-' | '.')
+        })
 }
 
 fn is_legacy_default_resolved_config(content: &str) -> bool {
