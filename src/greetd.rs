@@ -1097,12 +1097,31 @@ mod tests {
     }
     struct MockRunner {
         commands: std::sync::Mutex<Vec<String>>,
+        fail_cp_source: Option<String>,
+        fail_rm_path: Option<String>,
     }
 
     impl MockRunner {
         fn new() -> Self {
+            Self::with_failures(None, None)
+        }
+
+        fn failing_copy(source: String) -> Self {
+            Self::with_failures(Some(source), None)
+        }
+
+        fn failing_remove(path: String) -> Self {
+            Self::with_failures(None, Some(path))
+        }
+
+        fn with_failures(
+            fail_cp_source: Option<String>,
+            fail_rm_path: Option<String>,
+        ) -> Self {
             Self {
                 commands: std::sync::Mutex::new(Vec::new()),
+                fail_cp_source,
+                fail_rm_path,
             }
         }
 
@@ -1112,6 +1131,15 @@ mod tests {
                 code: Some(0),
                 stdout: stdout.to_string(),
                 stderr: String::new(),
+            }
+        }
+
+        fn failed(stderr: &str) -> crate::process::CommandOutput {
+            crate::process::CommandOutput {
+                success: false,
+                code: Some(1),
+                stdout: String::new(),
+                stderr: stderr.to_string(),
             }
         }
     }
@@ -1128,6 +1156,9 @@ mod tests {
                 .push(format!("{program} {}", args.join(" ")));
             match program {
                 "cp" => {
+                    if self.fail_cp_source.as_deref() == Some(args[2]) {
+                        return Ok(Self::failed("simulated backup restore failure"));
+                    }
                     std::fs::copy(args[2], args[3])?;
                     Ok(Self::output(""))
                 }
@@ -1136,6 +1167,13 @@ mod tests {
                         .iter()
                         .position(|arg| *arg == "--")
                         .unwrap_or(args.len() - 1);
+                    if args
+                        .iter()
+                        .skip(separator + 1)
+                        .any(|path| self.fail_rm_path.as_deref() == Some(*path))
+                    {
+                        return Ok(Self::failed("simulated backup cleanup failure"));
+                    }
                     for path in args.iter().skip(separator + 1) {
                         if let Ok(metadata) = std::fs::symlink_metadata(path) {
                             if metadata.is_dir() {
@@ -1272,6 +1310,77 @@ mod tests {
         );
         assert!(std::path::Path::new(&state_path).exists());
     }
+    #[test]
+    fn unconfigure_attempts_tmpfiles_restore_after_greetd_restore_failure() {
+        let directory = tempfile::tempdir().unwrap();
+        let managed_config = "[default_session]\\ncommand = \\"noctalia-greeter-session\\"\\n";
+        let managed_tmpfiles = "d /var/lib/noctalia-greeter 0750 greeter greeter -\\n";
+        let (state, config, tmpfiles, state_path, backup_dir) =
+            fixture_install_state(directory.path(), managed_config, managed_tmpfiles);
+        let config_backup = state.config_backup.clone().unwrap();
+        let runner = MockRunner::failing_copy(config_backup.clone());
+
+        let result = restore_unconfigure_files_with_paths(
+            &runner,
+            &state,
+            &config,
+            &tmpfiles,
+            &state_path,
+            &backup_dir,
+        );
+
+        assert!(result.is_err());
+        assert_eq!(
+            std::fs::read_to_string(&config).unwrap(),
+            managed_config
+        );
+        assert_eq!(
+            std::fs::read_to_string(&tmpfiles).unwrap(),
+            "# previous tmpfiles config\\n"
+        );
+        assert!(std::path::Path::new(&state_path).exists());
+        assert!(std::path::Path::new(&config_backup).exists());
+
+        let commands = runner.commands.lock().unwrap().join("\\n");
+        assert!(commands.contains(&format!("cp -a -- {config_backup} {config}")));
+        assert!(commands.contains(&format!(
+            "cp -a -- {} {tmpfiles}",
+            state.tmpfiles_backup.as_deref().unwrap()
+        )));
+    }
+
+    #[test]
+    fn unconfigure_keeps_state_when_backup_cleanup_fails() {
+        let directory = tempfile::tempdir().unwrap();
+        let managed_config = "[default_session]\\ncommand = \\"noctalia-greeter-session\\"\\n";
+        let managed_tmpfiles = "d /var/lib/noctalia-greeter 0750 greeter greeter -\\n";
+        let (state, config, tmpfiles, state_path, backup_dir) =
+            fixture_install_state(directory.path(), managed_config, managed_tmpfiles);
+        let config_backup = state.config_backup.clone().unwrap();
+        let runner = MockRunner::failing_remove(config_backup.clone());
+
+        let result = restore_unconfigure_files_with_paths(
+            &runner,
+            &state,
+            &config,
+            &tmpfiles,
+            &state_path,
+            &backup_dir,
+        );
+
+        assert!(result.is_err());
+        assert_eq!(
+            std::fs::read_to_string(&config).unwrap(),
+            "[default_session]\\ncommand = \\"agreety\\"\\n"
+        );
+        assert_eq!(
+            std::fs::read_to_string(&tmpfiles).unwrap(),
+            "# previous tmpfiles config\\n"
+        );
+        assert!(std::path::Path::new(&state_path).exists());
+        assert!(std::path::Path::new(&config_backup).exists());
+    }
+
     #[test]
     fn reconfiguration_rollback_keeps_last_good_greeter_and_original_uninstall_state() {
         let directory = tempfile::tempdir().unwrap();
