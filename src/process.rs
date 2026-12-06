@@ -123,7 +123,11 @@ pub trait Runner {
 
 fn configure_build_command(command: &mut Command, env: &[(String, String)]) {
     command.envs(env.iter().map(|(key, value)| (key, value)));
-    for variable in ["GCC_EXEC_PREFIX", "COMPILER_PATH", "CARGO_ENCODED_RUSTFLAGS"] {
+    for variable in [
+        "GCC_EXEC_PREFIX",
+        "COMPILER_PATH",
+        "CARGO_ENCODED_RUSTFLAGS",
+    ] {
         command.env_remove(variable);
     }
 }
@@ -186,13 +190,9 @@ impl Runner for SystemRunner {
         timeout: Duration,
     ) -> Result<CommandOutput> {
         let mut command = Command::new(program);
-        command
-            .env("PATH", normalized_path())
-            .args(args);
+        command.env("PATH", normalized_path()).args(args);
         configure_build_command(&mut command, env);
-        command
-            .stdout(Stdio::inherit())
-            .stderr(Stdio::inherit());
+        command.stdout(Stdio::inherit()).stderr(Stdio::inherit());
         #[cfg(unix)]
         {
             use std::os::unix::process::CommandExt;
@@ -375,7 +375,11 @@ mod tests {
 
         super::configure_build_command(&mut command, &[]);
 
-        for key in ["GCC_EXEC_PREFIX", "COMPILER_PATH", "CARGO_ENCODED_RUSTFLAGS"] {
+        for key in [
+            "GCC_EXEC_PREFIX",
+            "COMPILER_PATH",
+            "CARGO_ENCODED_RUSTFLAGS",
+        ] {
             assert!(
                 command
                     .get_envs()
