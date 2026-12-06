@@ -350,8 +350,7 @@ fn backup_unmanaged(runner: &dyn Runner, path: &str, marker: &str) -> Result<Opt
         return Ok(None);
     }
     if fs::read_to_string(path).is_ok_and(|content| {
-        content.contains(marker)
-            || (path == DROP_IN && is_legacy_default_resolved_config(&content))
+        content.contains(marker) || (path == DROP_IN && is_legacy_default_resolved_config(&content))
     }) {
         return Ok(None);
     }
@@ -981,9 +980,7 @@ fn is_legacy_default_resolved_config(content: &str) -> bool {
         return false;
     }
     let mut lines = content.lines();
-    if lines.next() != Some("# Managed by riceshower-debian")
-        || lines.next() != Some("[Resolve]")
-    {
+    if lines.next() != Some("# Managed by riceshower-debian") || lines.next() != Some("[Resolve]") {
         return false;
     }
     let Some(servers) = lines.next().and_then(|line| line.strip_prefix("DNS=")) else {
@@ -1027,7 +1024,8 @@ fn is_managed_dns_state(content: &str) -> bool {
         } else if let Some(value) = line.strip_prefix("default_proxy_config_sha256=") {
             value.is_empty()
                 || (value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit()))
-        } else if let Some(value) = line.strip_prefix("default_proxy_config_preexisting=")
+        } else if let Some(value) = line
+            .strip_prefix("default_proxy_config_preexisting=")
             .or_else(|| line.strip_prefix("default_dnscrypt_preexisting="))
         {
             matches!(value, "true" | "false")
@@ -1038,8 +1036,8 @@ fn is_managed_dns_state(content: &str) -> bool {
 }
 
 fn restore_resolved_dropin_backup(runner: &dyn Runner, state: &str) -> Result<bool> {
-    let Some(backup) = dns_state_value(state, "resolved_dropin_backup")
-        .filter(|value| !value.is_empty())
+    let Some(backup) =
+        dns_state_value(state, "resolved_dropin_backup").filter(|value| !value.is_empty())
     else {
         return Ok(true);
     };
@@ -1052,7 +1050,9 @@ fn restore_resolved_dropin_backup(runner: &dyn Runner, state: &str) -> Result<bo
         return Ok(false);
     }
     if exists(runner, DROP_IN)? {
-        println!("dns: preserving {DROP_IN}; it exists, so the saved resolver drop-in was not restored");
+        println!(
+            "dns: preserving {DROP_IN}; it exists, so the saved resolver drop-in was not restored"
+        );
         return Ok(false);
     }
     let output = runner.run("mv", &["--", backup, DROP_IN])?;
@@ -1475,7 +1475,9 @@ mod tests {
             "/etc/systemd/resolved.conf.d/90-riceshower-debian.conf.riceshower-backup-123456-42",
             "/tmp/attacker-controlled-backup"
         )));
-        assert!(!is_managed_dns_state(&format!("{current}unexpected=value\n")));
+        assert!(!is_managed_dns_state(&format!(
+            "{current}unexpected=value\n"
+        )));
     }
 
     #[test]
