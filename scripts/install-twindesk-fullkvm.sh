@@ -90,7 +90,7 @@ const allowed = new Set([
 ]);
 const gitEntries = Object.entries(lock.packages || {}).filter(([, entry]) =>
   typeof entry.resolved === "string" &&
-  /^(git\\+|github:)/.test(entry.resolved)
+  /^(git\+|github:)/.test(entry.resolved)
 );
 const unexpected = gitEntries.filter(([, entry]) => !allowed.has(entry.resolved));
 if (unexpected.length || gitEntries.length !== allowed.size ||
