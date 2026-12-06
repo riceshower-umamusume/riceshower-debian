@@ -119,6 +119,7 @@ pub fn build_component(
 
     if component.build_system == "cargo" {
         let prefix_dir = staging_dir.join(prefix.trim_start_matches('/'));
+        let cargo_env = cargo_build_environment(env);
         if component.cargo_packages.is_empty() {
             run_program(
                 runner,
@@ -132,7 +133,7 @@ pub fn build_component(
                     "--locked".to_string(),
                 ],
                 "cargo install",
-                env,
+                &cargo_env,
             )?;
         } else {
             let manifest_path = source_dir.join("Cargo.toml");
@@ -162,11 +163,11 @@ pub fn build_component(
                 args.push("--package".to_string());
                 args.push(package.clone());
             }
-            let mut cargo_env = cargo_build_environment(env);
-            cargo_env.retain(|(key, _)| key != "CARGO_TARGET_DIR");
-            cargo_env.push(("CARGO_TARGET_DIR".to_string(), path_string(&build_dir)?));
-            cargo_env.push(("RUSTC_BOOTSTRAP".to_string(), "1".to_string()));
-            run_program(runner, "cargo", &args, "cargo workspace build", &cargo_env)?;
+            let mut workspace_env = cargo_env.clone();
+            workspace_env.retain(|(key, _)| key != "CARGO_TARGET_DIR");
+            workspace_env.push(("CARGO_TARGET_DIR".to_string(), path_string(&build_dir)?));
+            workspace_env.push(("RUSTC_BOOTSTRAP".to_string(), "1".to_string()));
+            run_program(runner, "cargo", &args, "cargo workspace build", &workspace_env)?;
             for artifact in &component.artifacts {
                 let relative = validate_relative_path(Path::new(artifact))?;
                 let binary_name = Path::new(&relative)
