@@ -67,6 +67,32 @@ fn gpu_packages_for_devices(devices: &[crate::hardware::GpuDevice]) -> Vec<Strin
         .collect()
 }
 
+fn source_tool_build_packages(
+    tools: &BTreeMap<String, crate::manifest::ComponentManifest>,
+    selected: &[String],
+    distro: &DistroManifest,
+) -> Result<Vec<String>> {
+    let order = build::build_order_components(tools, selected)?;
+    let mut packages = Vec::new();
+    for id in order {
+        let tool = tools
+            .get(&id)
+            .with_context(|| format!("source tool '{id}' disappeared"))?;
+        for build_tool in &tool.build_tools {
+            let package = distro.package_map.get(build_tool).with_context(|| {
+                format!(
+                    "distro '{}' has no package mapping for source-tool build tool '{build_tool}' ({id})",
+                    distro.id
+                )
+            })?;
+            packages.push(package.clone());
+        }
+    }
+    packages.sort();
+    packages.dedup();
+    Ok(packages)
+}
+
 pub(super) fn install_plan(
     manifest: &Manifest,
     distro: &DistroManifest,
@@ -80,6 +106,9 @@ pub(super) fn install_plan(
     let requested = requested_components(options.requested, options.no_greeter);
     let resolved = resolve_install_plan(manifest, distro, &requested, options.no_greeter)?;
     let profiles = profile::resolve(profiles_dir, options.profiles)?;
+    let tools = manifest::load_tools(&manifest.root)?;
+    let tool_order = build::build_order_components(&tools, &profiles.source_tools)?;
+    let tool_build_packages = source_tool_build_packages(&tools, &tool_order, distro)?;
     println!("install plan");
     println!(
         "  os: {}",
@@ -133,6 +162,7 @@ pub(super) fn install_plan(
     }
     let mut declared = resolved.packages.clone();
     declared.extend(profiles.packages.iter().cloned());
+    declared.extend(tool_build_packages.iter().cloned());
     declared.extend(distro.private_build_packages.iter().cloned());
     if options.cloudflare_dns {
         declared.extend([
@@ -212,6 +242,7 @@ pub(super) fn install_plan(
     let sudo = SudoRunner::new(SystemRunner);
     let mut packages = resolved.packages.clone();
     packages.extend(profiles.packages.iter().cloned());
+    packages.extend(tool_build_packages.iter().cloned());
     packages.extend(system::prepare(&profiles, &sudo, false)?);
     packages.extend(distro.private_build_packages.iter().cloned());
     if options.cloudflare_dns {
@@ -302,11 +333,9 @@ pub(super) fn install_plan(
         private::build_all(manifest, &cache, &sudo)?;
     }
     if !profiles.source_tools.is_empty() {
-        let tools = crate::manifest::load_tools(&manifest.root)?;
-        let order = build::build_order_components(&tools, &profiles.source_tools)?;
-        for id in order {
+        for id in &tool_order {
             let tool = tools
-                .get(&id)
+                .get(id)
                 .with_context(|| format!("tool '{id}' disappeared"))?;
             let commit = tool.git_ref.clone();
             println!("building source tool {id} @ {commit}...");
