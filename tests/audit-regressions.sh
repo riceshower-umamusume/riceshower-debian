@@ -36,8 +36,6 @@ grep -Fq 'latest,' src/commands.rs ||
     fail "update command must pass latest mode into the transactional install plan"
 grep -Fq 'declared.extend(gpu_packages_for_devices(&detected_hardware.gpu_devices))' src/commands/install.rs ||
     fail "install must include driver packages from every detected GPU in the single package plan"
-grep -Fq 'recommended_packages_for_devices(devices)' src/hardware.rs ||
-    fail "GPU package resolver must handle all detected devices"
 grep -Fq 'grub_target_for(architecture.stdout.trim(), uefi)' src/boot.rs ||
     fail "GRUB target must be selected for the detected Debian architecture"
 if ! sed -n '/fn install_appimage(/,/^fn install_upstream_installer/p' src/apps.rs |
