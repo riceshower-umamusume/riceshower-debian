@@ -116,17 +116,28 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         fs::write(
             directory.path().join("all.toml"),
-            "schema = 1\\nid = \\"all\\"\\nname = \\"All profiles\\"\\nincludes = [\\"gaming\\", \\"terminal\\"]\\n",
+            r#"schema = 1
+id = "all"
+name = "All profiles"
+includes = ["gaming", "terminal"]
+"#,
         )
         .unwrap();
         fs::write(
             directory.path().join("gaming.toml"),
-            "schema = 1\\nid = \\"gaming\\"\\nname = \\"Gaming\\"\\nconflicts = [\\"terminal\\"]\\n",
+            r#"schema = 1
+id = "gaming"
+name = "Gaming"
+conflicts = ["terminal"]
+"#,
         )
         .unwrap();
         fs::write(
             directory.path().join("terminal.toml"),
-            "schema = 1\\nid = \\"terminal\\"\\nname = \\"Terminal\\"\\n",
+            r#"schema = 1
+id = "terminal"
+name = "Terminal"
+"#,
         )
         .unwrap();
 
