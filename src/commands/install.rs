@@ -245,29 +245,8 @@ pub(super) fn install_plan(
     }
 
     let sudo = SudoRunner::new(SystemRunner);
-    let mut packages = resolved.packages.clone();
-    packages.extend(profiles.packages.iter().cloned());
-    packages.extend(tool_build_packages.iter().cloned());
+    let mut packages = declared;
     packages.extend(system::prepare(&profiles, &sudo, false)?);
-    packages.extend(distro.private_build_packages.iter().cloned());
-    if options.cloudflare_dns {
-        packages.extend([
-            "bind9-dnsutils".to_string(),
-            "ca-certificates".to_string(),
-            "dnscrypt-proxy".to_string(),
-            "dnsmasq-base".to_string(),
-            "systemd-resolved".to_string(),
-        ]);
-    }
-    if options.zapret2 {
-        packages.extend(
-            zapret_packages()
-                .iter()
-                .map(|package| (*package).to_string()),
-        );
-    }
-    let hardware = crate::hardware::detect(&SystemRunner)?;
-    packages.extend(gpu_packages_for_devices(&hardware.gpu_devices));
     packages.sort();
     packages.dedup();
     let preserve_default_dnscrypt =
