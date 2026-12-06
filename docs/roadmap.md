@@ -60,7 +60,8 @@ Giai đoạn 4 — Stable private dependency builder
 
 ## Giai đoạn 7 — Update/repair/uninstall
 
-- [ ] Update theo main, không rollback (hiện update lockfile + redeploy).
+- [x] Update mặc định giữ commit pin; `update --latest` mới resolve upstream ref và chỉ lưu lockfile sau deploy thành công.
+- [ ] Chính sách last-good/rollback phiên bản component và nghiệm thu lỗi update trên máy thật.
 - [x] Repair/uninstall chỉ file do installer sở hữu; giữ config user.
 
 ## Giai đoạn 8 — Validation và CI
