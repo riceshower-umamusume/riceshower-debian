@@ -480,7 +480,6 @@ pub(super) fn install_plan(
     Ok(())
 }
 
-
 #[cfg(test)]
 mod source_tool_build_dependency_tests {
     use super::source_tool_build_packages;
@@ -515,11 +514,17 @@ mod source_tool_build_dependency_tests {
         .unwrap();
 
         assert_eq!(
-            packages.iter().filter(|package| *package == "cargo").count(),
+            packages
+                .iter()
+                .filter(|package| *package == "cargo")
+                .count(),
             1
         );
         assert_eq!(
-            packages.iter().filter(|package| *package == "rustc").count(),
+            packages
+                .iter()
+                .filter(|package| *package == "rustc")
+                .count(),
             1
         );
     }
