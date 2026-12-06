@@ -106,7 +106,7 @@ pub(super) fn install_plan(
     let requested = requested_components(options.requested, options.no_greeter);
     let resolved = resolve_install_plan(manifest, distro, &requested, options.no_greeter)?;
     let profiles = profile::resolve(profiles_dir, options.profiles)?;
-    let tools = manifest::load_tools(&manifest.root)?;
+    let tools = crate::manifest::load_tools(&manifest.root)?;
     let tool_order = build::build_order_components(&tools, &profiles.source_tools)?;
     let tool_build_packages = source_tool_build_packages(&tools, &tool_order, distro)?;
     println!("install plan");
