@@ -111,7 +111,7 @@ jobs:
       - run: apt-get update && apt-get install -y curl ca-certificates build-essential binutils lld pkg-config git neovim libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libxcb1-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev libxfixes-dev libxext-dev libegl1-mesa-dev libudev-dev
       - name: Verify GCC can invoke the Debian LLD linker
         run: |
-          printf 'int main(void) { return 0; }\\n' | gcc -fuse-ld=lld -Wl,--icf=safe -Wl,-z,pack-relative-relocs -x c -o /tmp/riceshower-lld-smoke -
+          printf 'int main(void) { return 0; }\n' | gcc -fuse-ld=lld -Wl,--icf=safe -Wl,-z,pack-relative-relocs -x c -o /tmp/riceshower-lld-smoke -
           /tmp/riceshower-lld-smoke
           rm -f /tmp/riceshower-lld-smoke
       - run: sh tests/neovim-runtime.sh
