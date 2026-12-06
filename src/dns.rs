@@ -1387,6 +1387,57 @@ mod tests {
     }
 
     #[test]
+    fn recognizes_only_the_exact_legacy_default_dns_dropin_shape() {
+        let generated = "# Managed by riceshower-debian\n[Resolve]\nDNS=192.0.2.1 2001:db8::1\n";
+        assert!(is_legacy_default_resolved_config(generated));
+        assert!(!is_legacy_default_resolved_config(
+            "# Managed by riceshower-debian\n[Resolve]\nDNS=not-an-ip\n"
+        ));
+        assert!(!is_legacy_default_resolved_config(
+            "# Managed by riceshower-debian\n[Resolve]\nDNS=192.0.2.1\nDomains=~.\n"
+        ));
+        assert!(!is_legacy_default_resolved_config(
+            "# user config\n[Resolve]\nDNS=192.0.2.1\n"
+        ));
+        assert!(!is_legacy_default_resolved_config(
+            "# Managed by riceshower-debian\n[Resolve]\nDNS=192.0.2.1"
+        ));
+    }
+
+    #[test]
+    fn validates_only_resolver_dropin_backups_in_the_expected_directory() {
+        assert!(is_valid_resolved_dropin_backup(
+            "/etc/systemd/resolved.conf.d/90-riceshower-debian.conf.riceshower-backup-123456-42"
+        ));
+        assert!(!is_valid_resolved_dropin_backup(
+            "/tmp/90-riceshower-debian.conf.riceshower-backup-123456-42"
+        ));
+        assert!(!is_valid_resolved_dropin_backup(
+            "/etc/systemd/resolved.conf.d/other.conf.riceshower-backup-123456-42"
+        ));
+        assert!(!is_valid_resolved_dropin_backup(
+            "/etc/systemd/resolved.conf.d/90-riceshower-debian.conf.riceshower-backup-../../etc/passwd"
+        ));
+    }
+
+    #[test]
+    fn dns_state_accepts_legacy_schema_and_validated_dropin_backup_field() {
+        let legacy = format!(
+            "{CLOUDFLARE_MARKER}\nresolv_backup=\ndefault_proxy_config_sha256=\ndefault_proxy_config_preexisting=false\ndefault_dnscrypt_preexisting=false\n"
+        );
+        assert!(is_managed_dns_state(&legacy));
+        let current = format!(
+            "{CLOUDFLARE_MARKER}\nresolv_backup=\nresolved_dropin_backup=/etc/systemd/resolved.conf.d/90-riceshower-debian.conf.riceshower-backup-123456-42\ndefault_proxy_config_sha256=\ndefault_proxy_config_preexisting=false\ndefault_dnscrypt_preexisting=false\n"
+        );
+        assert!(is_managed_dns_state(&current));
+        assert!(!is_managed_dns_state(&current.replace(
+            "/etc/systemd/resolved.conf.d/90-riceshower-debian.conf.riceshower-backup-123456-42",
+            "/tmp/attacker-controlled-backup"
+        )));
+        assert!(!is_managed_dns_state(&format!("{current}unexpected=value\n")));
+    }
+
+    #[test]
     fn resolved_link_report_detects_only_nonempty_link_entries() {
         let output = "Global: 127.0.2.10\nLink 2 (eth0): 192.168.1.1\nLink 3 (wlan0):\n";
         assert_eq!(
