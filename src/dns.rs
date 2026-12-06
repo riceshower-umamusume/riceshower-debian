@@ -60,6 +60,18 @@ pub fn apply(runner: &dyn Runner, dry_run: bool) -> Result<()> {
         "# Managed by riceshower-debian\n[Resolve]\nDNS={}\n",
         servers.join(" ")
     );
+    let current = match fs::read_to_string(DROP_IN) {
+        Ok(content) => Some(content),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => return Err(error).with_context(|| format!("reading {DROP_IN}")),
+    };
+    if !should_manage_default_dns_dropin(current.as_deref(), &body) {
+        println!(
+            "dns: preserving unmanaged resolver drop-in {DROP_IN}; system resolver remains unchanged"
+        );
+        return Ok(());
+    }
+
     if dry_run {
         println!("dns: would write {DROP_IN} with {}", servers.join(", "));
         return Ok(());
@@ -998,6 +1010,12 @@ fn is_valid_nameserver_address(value: &str) -> bool {
         })
 }
 
+fn should_manage_default_dns_dropin(current: Option<&str>, desired: &str) -> bool {
+    current.map_or(true, |content| {
+        content == desired || is_legacy_default_resolved_config(content)
+    })
+}
+
 fn is_legacy_default_resolved_config(content: &str) -> bool {
     if !content.ends_with('\n') {
         return false;
@@ -1522,6 +1540,7 @@ mod tests {
             "new generated config"
         ));
         assert!(!should_manage_default_dns_dropin(Some(custom), generated));
+        assert!(!should_manage_default_dns_dropin(Some(legacy_resolved_config()), generated));
         assert!(!should_manage_default_dns_dropin(Some("[Resolve]\nDNS=10.0.0.53\n"), generated));
     }
 
