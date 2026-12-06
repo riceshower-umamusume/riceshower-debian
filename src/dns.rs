@@ -65,7 +65,7 @@ pub fn apply(runner: &dyn Runner, dry_run: bool) -> Result<()> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
         Err(error) => return Err(error).with_context(|| format!("reading {DROP_IN}")),
     };
-    if !should_manage_default_dns_dropin(current.as_deref(), &body) {
+    if !should_manage_default_dns_dropin(current.as_deref()) {
         println!(
             "dns: preserving unmanaged resolver drop-in {DROP_IN}; system resolver remains unchanged"
         );
@@ -1010,10 +1010,8 @@ fn is_valid_nameserver_address(value: &str) -> bool {
         })
 }
 
-fn should_manage_default_dns_dropin(current: Option<&str>, desired: &str) -> bool {
-    current.map_or(true, |content| {
-        content == desired || is_legacy_default_resolved_config(content)
-    })
+fn should_manage_default_dns_dropin(current: Option<&str>) -> bool {
+    current.map_or(true, is_legacy_default_resolved_config)
 }
 
 fn is_legacy_default_resolved_config(content: &str) -> bool {
@@ -1532,21 +1530,11 @@ mod tests {
         let generated = "# Managed by riceshower-debian\n[Resolve]\nDNS=192.0.2.1\n";
         let custom = "# administrator-managed\n[Resolve]\nDNS=10.0.0.53\nDomains=corp.example\n";
 
-        assert!(should_manage_default_dns_dropin(None, generated));
-        assert!(should_manage_default_dns_dropin(Some(generated), generated));
-        assert!(should_manage_default_dns_dropin(
-            Some(generated),
-            "new generated config"
-        ));
-        assert!(!should_manage_default_dns_dropin(Some(custom), generated));
-        assert!(!should_manage_default_dns_dropin(
-            Some(legacy_resolved_config()),
-            generated
-        ));
-        assert!(!should_manage_default_dns_dropin(
-            Some("[Resolve]\nDNS=10.0.0.53\n"),
-            generated
-        ));
+        assert!(should_manage_default_dns_dropin(None));
+        assert!(should_manage_default_dns_dropin(Some(generated)));
+        assert!(!should_manage_default_dns_dropin(Some(custom)));
+        assert!(!should_manage_default_dns_dropin(Some(legacy_resolved_config())));
+        assert!(!should_manage_default_dns_dropin(Some("[Resolve]\nDNS=10.0.0.53\n")));
     }
 
     #[test]
