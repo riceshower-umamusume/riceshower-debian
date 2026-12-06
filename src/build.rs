@@ -167,7 +167,13 @@ pub fn build_component(
             workspace_env.retain(|(key, _)| key != "CARGO_TARGET_DIR");
             workspace_env.push(("CARGO_TARGET_DIR".to_string(), path_string(&build_dir)?));
             workspace_env.push(("RUSTC_BOOTSTRAP".to_string(), "1".to_string()));
-            run_program(runner, "cargo", &args, "cargo workspace build", &workspace_env)?;
+            run_program(
+                runner,
+                "cargo",
+                &args,
+                "cargo workspace build",
+                &workspace_env,
+            )?;
             for artifact in &component.artifacts {
                 let relative = validate_relative_path(Path::new(artifact))?;
                 let binary_name = Path::new(&relative)
