@@ -1055,4 +1055,75 @@ mod tests {
         );
         assert!(std::path::Path::new(&state_path).exists());
     }
+    #[test]
+    fn reconfiguration_rollback_keeps_last_good_greeter_and_original_uninstall_state() {
+        let directory = tempfile::tempdir().unwrap();
+        let previous_config =
+            "[default_session]\\ncommand = \\"previous-noctalia-greeter\\"\\n";
+        let previous_tmpfiles = "# previously managed greeter tmpfiles\\n";
+        let next_config =
+            "[default_session]\\ncommand = \\"next-noctalia-greeter\\"\\n";
+        let next_tmpfiles = "d /var/lib/noctalia-greeter 0750 greeter greeter -\\n";
+        let (saved_state, config, tmpfiles, permanent_state_path, permanent_backup_dir) =
+            fixture_install_state(directory.path(), previous_config, previous_tmpfiles);
+        let permanent_state_contents = std::fs::read_to_string(&permanent_state_path).unwrap();
+        let original_config_backup = saved_state.config_backup.clone().unwrap();
+        let original_tmpfiles_backup = saved_state.tmpfiles_backup.clone().unwrap();
+
+        std::fs::write(&config, next_config).unwrap();
+        std::fs::write(&tmpfiles, next_tmpfiles).unwrap();
+
+        let transaction_backup_dir = directory.path().join("reconfigure-backups");
+        std::fs::create_dir_all(&transaction_backup_dir).unwrap();
+        let transaction_config_backup = transaction_backup_dir.join("greetd.current");
+        let transaction_tmpfiles_backup = transaction_backup_dir.join("tmpfiles.current");
+        std::fs::write(&transaction_config_backup, previous_config).unwrap();
+        std::fs::write(&transaction_tmpfiles_backup, previous_tmpfiles).unwrap();
+        let transaction_state_path = directory.path().join("reconfigure-state.toml");
+        std::fs::write(&transaction_state_path, "temporary transaction state").unwrap();
+
+        let transaction = reconfiguration_rollback_state(
+            Some(transaction_config_backup.to_string_lossy().into_owned()),
+            Some(transaction_tmpfiles_backup.to_string_lossy().into_owned()),
+            next_config,
+            next_tmpfiles,
+            "graphical.target",
+            Some("greetd.service".to_string()),
+        );
+        let runner = MockRunner::new();
+
+        let preserved = rollback_failed_configuration_with_paths(
+            &runner,
+            &transaction,
+            &config,
+            &tmpfiles,
+            transaction_state_path.to_str().unwrap(),
+            transaction_backup_dir.to_str().unwrap(),
+        )
+        .unwrap();
+
+        assert!(!preserved);
+        assert_eq!(std::fs::read_to_string(&config).unwrap(), previous_config);
+        assert_eq!(std::fs::read_to_string(&tmpfiles).unwrap(), previous_tmpfiles);
+        assert_eq!(
+            std::fs::read_to_string(&permanent_state_path).unwrap(),
+            permanent_state_contents
+        );
+        assert_eq!(
+            std::fs::read_to_string(original_config_backup).unwrap(),
+            "[default_session]\\ncommand = \\"agreety\\"\\n"
+        );
+        assert_eq!(
+            std::fs::read_to_string(original_tmpfiles_backup).unwrap(),
+            "# previous tmpfiles config\\n"
+        );
+
+        let commands = runner.commands.lock().unwrap().join("\\n");
+        assert!(commands.contains("systemctl enable greetd.service"));
+        assert!(!commands.contains("systemctl enable lightdm.service"));
+        assert!(!commands.contains("systemctl set-default multi-user.target"));
+        assert!(!std::path::Path::new(transaction_state_path.to_str().unwrap()).exists());
+        assert!(std::path::Path::new(&permanent_backup_dir).is_dir());
+    }
+
 }
