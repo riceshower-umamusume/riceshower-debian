@@ -444,12 +444,14 @@ fn restore_managed_file(
     backup: Option<&str>,
     expected_hash: &str,
 ) -> Result<bool> {
-    let Some(actual_hash) = path_hash(path)? else {
+    let actual_hash = path_hash(path)?;
+    if let Some(actual_hash) = &actual_hash {
+        if !managed_hash_matches(Some(actual_hash), expected_hash) {
+            println!("greeter rollback: preserving user-modified {path}");
+            return Ok(true);
+        }
+    } else if backup.is_none() {
         return Ok(false);
-    };
-    if !managed_hash_matches(Some(&actual_hash), expected_hash) {
-        println!("greeter rollback: preserving user-modified {path}");
-        return Ok(true);
     }
     if let Some(backup) = backup {
         checked(runner, "cp", &["-a", "--", backup, path])?;
@@ -901,15 +903,25 @@ mod tests {
     }
 
     impl Runner for MockRunner {
-        fn run(&self, program: &str, args: &[&str]) -> anyhow::Result<crate::process::CommandOutput> {
-            self.commands.lock().unwrap().push(format!("{program} {}", args.join(" ")));
+        fn run(
+            &self,
+            program: &str,
+            args: &[&str],
+        ) -> anyhow::Result<crate::process::CommandOutput> {
+            self.commands
+                .lock()
+                .unwrap()
+                .push(format!("{program} {}", args.join(" ")));
             match program {
                 "cp" => {
                     std::fs::copy(args[2], args[3])?;
                     Ok(Self::output(""))
                 }
                 "rm" => {
-                    let separator = args.iter().position(|arg| *arg == "--").unwrap_or(args.len() - 1);
+                    let separator = args
+                        .iter()
+                        .position(|arg| *arg == "--")
+                        .unwrap_or(args.len() - 1);
                     for path in args.iter().skip(separator + 1) {
                         if let Ok(metadata) = std::fs::symlink_metadata(path) {
                             if metadata.is_dir() {
@@ -1046,5 +1058,4 @@ mod tests {
         );
         assert!(std::path::Path::new(&state_path).exists());
     }
-
 }
