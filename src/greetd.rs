@@ -323,10 +323,7 @@ pub fn unconfigure(runner: &dyn Runner) -> Result<bool> {
     Ok(false)
 }
 
-fn rollback_failed_configuration(
-    runner: &dyn Runner,
-    state: &GreeterInstallState,
-) -> Result<bool> {
+fn rollback_failed_configuration(runner: &dyn Runner, state: &GreeterInstallState) -> Result<bool> {
     rollback_failed_configuration_with_paths(
         runner,
         state,
