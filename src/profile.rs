@@ -148,5 +148,4 @@ name = "Terminal"
         assert!(error.contains("gaming"), "unexpected error: {error}");
         assert!(error.contains("terminal"), "unexpected error: {error}");
     }
-
 }
