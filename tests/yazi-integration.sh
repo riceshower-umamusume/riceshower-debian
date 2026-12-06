@@ -17,6 +17,7 @@ manifest = tomllib.loads((root / "manifest/tools/yazi.toml").read_text())
 assert manifest["repo"] == "https://github.com/sxyazi/yazi"
 assert manifest["build_system"] == "cargo"
 assert {"cargo", "rustc", "cc", "ld", "build-essential"} <= set(manifest["build_tools"]), "Yazi must declare the complete Rust/C toolchain"
+assert {"lld", "build-essential"} <= set(manifest["build_dependencies"]), "Yazi upstream release profile requires LLD and native build essentials"
 distro = tomllib.loads((root / "manifest/distros/debian-sid.toml").read_text())
 assert distro["package_map"]["ld"] == "binutils", "Debian Sid must map linker to binutils"
 assert distro["package_map"]["cc"] == "gcc", "Debian Sid must map C compiler to gcc"
@@ -30,7 +31,7 @@ assert len(manifest["ref"]) == 40
 
 for distro_id in ("debian-sid", "debian-testing", "debian-stable"):
     distro = tomllib.loads((root / f"manifest/distros/{distro_id}.toml").read_text())
-    for tool, package in (("cargo", "cargo"), ("rustc", "rustc"), ("cc", "gcc"), ("ld", "binutils"), ("build-essential", "build-essential")):
+    for tool, package in (("cargo", "cargo"), ("rustc", "rustc"), ("cc", "gcc"), ("ld", "binutils"), ("build-essential", "build-essential"), ("lld", "lld")):
         assert distro["package_map"].get(tool) == package, f"{distro_id} must map {tool} to {package}"
 
 install = (root / "src/commands/install.rs").read_text()
