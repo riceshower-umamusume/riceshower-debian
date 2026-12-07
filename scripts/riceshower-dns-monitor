@@ -57,7 +57,7 @@ write_upstreams() {
             cloudflare) printf 'server=%s#5353\n' "$PRIMARY" > "$upstream_tmp" ;;
             quad9) printf 'server=%s#5353\n' "$SECONDARY" > "$upstream_tmp" ;;
             none) : > "$upstream_tmp" ;;
-            *) echo "invalid DNS upstream state: $1" >&2; exit 2 ;;
+            *) echo "invalid DNS upstream state: $1" >&2; false ;;
         esac &&
             chmod 0644 "$upstream_tmp" &&
             mv -f -- "$upstream_tmp" "$UPSTREAMS"
