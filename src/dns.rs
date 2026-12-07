@@ -1481,10 +1481,7 @@ mod tests {
         assert_ne!(first, target);
         assert_ne!(first, second);
         assert!(first.starts_with(&format!("{target}.riceshower-tmp-")));
-        assert_eq!(
-            Path::new(&first).parent(),
-            Path::new(target).parent()
-        );
+        assert_eq!(Path::new(&first).parent(), Path::new(target).parent());
     }
 
     #[test]
