@@ -15,6 +15,7 @@ export DNSMASQ_ACTIVATING_FILE="$TMP/dnsmasq-activating"
 export FAIL_PRIMARY_FILE="$TMP/fail-primary"
 export FAIL_SECONDARY_FILE="$TMP/fail-secondary"
 export FAIL_RESTART_FILE="$TMP/fail-restart"
+export FAIL_MV_FILE="$TMP/fail-mv"
 export SYSTEMCTL_LOG="$TMP/systemctl.log"
 export DIG_LOG="$TMP/dig.log"
 export PATH="$BIN:$PATH"
@@ -65,6 +66,12 @@ cat > "$BIN/resolvectl" <<'MOCK'
 #!/bin/sh
 exit 0
 MOCK
+
+cat > "$BIN/mv" <<'MOCK'
+#!/bin/sh
+[ ! -f "$FAIL_MV_FILE" ] || exit 91
+exec /usr/bin/mv "$@"
+MOCK
 chmod +x "$BIN/dig" "$BIN/systemctl" "$BIN/resolvectl"
 
 assert_eq() {
@@ -93,6 +100,16 @@ grep -q 'example.com AAAA' "$DIG_LOG"
 
 : > "$FAIL_PRIMARY_FILE"
 printf 'upstream=cloudflare\nprimary_successes=0\n' > "$RUN/riceshower-dns-monitor.state"
+: > "$FAIL_MV_FILE"
+if run_monitor; then
+    echo "FAIL: monitor accepted a failed atomic upstream-file replacement" >&2
+    exit 1
+fi
+if find "$RUN" -maxdepth 1 -name 'riceshower-dns-upstreams.*' -print -quit | grep -q .; then
+    echo "FAIL: monitor left an upstream temporary file after mv failure" >&2
+    exit 1
+fi
+rm -f "$FAIL_MV_FILE"
 run_monitor
 assert_eq quad9 "$(state_upstream)" "primary failure selects Quad9"
 grep -q '^server=127.0.2.3#5353$' "$RUN/riceshower-dnsmasq-upstreams.conf"
