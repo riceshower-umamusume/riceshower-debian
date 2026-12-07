@@ -301,6 +301,21 @@ fn backup_name(path: &str) -> String {
     format!("{path}.riceshower-backup-{nanos}-{}", std::process::id())
 }
 
+fn temporary_name(path: &str) -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static NEXT_TEMP_ID: AtomicU64 = AtomicU64::new(0);
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let sequence = NEXT_TEMP_ID.fetch_add(1, Ordering::Relaxed);
+    format!(
+        "{path}.riceshower-tmp-{nanos}-{}-{sequence}",
+        std::process::id()
+    )
+}
+
 fn exists(runner: &dyn Runner, path: &str) -> Result<bool> {
     let file = runner.run("test", &["-e", path])?;
     let link = runner.run("test", &["-L", path])?;
@@ -399,21 +414,42 @@ fn write_managed_file(runner: &dyn Runner, path: &str, content: &str, marker: &s
     if !output.success {
         bail!("creating {parent} failed: {}", output.stderr.trim());
     }
-    let temporary = format!("{path}.riceshower-tmp");
-    let output = runner.run_with_stdin("tee", &[temporary.as_str()], content)?;
-    if !output.success {
-        bail!("writing {temporary} failed: {}", output.stderr.trim());
-    }
-    let output = runner.run("chmod", &["0644", &temporary])?;
-    if !output.success {
-        bail!(
-            "setting permissions on {temporary} failed: {}",
-            output.stderr.trim()
-        );
-    }
-    let output = runner.run("mv", &[temporary.as_str(), path])?;
-    if !output.success {
-        bail!("installing {path} failed: {}", output.stderr.trim());
+    let temporary = temporary_name(path);
+    let install_result = (|| -> Result<()> {
+        let output = runner.run_with_stdin("tee", &["--", temporary.as_str()], content)?;
+        if !output.success {
+            bail!("writing {temporary} failed: {}", output.stderr.trim());
+        }
+        let output = runner.run("chmod", &["0644", "--", temporary.as_str()])?;
+        if !output.success {
+            bail!(
+                "setting permissions on {temporary} failed: {}",
+                output.stderr.trim()
+            );
+        }
+        let output = runner.run("mv", &["-fT", "--", temporary.as_str(), path])?;
+        if !output.success {
+            bail!("installing {path} failed: {}", output.stderr.trim());
+        }
+        Ok(())
+    })();
+
+    if let Err(error) = install_result {
+        let cleanup = runner.run("rm", &["-f", "--", temporary.as_str()]);
+        match cleanup {
+            Ok(output) if output.success => return Err(error),
+            Ok(output) => {
+                return Err(error).context(format!(
+                    "also failed to remove temporary DNS file {temporary}: {}",
+                    output.stderr.trim()
+                ));
+            }
+            Err(cleanup_error) => {
+                return Err(error).context(format!(
+                    "also failed to remove temporary DNS file {temporary}: {cleanup_error:#}"
+                ));
+            }
+        }
     }
     Ok(())
 }
