@@ -16,6 +16,7 @@ export FAIL_PRIMARY_FILE="$TMP/fail-primary"
 export FAIL_SECONDARY_FILE="$TMP/fail-secondary"
 export FAIL_RESTART_FILE="$TMP/fail-restart"
 export FAIL_MV_FILE="$TMP/fail-mv"
+export FAIL_STATE_MV_FILE="$TMP/fail-state-mv"
 export SYSTEMCTL_LOG="$TMP/systemctl.log"
 export DIG_LOG="$TMP/dig.log"
 export PATH="$BIN:$PATH"
@@ -70,6 +71,9 @@ MOCK
 cat > "$BIN/mv" <<'MOCK'
 #!/bin/sh
 [ ! -f "$FAIL_MV_FILE" ] || exit 91
+if [ -f "$FAIL_STATE_MV_FILE" ] && [ "${1:-}" != "" ]; then
+    case "$1" in *riceshower-dns-state.*) exit 92 ;; esac
+fi
 exec /usr/bin/mv "$@"
 MOCK
 chmod +x "$BIN/dig" "$BIN/systemctl" "$BIN/resolvectl"
@@ -112,6 +116,16 @@ fi
 rm -f "$FAIL_MV_FILE"
 run_monitor
 assert_eq quad9 "$(state_upstream)" "primary failure selects Quad9"
+ : > "$FAIL_STATE_MV_FILE"
+if run_monitor; then
+    echo "FAIL: monitor accepted a failed atomic state-file replacement" >&2
+    exit 1
+fi
+if find "$RUN" -maxdepth 1 -name 'riceshower-dns-state.*' -print -quit | grep -q .; then
+    echo "FAIL: monitor left a state temporary file after mv failure" >&2
+    exit 1
+fi
+rm -f "$FAIL_STATE_MV_FILE"
 grep -q '^server=127.0.2.3#5353$' "$RUN/riceshower-dnsmasq-upstreams.conf"
 grep -q '^restart --no-block riceshower-dnsmasq.service$' "$SYSTEMCTL_LOG"
 
