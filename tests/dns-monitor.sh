@@ -78,7 +78,7 @@ if [ -f "$FAIL_STATE_MV_FILE" ]; then
 fi
 exec /usr/bin/mv "$@"
 MOCK
-chmod +x "$BIN/dig" "$BIN/systemctl" "$BIN/resolvectl"
+chmod +x "$BIN/dig" "$BIN/systemctl" "$BIN/resolvectl" "$BIN/mv"
 
 assert_eq() {
     expected="$1"
@@ -118,7 +118,7 @@ fi
 rm -f "$FAIL_MV_FILE"
 run_monitor
 assert_eq quad9 "$(state_upstream)" "primary failure selects Quad9"
- : > "$FAIL_STATE_MV_FILE"
+: > "$FAIL_STATE_MV_FILE"
 if run_monitor; then
     echo "FAIL: monitor accepted a failed atomic state-file replacement" >&2
     exit 1
