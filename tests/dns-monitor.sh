@@ -71,8 +71,10 @@ MOCK
 cat > "$BIN/mv" <<'MOCK'
 #!/bin/sh
 [ ! -f "$FAIL_MV_FILE" ] || exit 91
-if [ -f "$FAIL_STATE_MV_FILE" ] && [ "${1:-}" != "" ]; then
-    case "$1" in *riceshower-dns-state.*) exit 92 ;; esac
+if [ -f "$FAIL_STATE_MV_FILE" ]; then
+    for arg do
+        case "$arg" in *riceshower-dns-state.*) exit 92 ;; esac
+    done
 fi
 exec /usr/bin/mv "$@"
 MOCK
