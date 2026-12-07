@@ -39,24 +39,33 @@ read_successes() {
 }
 
 write_state() {
-    state_tmp="$(mktemp "$RUN_DIR/riceshower-dns-state.XXXXXX")"
-    printf 'upstream=%s\nprimary_successes=%s\n' "$1" "$2" > "$state_tmp"
-    chmod 0600 "$state_tmp"
-    mv -f "$state_tmp" "$STATE"
+    state_tmp="$(mktemp "$RUN_DIR/riceshower-dns-state.XXXXXX")" || return 1
+    if ! {
+        printf 'upstream=%s\nprimary_successes=%s\n' "$1" "$2" > "$state_tmp" &&
+            chmod 0600 "$state_tmp" &&
+            mv -f -- "$state_tmp" "$STATE"
+    }; then
+        rm -f -- "$state_tmp"
+        return 1
+    fi
 }
 
 write_upstreams() {
-    upstream_tmp="$(mktemp "$RUN_DIR/riceshower-dns-upstreams.XXXXXX")"
-    case "$1" in
-        cloudflare) printf 'server=%s#5353\n' "$PRIMARY" > "$upstream_tmp" ;;
-        quad9) printf 'server=%s#5353\n' "$SECONDARY" > "$upstream_tmp" ;;
-        none) : > "$upstream_tmp" ;;
-        *) echo "invalid DNS upstream state: $1" >&2; rm -f "$upstream_tmp"; exit 2 ;;
-    esac
-    chmod 0644 "$upstream_tmp"
-    mv -f "$upstream_tmp" "$UPSTREAMS"
+    upstream_tmp="$(mktemp "$RUN_DIR/riceshower-dns-upstreams.XXXXXX")" || return 1
+    if ! {
+        case "$1" in
+            cloudflare) printf 'server=%s#5353\n' "$PRIMARY" > "$upstream_tmp" ;;
+            quad9) printf 'server=%s#5353\n' "$SECONDARY" > "$upstream_tmp" ;;
+            none) : > "$upstream_tmp" ;;
+            *) echo "invalid DNS upstream state: $1" >&2; exit 2 ;;
+        esac &&
+            chmod 0644 "$upstream_tmp" &&
+            mv -f -- "$upstream_tmp" "$UPSTREAMS"
+    }; then
+        rm -f -- "$upstream_tmp"
+        return 1
+    fi
 }
-
 if [ "$MODE" = "initialize" ]; then
     attempt=1
     while [ "$attempt" -le 5 ]; do
