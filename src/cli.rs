@@ -177,6 +177,15 @@ mod tests {
     }
 
     #[test]
+    fn install_accepts_explicit_no_greeter_opt_out() {
+        let parsed = Cli::try_parse_from(["riceshower", "install", "--no-greeter"]);
+        assert!(
+            parsed.is_ok(),
+            "install must offer --no-greeter because the greeter is enabled by default"
+        );
+    }
+
+    #[test]
     fn cli_help_preserves_descriptions_without_doc_comments() {
         let help = Cli::command().render_long_help().to_string();
         assert!(help.contains("Directory containing ecosystem.toml, components/ and distros/"));
