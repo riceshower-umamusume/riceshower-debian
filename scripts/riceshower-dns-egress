@@ -61,11 +61,45 @@ preflight() {
     done
 }
 
+unit_is_owned() {
+    unit_path="$1"
+    [ -f "$unit_path" ] || return 1
+    [ ! -L "$unit_path" ] || return 1
+    case "$unit_path" in
+        "$SERVICE")
+            grep -Fqx 'Description=RiceShower strict DNS egress compatibility guard' "$unit_path" ||
+                grep -Fq "$MARKER" "$unit_path"
+            ;;
+        "$TIMER")
+            grep -Fqx 'Description=Check VPN/DHCP/split-DNS compatibility for RiceShower strict DNS egress' "$unit_path" ||
+                grep -Fq "$MARKER" "$unit_path"
+            ;;
+        *) return 1 ;;
+    esac
+}
+
+ensure_guard_units_available() {
+    for unit in "$SERVICE" "$TIMER"; do
+        if [ -e "$unit" ] || [ -L "$unit" ]; then
+            if unit_is_owned "$unit"; then
+                die "$unit is a stale RiceShower-managed unit; run disable before enabling again"
+            fi
+            die "$unit already exists and is not managed by RiceShower; preserving it"
+        fi
+    done
+}
+
 write_guard_units() {
-    mkdir -p "$UNIT_DIR"
-    cat > "$SERVICE.tmp" <<UNIT
+    mkdir -p -- "$UNIT_DIR"
+    service_tmp="$(mktemp "$SERVICE.XXXXXX")" || die "could not create a temporary service unit in $UNIT_DIR"
+    timer_tmp="$(mktemp "$TIMER.XXXXXX")" || {
+        rm -f -- "$service_tmp"
+        die "could not create a temporary timer unit in $UNIT_DIR"
+    }
+    if ! {
+        cat > "$service_tmp" <<UNIT
 [Unit]
-Description=RiceShower strict DNS egress compatibility guard
+Description=RiceShower strict DNS egress compatibility guard ($MARKER)
 After=network-online.target systemd-resolved.service riceshower-dnsmasq.service
 Wants=network-online.target
 
@@ -73,9 +107,10 @@ Wants=network-online.target
 Type=oneshot
 ExecStart=$INSTALLED_BIN guard
 UNIT
-    cat > "$TIMER.tmp" <<UNIT
+        chmod 0644 -- "$service_tmp" &&
+        cat > "$timer_tmp" <<UNIT
 [Unit]
-Description=Check VPN/DHCP/split-DNS compatibility for RiceShower strict DNS egress
+Description=Check VPN/DHCP/split-DNS compatibility for RiceShower strict DNS egress ($MARKER)
 
 [Timer]
 OnBootSec=30s
@@ -86,14 +121,36 @@ Unit=riceshower-dns-egress-guard.service
 [Install]
 WantedBy=timers.target
 UNIT
-    mv -f "$SERVICE.tmp" "$SERVICE"
-    mv -f "$TIMER.tmp" "$TIMER"
+        chmod 0644 -- "$timer_tmp"
+    }; then
+        rm -f -- "$service_tmp" "$timer_tmp"
+        die "could not stage the RiceShower DNS egress guard units"
+    fi
+    if ! mv -f -- "$service_tmp" "$SERVICE"; then
+        rm -f -- "$service_tmp" "$timer_tmp"
+        die "could not install the RiceShower DNS egress service unit"
+    fi
+    if ! mv -f -- "$timer_tmp" "$TIMER"; then
+        rm -f -- "$timer_tmp"
+        rm -f -- "$SERVICE"
+        die "could not install the RiceShower DNS egress timer unit"
+    fi
 }
 
 remove_guard_units() {
-    "$SYSTEMCTL" disable --now riceshower-dns-egress-guard.timer >/dev/null 2>&1 || true
-    rm -f "$SERVICE" "$TIMER" "$SERVICE.tmp" "$TIMER.tmp"
-    "$SYSTEMCTL" daemon-reload >/dev/null 2>&1 || true
+    removed=0
+    if unit_is_owned "$TIMER"; then
+        "$SYSTEMCTL" disable --now riceshower-dns-egress-guard.timer >/dev/null 2>&1 || true
+        rm -f -- "$TIMER"
+        removed=1
+    fi
+    if unit_is_owned "$SERVICE"; then
+        rm -f -- "$SERVICE"
+        removed=1
+    fi
+    if [ "$removed" -eq 1 ]; then
+        "$SYSTEMCTL" daemon-reload >/dev/null 2>&1 || true
+    fi
 }
 
 remove_owned_table() {
@@ -127,6 +184,7 @@ enable_guard() {
     require_root
     [ ! -e "$ENABLED" ] || die "strict mode is already enabled; use status or disable"
     preflight
+    ensure_guard_units_available
     if table_exists; then
         die "nftables table inet $TABLE already exists and is not owned by this feature; preserving it"
     fi
@@ -222,7 +280,12 @@ disable_guard() {
         [ "$binary_owned" = 1 ] && rm -f "$INSTALLED_BIN"
         log "disabled; only the RiceShower-owned nftables table and guard units were removed"
     else
-        log "already disabled; no firewall table was touched"
+        if unit_is_owned "$SERVICE" || unit_is_owned "$TIMER"; then
+            remove_guard_units
+            log "removed stale RiceShower guard units; no firewall table was touched"
+        else
+            log "already disabled; no firewall table was touched"
+        fi
     fi
 }
 
