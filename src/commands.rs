@@ -121,7 +121,8 @@ pub fn run(cli: Cli) -> Result<()> {
         }
         Command::Install {
             components,
-            greeter,
+            greeter: _,
+            no_greeter,
             latest,
             zapret2,
             managers,
@@ -145,7 +146,7 @@ pub fn run(cli: Cli) -> Result<()> {
                 InstallOptions {
                     requested: &components,
                     profiles: &profiles,
-                    no_greeter: !greeter,
+                    no_greeter,
                     latest,
                     yes,
                     cloudflare_dns: true,
