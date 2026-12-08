@@ -67,12 +67,14 @@ pub struct Cli {
 pub enum Command {
     #[command(about = "Launch the interactive component/profile/app installation wizard")]
     Wizard,
-    #[command(about = "Install selected components for the detected distribution")]
+    #[command(about = "Install selected components for the detected distribution; Noctalia Greeter is included by default")]
     Install {
         #[arg(long, value_delimiter = ',')]
         components: Vec<String>,
-        #[arg(long)]
+        #[arg(long, hide = true, conflicts_with = "no_greeter")]
         greeter: bool,
+        #[arg(long, help = "Skip Noctalia Greeter setup (included by default)", conflicts_with = "greeter")]
+        no_greeter: bool,
         #[arg(long)]
         latest: bool,
         #[arg(long, help = "Install and enable the optional Zapret2 DPI bypass")]
