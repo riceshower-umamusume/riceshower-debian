@@ -87,12 +87,10 @@ assert_contains() { grep -Fq -- "$2" "$1" || fail "expected '$2' in $1"; }
 assert_not_contains() { ! grep -Fq -- "$2" "$1" || fail "did not expect '$2' in $1"; }
 
 cat > "$UNITS/riceshower-dns-egress-guard.service" <<'UNIT'
-# User-owned systemd service that happens to use RiceShower's unit name.
 [Unit]
 Description=Do not overwrite this user service
 UNIT
 cat > "$UNITS/riceshower-dns-egress-guard.timer" <<'UNIT'
-# User-owned systemd timer that happens to use RiceShower's unit name.
 [Unit]
 Description=Do not overwrite this user timer
 UNIT
