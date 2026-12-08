@@ -123,7 +123,7 @@ pub(super) fn install_plan(
     println!("  channel: {}", manifest.ecosystem.channel);
     println!("  latest: {}", options.latest);
     if options.no_greeter {
-        println!("  greeter: skipped (opt-in with --greeter)");
+        println!("  greeter: skipped (--no-greeter)");
     }
     let mut lock = manifest.lock()?;
     let mut commits = BTreeMap::new();
@@ -550,7 +550,7 @@ mod greeter_selection_tests {
     use super::requested_components;
 
     #[test]
-    fn explicitly_selected_greeter_is_added_to_component_request() {
+    fn default_component_request_includes_greeter() {
         let requested = vec!["umbriel".to_string(), "noctalia".to_string()];
         let selected = requested_components(&requested, false);
         assert!(selected.contains(&"noctalia-greeter".to_string()));
@@ -558,7 +558,7 @@ mod greeter_selection_tests {
     }
 
     #[test]
-    fn greeter_remains_opt_in_when_disabled() {
+    fn no_greeter_option_skips_greeter_from_component_request() {
         let requested = vec!["umbriel".to_string()];
         let selected = requested_components(&requested, true);
         assert_eq!(selected, requested);
