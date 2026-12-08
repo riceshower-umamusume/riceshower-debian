@@ -86,6 +86,27 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 assert_contains() { grep -Fq -- "$2" "$1" || fail "expected '$2' in $1"; }
 assert_not_contains() { ! grep -Fq -- "$2" "$1" || fail "did not expect '$2' in $1"; }
 
+cat > "$UNITS/riceshower-dns-egress-guard.service" <<'UNIT'
+# User-owned systemd service that happens to use RiceShower's unit name.
+[Unit]
+Description=Do not overwrite this user service
+UNIT
+cat > "$UNITS/riceshower-dns-egress-guard.timer" <<'UNIT'
+# User-owned systemd timer that happens to use RiceShower's unit name.
+[Unit]
+Description=Do not overwrite this user timer
+UNIT
+if sh "$SCRIPT" enable 2>/dev/null; then
+  fail "enable must refuse to overwrite pre-existing unowned systemd units"
+fi
+grep -Fq 'Do not overwrite this user service' "$UNITS/riceshower-dns-egress-guard.service" ||
+  fail "pre-existing user service was modified"
+grep -Fq 'Do not overwrite this user timer' "$UNITS/riceshower-dns-egress-guard.timer" ||
+  fail "pre-existing user timer was modified"
+[ ! -f "$STATE/enabled" ] || fail "refused enable must not persist strict DNS state"
+[ ! -f "$NFT_PRESENT" ] || fail "refused enable must not install firewall rules"
+rm -f "$UNITS/riceshower-dns-egress-guard.service" "$UNITS/riceshower-dns-egress-guard.timer"
+
 sh "$SCRIPT" enable
 [ -f "$STATE/enabled" ] || fail "enable must persist opt-in state"
 [ -f "$UNITS/riceshower-dns-egress-guard.timer" ] || fail "enable must install a guard timer"
