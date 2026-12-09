@@ -3,6 +3,7 @@ set -eu
 
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 helper="$root/scripts/ensure-build-deps.sh"
+bash_path=$(command -v bash)
 [ -f "$helper" ] || {
     printf 'missing minimal-system build dependency bootstrap: %s\n' "$helper" >&2
     exit 1
@@ -37,7 +38,7 @@ chmod +x "$tmp/missing/sudo" "$tmp/missing/apt-get"
 export APT_LOG="$tmp/apt.log"
 export MOCK_TOOL_BIN="$tmp/missing"
 : > "$APT_LOG"
-PATH="$tmp/missing" bash "$helper"
+PATH="$tmp/missing" "$bash_path" "$helper"
 grep -Eq '(^| )install( |$)' "$APT_LOG" || {
     printf 'missing toolchain did not trigger APT installation\n' >&2
     exit 1
@@ -66,7 +67,7 @@ cat > "$tmp/ready/pkg-config" <<'MOCK'
 MOCK
 chmod +x "$tmp/ready/cc" "$tmp/ready/ld" "$tmp/ready/pkg-config"
 : > "$APT_LOG"
-PATH="$tmp/ready" bash "$helper"
+PATH="$tmp/ready" "$bash_path" "$helper"
 [ ! -s "$APT_LOG" ] || {
     printf 'complete toolchain should not trigger APT installation\n' >&2
     exit 1
