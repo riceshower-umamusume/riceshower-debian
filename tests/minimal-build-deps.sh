@@ -23,19 +23,13 @@ cat > "$tmp/missing/apt-get" <<'MOCK'
 #!/bin/sh
 set -eu
 printf '%s\n' "$*" >> "$APT_LOG"
-if [ "\${1:-}" = install ]; then
+if [ "${1:-}" = install ]; then
     for tool in cc ld; do
-        cat > "$MOCK_TOOL_BIN/$tool" <<'TOOL'
-#!/bin/sh
-exit 0
-TOOL
-        chmod +x "$MOCK_TOOL_BIN/$tool"
+        printf '#!/bin/sh\nexit 0\n' > "$MOCK_TOOL_BIN/$tool"
+        /usr/bin/chmod +x "$MOCK_TOOL_BIN/$tool"
     done
-    cat > "$MOCK_TOOL_BIN/pkg-config" <<'TOOL'
-#!/bin/sh
-[ "\${1:-}" = --exists ]
-TOOL
-    chmod +x "$MOCK_TOOL_BIN/pkg-config"
+    printf '#!/bin/sh\n[ "${1:-}" = --exists ]\n' > "$MOCK_TOOL_BIN/pkg-config"
+    /usr/bin/chmod +x "$MOCK_TOOL_BIN/pkg-config"
 fi
 MOCK
 chmod +x "$tmp/missing/sudo" "$tmp/missing/apt-get"
