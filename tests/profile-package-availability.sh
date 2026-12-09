@@ -15,7 +15,8 @@ missing_file=$(mktemp)
 trap 'rm -f "$packages_file" "$required_file" "$available_file" "$missing_file"' EXIT HUP INT TERM
 
 {
-    for profile in profiles/base.toml profiles/gaming.toml profiles/terminal.toml; do
+    for profile in profiles/*.toml; do
+        [ -f "$profile" ] || continue
         awk '
             /^packages = \[/ { in_packages = 1; next }
             in_packages && /^\]/ { in_packages = 0; next }
