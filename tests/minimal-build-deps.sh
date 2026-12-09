@@ -47,7 +47,7 @@ grep -Fq 'build-essential' "$APT_LOG"
 grep -Fq 'binutils' "$APT_LOG"
 grep -Fq 'pkg-config' "$APT_LOG"
 first_install_count=$(wc -l < "$APT_LOG")
-PATH="$tmp/missing" bash "$helper"
+PATH="$tmp/missing" "$bash_path" "$helper"
 [ "$(wc -l < "$APT_LOG")" -eq "$first_install_count" ] || {
     printf 'toolchain bootstrap should be idempotent after installation\n' >&2
     exit 1
