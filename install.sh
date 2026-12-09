@@ -23,12 +23,11 @@ if [[ ${1:-} == security-pqc ]]; then
   exec bash "$ROOT/scripts/riceshower-security-pqc" "$@"
 fi
 
-if [[ -z $CARGO ]]; then
-  if command -v cargo >/dev/null 2>&1; then
-    CARGO=$(command -v cargo)
-  elif [[ -x "$HOME/.cargo/bin/cargo" ]]; then
-    CARGO="$HOME/.cargo/bin/cargo"
-  fi
+if [[ -f "$ROOT/Cargo.toml" ]]; then
+  CARGO=$(bash "$ROOT/scripts/bootstrap-rust.sh" "$CARGO")
+  export CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
+  export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
+  export PATH="$CARGO_HOME/bin:$PATH"
 fi
 
 if [[ -n $CARGO && -f "$ROOT/Cargo.toml" ]]; then
