@@ -23,10 +23,25 @@ cat > "$tmp/missing/apt-get" <<'MOCK'
 #!/bin/sh
 set -eu
 printf '%s\n' "$*" >> "$APT_LOG"
+if [ "\${1:-}" = install ]; then
+    for tool in cc ld; do
+        cat > "$MOCK_TOOL_BIN/$tool" <<'TOOL'
+#!/bin/sh
+exit 0
+TOOL
+        chmod +x "$MOCK_TOOL_BIN/$tool"
+    done
+    cat > "$MOCK_TOOL_BIN/pkg-config" <<'TOOL'
+#!/bin/sh
+[ "\${1:-}" = --exists ]
+TOOL
+    chmod +x "$MOCK_TOOL_BIN/pkg-config"
+fi
 MOCK
 chmod +x "$tmp/missing/sudo" "$tmp/missing/apt-get"
 
 export APT_LOG="$tmp/apt.log"
+export MOCK_TOOL_BIN="$tmp/missing"
 : > "$APT_LOG"
 PATH="$tmp/missing" bash "$helper"
 grep -Eq '(^| )install( |$)' "$APT_LOG" || {
@@ -36,6 +51,12 @@ grep -Eq '(^| )install( |$)' "$APT_LOG" || {
 grep -Fq 'build-essential' "$APT_LOG"
 grep -Fq 'binutils' "$APT_LOG"
 grep -Fq 'pkg-config' "$APT_LOG"
+first_install_count=$(wc -l < "$APT_LOG")
+PATH="$tmp/missing" bash "$helper"
+[ "$(wc -l < "$APT_LOG")" -eq "$first_install_count" ] || {
+    printf 'toolchain bootstrap should be idempotent after installation\n' >&2
+    exit 1
+}
 
 cat > "$tmp/ready/cc" <<'MOCK'
 #!/bin/sh
@@ -47,7 +68,7 @@ exit 0
 MOCK
 cat > "$tmp/ready/pkg-config" <<'MOCK'
 #!/bin/sh
-[ "${1:-}" = --exists ]
+[ "\${1:-}" = --exists ]
 MOCK
 chmod +x "$tmp/ready/cc" "$tmp/ready/ld" "$tmp/ready/pkg-config"
 : > "$APT_LOG"
