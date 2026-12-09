@@ -46,6 +46,7 @@ jobs:
       - run: sh tests/no-code-comments.sh
       - run: sh tests/profile-package-availability-regression.sh
       - run: sh tests/installer-bootstrap.sh
+      - run: sh tests/minimal-build-deps.sh
       - run: sh tests/neovim-config.sh
       - run: sh tests/yazi-integration.sh
       - run: sh tests/opencode-desktop.sh
