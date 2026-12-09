@@ -18,7 +18,7 @@ cat > "$tmp/missing/sudo" <<'MOCK'
 set -eu
 [ "$1" = apt-get ] || exit 2
 shift
-exec "$@"
+exec "$MOCK_TOOL_BIN/apt-get" "$@"
 MOCK
 cat > "$tmp/missing/apt-get" <<'MOCK'
 #!/bin/sh
