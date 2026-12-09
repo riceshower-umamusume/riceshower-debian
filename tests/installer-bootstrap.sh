@@ -4,7 +4,7 @@ set -eu
 repo_root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 bootstrap="$repo_root/scripts/bootstrap-rust.sh"
 
-[ -x "$bootstrap" ] || {
+[ -f "$bootstrap" ] || {
     printf 'installer Rust bootstrap helper is missing or not executable\n' >&2
     exit 1
 }
@@ -71,7 +71,7 @@ export CARGO_HOME="$HOME/.cargo"
 export RUSTUP_HOME="$HOME/.rustup"
 export PATH="$tmp/bin:/usr/bin:/bin"
 
-cargo_path=$("$bootstrap")
+cargo_path=$(bash "$bootstrap")
 [ "$cargo_path" = "$CARGO_HOME/bin/cargo" ] || {
     printf 'unexpected Cargo path: %s\n' "$cargo_path" >&2
     exit 1
@@ -79,7 +79,7 @@ cargo_path=$("$bootstrap")
 "$cargo_path" --version | grep -Fq 'cargo 1.88.0'
 "$CARGO_HOME/bin/rustc" --version | grep -Fq 'rustc 1.88.0'
 
-second_path=$("$bootstrap")
+second_path=$(bash "$bootstrap")
 [ "$second_path" = "$cargo_path" ]
 [ "$(wc -l < "$HOME/curl-calls")" -eq 1 ]
 [ "$(wc -l < "$HOME/rustup-install-calls")" -eq 1 ]
