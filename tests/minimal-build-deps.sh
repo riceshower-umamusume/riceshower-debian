@@ -62,7 +62,7 @@ exit 0
 MOCK
 cat > "$tmp/ready/pkg-config" <<'MOCK'
 #!/bin/sh
-[ "\${1:-}" = --exists ]
+[ "${1:-}" = --exists ]
 MOCK
 chmod +x "$tmp/ready/cc" "$tmp/ready/ld" "$tmp/ready/pkg-config"
 : > "$APT_LOG"
