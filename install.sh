@@ -24,6 +24,7 @@ if [[ ${1:-} == security-pqc ]]; then
 fi
 
 if [[ -f "$ROOT/Cargo.toml" ]]; then
+  bash "$ROOT/scripts/ensure-build-deps.sh"
   CARGO=$(bash "$ROOT/scripts/bootstrap-rust.sh" "$CARGO")
   export CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
   export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
@@ -31,14 +32,6 @@ if [[ -f "$ROOT/Cargo.toml" ]]; then
 fi
 
 if [[ -n $CARGO && -f "$ROOT/Cargo.toml" ]]; then
-  NEED_GUI_BUILD_DEPS=0
-  if ! command -v pkg-config >/dev/null 2>&1 || ! pkg-config --exists wayland-client xkbcommon xkbcommon-x11 egl; then
-    NEED_GUI_BUILD_DEPS=1
-  fi
-  if [[ $NEED_GUI_BUILD_DEPS -eq 1 ]]; then
-    sudo apt-get update
-    sudo apt-get install -y pkg-config libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libxcb1-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev libxfixes-dev libxext-dev libegl1-mesa-dev libudev-dev
-  fi
   "$CARGO" build --locked --quiet --release --bins --manifest-path "$ROOT/Cargo.toml"
   BINARY="$ROOT/target/release/noctalia-setup"
 else
