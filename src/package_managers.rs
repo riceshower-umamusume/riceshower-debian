@@ -143,6 +143,63 @@ fn run_privileged(runner: &dyn Runner, args: &[&str], context: &str) -> Result<S
     output_text(runner.run(program, &command_args)?, context)
 }
 
+fn apt_update_args() -> Vec<&'static str> {
+    vec![
+        "--",
+        "apt-get",
+        "-o",
+        "APT::Update::Error-Mode=any",
+        "-o",
+        "Acquire::Retries=3",
+        "-o",
+        "Acquire::http::Timeout=20",
+        "-o",
+        "Acquire::https::Timeout=20",
+        "update",
+    ]
+}
+
+fn apt_install_args(packages: &[String]) -> Vec<&str> {
+    let mut args = vec![
+        "--",
+        "apt-get",
+        "-o",
+        "Acquire::Retries=3",
+        "-o",
+        "Acquire::http::Timeout=20",
+        "-o",
+        "Acquire::https::Timeout=20",
+        "install",
+        "-y",
+        "--no-install-recommends",
+    ];
+    args.extend(packages.iter().map(String::as_str));
+    args
+}
+
+fn apt_error_context(error: anyhow::Error, context: &str) -> anyhow::Error {
+    let details = format!("{error:#}");
+    let lowered = details.to_ascii_lowercase();
+    let dns_failure = [
+        "temporary failure resolving",
+        "could not resolve",
+        "could not be resolved",
+        "name or service not known",
+        "getaddrinfo",
+        "no address associated with hostname",
+    ]
+    .iter()
+    .any(|marker| lowered.contains(marker));
+
+    if dns_failure {
+        anyhow::anyhow!(
+            "{context}: DNS resolution for a configured Debian mirror failed. RiceShower stopped before continuing. Check the network link and route, then run `getent ahosts deb.debian.org`; inspect `resolvectl status` or `/etc/resolv.conf`. The installer will not overwrite DNS, VPN, or split-DNS settings automatically. Original APT error: {details}"
+        )
+    } else {
+        error.context(context.to_string())
+    }
+}
+
 fn package_installed(runner: &dyn Runner, package: &str) -> Result<bool> {
     let output = runner.run("dpkg-query", &["-W", "-f=${db:Status-Abbrev}", package])?;
     Ok(output.success && output.stdout.trim_start().starts_with("ii"))
@@ -333,15 +390,22 @@ pub fn install_with_package_callback(
         }
     }
     if !missing.is_empty() {
-        run_privileged(
+        if let Err(error) = run_privileged(
             runner,
-            &["--", "apt-get", "update"],
+            &apt_update_args(),
             "refreshing Debian package indexes",
-        )?;
-        let mut args = vec!["--", "apt-get", "install", "-y", "--no-install-recommends"];
-        args.extend(missing.iter().map(String::as_str));
-        if let Err(error) = run_privileged(runner, &args, "installing package manager dependencies")
-        {
+        ) {
+            return Err(apt_error_context(
+                error,
+                "refreshing Debian package indexes",
+            ));
+        }
+        if let Err(error) = run_privileged(
+            runner,
+            &apt_install_args(&missing),
+            "installing package manager dependencies",
+        ) {
+            let error = apt_error_context(error, "installing package manager dependencies");
             return Err(rollback_failed_apt_install(runner, &missing, error));
         }
     }
