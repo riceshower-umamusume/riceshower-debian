@@ -669,6 +669,38 @@ mod tests {
     }
 
     #[test]
+    fn apt_update_uses_strict_error_mode_and_retries_transient_mirror_failures() {
+        let args = apt_update_args();
+        assert_eq!(args.last(), Some(&"update"));
+        assert!(args.contains(&"APT::Update::Error-Mode=any"));
+        assert!(args.contains(&"Acquire::Retries=3"));
+        assert!(args.contains(&"Acquire::https::Timeout=20"));
+    }
+
+    #[test]
+    fn apt_install_retries_transient_package_download_failures() {
+        let packages = vec!["nodejs".to_string(), "npm".to_string()];
+        let args = apt_install_args(&packages);
+        assert_eq!(args.last(), Some(&"npm"));
+        assert!(args.contains(&"Acquire::Retries=3"));
+        assert!(args.contains(&"Acquire::http::Timeout=20"));
+        assert!(args.contains(&"Acquire::https::Timeout=20"));
+    }
+
+    #[test]
+    fn apt_dns_failures_include_safe_recovery_guidance_without_rewriting_dns() {
+        let error = apt_error_context(
+            anyhow::anyhow!("Temporary failure resolving 'deb.debian.org'"),
+            "installing package manager dependencies",
+        );
+        let message = format!("{error:#}");
+        assert!(message.contains("DNS resolution"));
+        assert!(message.contains("getent ahosts deb.debian.org"));
+        assert!(message.contains("will not change"));
+        assert!(message.contains("Temporary failure resolving"));
+    }
+
+    #[test]
     fn failed_package_manager_apt_install_purges_only_new_dependencies() {
         use std::cell::RefCell;
 
@@ -699,12 +731,12 @@ mod tests {
                     )
                 } else if program == "sudo"
                     && args.get(1) == Some(&"apt-get")
-                    && args.get(2) == Some(&"update")
+                    && args.contains(&"update")
                 {
                     (true, String::new(), String::new())
                 } else if program == "sudo"
                     && args.get(1) == Some(&"apt-get")
-                    && args.get(2) == Some(&"install")
+                    && args.contains(&"install")
                 {
                     (
                         false,
@@ -713,7 +745,7 @@ mod tests {
                     )
                 } else if program == "sudo"
                     && args.get(1) == Some(&"apt-get")
-                    && args.get(2) == Some(&"purge")
+                    && args.contains(&"purge")
                 {
                     (true, String::new(), String::new())
                 } else {
@@ -772,7 +804,7 @@ mod tests {
                     (false, String::new(), "not installed".into())
                 } else if program == "sudo"
                     && args.get(1) == Some(&"apt-get")
-                    && (args.get(2) == Some(&"update") || args.get(2) == Some(&"install"))
+                    && (args.contains(&"update") || args.contains(&"install"))
                 {
                     (true, String::new(), String::new())
                 } else if program == "sudo"
