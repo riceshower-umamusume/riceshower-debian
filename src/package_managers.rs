@@ -193,7 +193,7 @@ fn apt_error_context(error: anyhow::Error, context: &str) -> anyhow::Error {
 
     if dns_failure {
         anyhow::anyhow!(
-            "{context}: DNS resolution for a configured Debian mirror failed. RiceShower stopped before continuing. Check the network link and route, then run `getent ahosts deb.debian.org`; inspect `resolvectl status` or `/etc/resolv.conf`. The installer will not overwrite DNS, VPN, or split-DNS settings automatically. Original APT error: {details}"
+            "{context}: DNS resolution for a configured Debian mirror failed. RiceShower stopped before continuing. Check the network link and route, then run `getent ahosts deb.debian.org`; inspect `resolvectl status` or `/etc/resolv.conf`. The installer will not change or overwrite DNS, VPN, or split-DNS settings automatically. Original APT error: {details}"
         )
     } else {
         error.context(context.to_string())
