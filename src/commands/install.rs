@@ -130,6 +130,36 @@ fn install_network_packages(
     Ok(())
 }
 
+fn verify_dns_after_zapret(sudo: &SudoRunner<SystemRunner>) -> Result<()> {
+    let check = SystemRunner.run_with_timeout(
+        "resolvectl",
+        &["query", "example.com"],
+        Duration::from_secs(12),
+    )?;
+    if check.success {
+        return Ok(());
+    }
+    let disabled = sudo.run(
+        "systemctl",
+        &["disable", "--now", "riceshower-zapret2.service"],
+    )?;
+    if !disabled.success {
+        bail!(
+            "DNS resolution failed after Zapret2 started, and Zapret2 could not be disabled safely: {}",
+            disabled.stderr.trim()
+        );
+    }
+    let recovery = SystemRunner.run_with_timeout(
+        "resolvectl",
+        &["query", "example.com"],
+        Duration::from_secs(12),
+    )?;
+    if recovery.success {
+        bail!("DNS resolution failed after Zapret2 started; Zapret2 was disabled automatically to preserve DNS connectivity");
+    }
+    bail!("DNS resolution still fails after Zapret2 was disabled; inspect systemd-resolved and RiceShower DNS service logs")
+}
+
 pub(super) fn finish_network_features(
     distro: &DistroManifest,
     cloudflare_dns: bool,
@@ -151,9 +181,6 @@ pub(super) fn finish_network_features(
     } else {
         install_network_packages(distro, cloudflare_dns, zapret2, &sudo)?;
     }
-    if zapret2 {
-        crate::zapret::install(&sudo, dry_run)?;
-    }
     if cloudflare_dns {
         let preserve_default_dnscrypt = crate::dns::default_dnscrypt_was_configured(&sudo);
         let default_proxy_config_preexisting = crate::dns::default_proxy_config_existed(&sudo);
@@ -169,6 +196,12 @@ pub(super) fn finish_network_features(
             preserve_default_dnscrypt,
             default_proxy_config_preexisting,
         )?;
+    }
+    if zapret2 {
+        crate::zapret::install(&sudo, dry_run)?;
+        if cloudflare_dns && !dry_run {
+            verify_dns_after_zapret(&sudo)?;
+        }
     }
     Ok(())
 }
