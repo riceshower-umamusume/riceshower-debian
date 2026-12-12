@@ -57,6 +57,17 @@ grep -Fq 'restore_resolved_dropin_backup' "$DNS_SOURCE" || {
     exit 1
 }
 
+if sed -n '/let mut declared = resolved.packages.clone();/,/declared.sort();/p' "$INSTALL_SOURCE" |
+    grep -Eq 'dnscrypt-proxy|dnsmasq-base|systemd-resolved|nftables|libnetfilter-queue-dev'; then
+    echo "FAIL: DNS and Zapret packages must not be installed in the early base package transaction" >&2
+    exit 1
+fi
+
+grep -Fq 'install_network_packages(distro, cloudflare_dns, zapret2, &sudo)?;' "$INSTALL_SOURCE" || {
+    echo "FAIL: network dependencies must be installed in the final network stage" >&2
+    exit 1
+}
+
 grep -Fq 'super::install::finish_network_features(cloudflare_dns, zapret2, false)?;' "$WIZARD_SOURCE" || {
     echo "FAIL: wizard must apply optional DNS and Zapret after selected applications" >&2
     exit 1
