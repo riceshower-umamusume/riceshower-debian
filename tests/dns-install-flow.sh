@@ -73,6 +73,21 @@ grep -Fq 'install_network_packages(distro, cloudflare_dns, zapret2, &sudo)?;' "$
     exit 1
 }
 
+dns_config_line=$(grep -n 'crate::dns::configure_cloudflare(' "$INSTALL_SOURCE" | tail -n 1 | cut -d: -f1)
+zapret_install_line=$(grep -n 'crate::zapret::install(&sudo, dry_run)?;' "$INSTALL_SOURCE" | cut -d: -f1)
+post_zapret_check_line=$(grep -n 'verify_dns_after_zapret(&sudo)?;' "$INSTALL_SOURCE" | cut -d: -f1)
+test -n "$dns_config_line" && test -n "$zapret_install_line" && test -n "$post_zapret_check_line" &&
+    test "$dns_config_line" -lt "$zapret_install_line" &&
+    test "$post_zapret_check_line" -gt "$zapret_install_line" || {
+    echo "FAIL: configure DNS before Zapret and verify DNS again after Zapret starts" >&2
+    exit 1
+}
+
+grep -Fq 'systemctl", &["disable", "--now", "riceshower-zapret2.service"]' "$INSTALL_SOURCE" || {
+    echo "FAIL: Zapret must be disabled automatically if it breaks DNS resolution" >&2
+    exit 1
+}
+
 grep -Fq 'super::install::finish_network_features(distro, cloudflare_dns, zapret2, false)?;' "$WIZARD_SOURCE" || {
     echo "FAIL: wizard must apply optional DNS and Zapret after selected applications" >&2
     exit 1
