@@ -92,3 +92,30 @@ status_output=$(bash "$script" status)
 printf '%s\n' "$status_output" | grep -Fq "local capability is not proof" || fail "PQC status must distinguish local support from negotiated PQC"
 
 printf '%s\n' "PQC SSH key generation and manual GitHub registration checks passed"
+
+noninteractive_home="$tmp/noninteractive-home"
+mkdir -p "$noninteractive_home/.ssh"
+export HOME="$noninteractive_home"
+unset RICESHOWER_TEST_NONINTERACTIVE
+noninteractive_output=$(bash "$script" ssh-key </dev/null 2>&1) || fail "non-interactive key setup should exit safely without hanging"
+printf '%s\n' "$noninteractive_output" | grep -Fq "requires an interactive terminal" || fail "non-interactive TTY guard message is missing"
+
+export RICESHOWER_TEST_NONINTERACTIVE=1
+export HOME="$tmp/timeout-home"
+mkdir -p "$HOME/.ssh"
+cat > "$tmp/bin/timeout" <<'STUB'
+#!/bin/sh
+set -eu
+[ "$1" = "--foreground" ] || exit 90
+[ "$2" = "90" ] || exit 91
+shift 2
+exec "$@"
+STUB
+chmod +x "$tmp/bin/timeout"
+bash "$script" ssh-key >/dev/null 2>&1 || fail "bounded ssh-keygen path should complete with the test stub"
+grep -Fq 'ssh-keygen -t ed25519 -f' "$FAKE_CALLS" || fail "Ed25519 generation must use the bounded helper"
+if grep -Fq -- '-a 64' "$FAKE_CALLS"; then
+  fail "key generation must use the OpenSSH default KDF rounds rather than forcing 64"
+fi
+
+printf '%s\n' "PQC SSH non-interactive guard and bounded key-generation checks passed"
