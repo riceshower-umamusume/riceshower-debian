@@ -29,7 +29,14 @@ for command in git go make; do
     exit 1
   }
 done
-build_root=$(mktemp -d "${TMPDIR:-/tmp}/riceshower-gh.XXXXXX")
+build_tmp="$HOME/.cache/noctalia-setup/tmp/gh-cli-test"
+mkdir -p "$build_tmp"
+available_kib=$(df -Pk "$build_tmp" | awk 'END {print $4}')
+[ "$available_kib" -ge 6291456 ] || {
+  printf 'GitHub CLI test build requires at least 6 GiB free at %s; found %s KiB\\n' "$build_tmp" "$available_kib" >&2
+  exit 1
+}
+build_root=$(mktemp -d "$build_tmp/riceshower-gh.XXXXXX")
 trap 'rm -rf "$build_root"' EXIT HUP INT TERM
 source_dir="$build_root/source"
 stage="$build_root/stage"
@@ -39,8 +46,14 @@ git -C "$source_dir" remote add origin "$repository"
 git -C "$source_dir" fetch --depth=1 origin "$commit"
 git -C "$source_dir" checkout --detach FETCH_HEAD
 cd "$source_dir"
+export TMPDIR="$build_tmp"
+export GOCACHE="$HOME/.cache/noctalia-setup/go-build/gh-cli-test"
+export GOMODCACHE="$HOME/.cache/noctalia-setup/go-mod/gh-cli-test"
+export GOMAXPROCS=2
+export GOFLAGS=-p=2
+mkdir -p "$GOCACHE" "$GOMODCACHE"
 GOTOOLCHAIN=auto go mod download
-GOTOOLCHAIN=auto go test ./...
+GOTOOLCHAIN=auto go test -p 2 ./...
 GOTOOLCHAIN=auto GH_VERSION=2.106.0 make bin/gh manpages completions
 GOTOOLCHAIN=auto GH_VERSION=2.106.0 make install prefix="$stage/usr/local"
 test -x "$stage/usr/local/bin/gh"
