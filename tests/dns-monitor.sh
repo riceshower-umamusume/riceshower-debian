@@ -108,6 +108,13 @@ assert_eq 'server=127.0.2.3#5353' "$(sed -n '2p' "$RUN/riceshower-dnsmasq-upstre
 grep -q 'example.com A' "$DIG_LOG"
 grep -q 'example.com AAAA' "$DIG_LOG"
 
+: > "$EMPTY_PRIMARY_FILE"
+printf 'upstream=cloudflare\nprimary_successes=0\n' > "$RUN/riceshower-dns-monitor.state"
+run_monitor
+assert_eq quad9 "$(state_upstream)" "NOERROR without an answer is not a healthy upstream"
+assert_eq 'server=127.0.2.3#5353' "$(cat "$RUN/riceshower-dnsmasq-upstreams.conf")" "empty-answer primary is excluded from upstream list"
+rm -f "$EMPTY_PRIMARY_FILE"
+
 : > "$FAIL_PRIMARY_FILE"
 printf 'upstream=cloudflare\nprimary_successes=0\n' > "$RUN/riceshower-dns-monitor.state"
 : > "$FAIL_MV_FILE"
