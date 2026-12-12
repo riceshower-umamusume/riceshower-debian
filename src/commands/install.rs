@@ -92,7 +92,44 @@ fn source_tool_build_packages(
     Ok(packages)
 }
 
+fn network_packages(cloudflare_dns: bool, zapret2: bool) -> Vec<String> {
+    let mut packages = Vec::new();
+    if cloudflare_dns {
+        packages.extend([
+            "bind9-dnsutils".to_string(),
+            "ca-certificates".to_string(),
+            "dnscrypt-proxy".to_string(),
+            "dnsmasq-base".to_string(),
+            "systemd-resolved".to_string(),
+        ]);
+    }
+    if zapret2 {
+        packages.extend(zapret_packages().iter().map(|package| (*package).to_string()));
+    }
+    packages.sort();
+    packages.dedup();
+    packages
+}
+
+fn install_network_packages(
+    distro: &DistroManifest,
+    cloudflare_dns: bool,
+    zapret2: bool,
+    sudo: &SudoRunner<SystemRunner>,
+) -> Result<()> {
+    let packages = network_packages(cloudflare_dns, zapret2);
+    if packages.is_empty() {
+        return Ok(());
+    }
+    println!("final stage: installing DNS and Zapret dependencies...");
+    let newly_installed = deploy::install_packages(distro, &packages, sudo)?;
+    let writer = deploy::SudoWriter { runner: sudo };
+    deploy::record_new_packages(&state::state_path(), &newly_installed, &distro.id, &writer)?;
+    Ok(())
+}
+
 pub(super) fn finish_network_features(
+    distro: &DistroManifest,
     cloudflare_dns: bool,
     zapret2: bool,
     dry_run: bool,
@@ -101,8 +138,14 @@ pub(super) fn finish_network_features(
         println!("network features: skipped");
         return Ok(());
     }
-    println!("final stage: configuring optional DNS and DPI-bypass features...");
+    println!("final stage: installing and configuring DNS and DPI-bypass features...");
     let sudo = SudoRunner::new(SystemRunner);
+    if dry_run {
+        let packages = network_packages(cloudflare_dns, zapret2);
+        println!("dry-run: would install final-stage network packages: {}", packages.join(", "));
+        return Ok(());
+    }
+    install_network_packages(distro, cloudflare_dns, zapret2, &sudo)?;
     if cloudflare_dns {
         let preserve_default_dnscrypt = crate::dns::default_dnscrypt_was_configured(&sudo);
         let default_proxy_config_preexisting = crate::dns::default_proxy_config_existed(&sudo);
@@ -196,22 +239,6 @@ pub(super) fn install_plan(
     declared.extend(profiles.packages.iter().cloned());
     declared.extend(tool_build_packages.iter().cloned());
     declared.extend(distro.private_build_packages.iter().cloned());
-    if options.cloudflare_dns {
-        declared.extend([
-            "bind9-dnsutils".to_string(),
-            "ca-certificates".to_string(),
-            "dnscrypt-proxy".to_string(),
-            "dnsmasq-base".to_string(),
-            "systemd-resolved".to_string(),
-        ]);
-    }
-    if options.zapret2 {
-        declared.extend(
-            zapret_packages()
-                .iter()
-                .map(|package| (*package).to_string()),
-        );
-    }
     let detected_hardware = crate::hardware::detect(&SystemRunner)?;
     declared.extend(gpu_packages_for_devices(&detected_hardware.gpu_devices));
     declared.sort();
