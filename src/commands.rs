@@ -153,7 +153,8 @@ pub fn run(cli: Cli) -> Result<()> {
                     zapret2,
                 },
             )?;
-            install_package_managers(&manager_selection, dry_run, distro)
+            install_package_managers(&manager_selection, dry_run, distro)?;
+            install::finish_network_features(true, zapret2, dry_run)
         }
         Command::Update { latest, profiles } => {
             let os = distro::read_os_release()?;
