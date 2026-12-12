@@ -104,7 +104,11 @@ fn network_packages(cloudflare_dns: bool, zapret2: bool) -> Vec<String> {
         ]);
     }
     if zapret2 {
-        packages.extend(zapret_packages().iter().map(|package| (*package).to_string()));
+        packages.extend(
+            zapret_packages()
+                .iter()
+                .map(|package| (*package).to_string()),
+        );
     }
     packages.sort();
     packages.dedup();
@@ -142,7 +146,10 @@ pub(super) fn finish_network_features(
     let sudo = SudoRunner::new(SystemRunner);
     if dry_run {
         let packages = network_packages(cloudflare_dns, zapret2);
-        println!("dry-run: would install final-stage network packages: {}", packages.join(", "));
+        println!(
+            "dry-run: would install final-stage network packages: {}",
+            packages.join(", ")
+        );
     } else {
         install_network_packages(distro, cloudflare_dns, zapret2, &sudo)?;
     }
