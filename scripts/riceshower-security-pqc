@@ -226,6 +226,33 @@ CONFIG
   printf '%s\n' "SSH client configured to use the dedicated RiceShower key for github.com."
 }
 
+run_interactive_ssh_keygen() {
+  local key=$1 status
+  shift
+  if [[ ${RICESHOWER_TEST_NONINTERACTIVE:-0} != 1 && ( ! -t 0 || ! -t 1 || ! -t 2 ) ]]; then
+    printf '%s\\n' "SSH key generation requires an interactive terminal (stdin, stdout and stderr must be TTYs)."
+    printf '%s\\n' "Run this command directly in a terminal: ./install.sh security-pqc ssh-key"
+    return 2
+  fi
+  command -v timeout >/dev/null 2>&1 || {
+    printf '%s\\n' "The timeout utility is required to prevent SSH key generation from hanging."
+    return 1
+  }
+  printf '%s\\n' "Passphrase input is intentionally hidden: type your passphrase and press Enter, then repeat it."
+  if timeout --foreground 90 ssh-keygen "$@"; then
+    return 0
+  else
+    status=$?
+    rm -f -- "$key" "$key.pub"
+    if (( status == 124 || status == 137 )); then
+      printf '%s\\n' "SSH key generation timed out after 90 seconds. No partial key files were kept." >&2
+    else
+      printf 'ssh-keygen failed (exit %s). Any partial new key files were removed.\\n' "$status" >&2
+    fi
+    return "$status"
+  fi
+}
+
 setup_ssh_key() {
   local key="$HOME/.ssh/id_ed25519_riceshower"
   local public_key
@@ -243,13 +270,8 @@ setup_ssh_key() {
     fi
   fi
   if [[ ! -e $key ]]; then
-    if [[ ! -t 0 && ${RICESHOWER_TEST_NONINTERACTIVE:-0} != 1 ]]; then
-      printf '%s\n' "SSH key generation needs an interactive terminal so ssh-keygen can request a passphrase."
-      printf '%s\n' "Run: ./install.sh security-pqc ssh-key"
-      return 0
-    fi
-    printf '%s\n' "Creating a dedicated GitHub authentication key. Choose a strong passphrase when prompted."
-    ssh-keygen -t ed25519 -a 64 -f "$key" -C "RiceShower $(hostname)"
+    printf '%s\n' "Creating a dedicated GitHub authentication key."
+    run_interactive_ssh_keygen "$key" -t ed25519 -f "$key" -C "RiceShower $(hostname)" || return $?
   fi
   chmod 600 "$key"
   chmod 644 "$key.pub"
@@ -285,14 +307,9 @@ setup_ssh_pqc_key() {
     printf '%s\n' "Refusing to overwrite an existing PQC SSH key or public key." >&2
     return 1
   fi
-  if [[ ! -t 0 && ${RICESHOWER_TEST_NONINTERACTIVE:-0} != 1 ]]; then
-    printf '%s\n' "PQC SSH key generation needs an interactive terminal for passphrase entry."
-    printf '%s\n' "Run: ./install.sh security-pqc ssh-pqc-key"
-    return 0
-  fi
   printf '%s\n' "Creating a separate ML-DSA-44 + Ed25519 hybrid SSH authentication key."
   printf '%s\n' "Use only with a server/CA that supports ssh-mldsa44-ed25519; this is not the GitHub key."
-  ssh-keygen -t ssh-mldsa44-ed25519 -a 64 -f "$key" -C "RiceShower PQC SSH $(hostname)"
+  run_interactive_ssh_keygen "$key" -t ssh-mldsa44-ed25519 -f "$key" -C "RiceShower PQC SSH $(hostname)" || return $?
   chmod 600 "$key"
   chmod 644 "$key.pub"
   public_key=$(cat "$key.pub")
