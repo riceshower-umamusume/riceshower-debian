@@ -68,12 +68,12 @@ grep -Fq 'install_network_packages(distro, cloudflare_dns, zapret2, &sudo)?;' "$
     exit 1
 }
 
-grep -Fq 'super::install::finish_network_features(cloudflare_dns, zapret2, false)?;' "$WIZARD_SOURCE" || {
+grep -Fq 'super::install::finish_network_features(distro, cloudflare_dns, zapret2, false)?;' "$WIZARD_SOURCE" || {
     echo "FAIL: wizard must apply optional DNS and Zapret after selected applications" >&2
     exit 1
 }
 app_install_line=$(grep -n 'apps::install(apps_dir, id, false' "$WIZARD_SOURCE" | cut -d: -f1)
-network_install_line=$(grep -n 'finish_network_features(cloudflare_dns, zapret2, false)' "$WIZARD_SOURCE" | cut -d: -f1)
+network_install_line=$(grep -n 'finish_network_features(distro, cloudflare_dns, zapret2, false)' "$WIZARD_SOURCE" | cut -d: -f1)
 test -n "$app_install_line" && test -n "$network_install_line" && test "$network_install_line" -gt "$app_install_line" || {
     echo "FAIL: DNS and Zapret must run after optional application installation" >&2
     exit 1
