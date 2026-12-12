@@ -1,4 +1,3 @@
-use crate::dns;
 use crate::dotfiles;
 use crate::hardware;
 use crate::process::{SudoRunner, SystemRunner};
@@ -7,14 +6,10 @@ use std::fs;
 use std::path::Path;
 
 pub(super) fn config(dotfiles_dir: &Path, dry_run: bool) -> Result<()> {
-    config_for_install(dotfiles_dir, dry_run, true)
+    config_for_install(dotfiles_dir, dry_run)
 }
 
-pub(super) fn config_for_install(
-    dotfiles_dir: &Path,
-    dry_run: bool,
-    apply_default_dns: bool,
-) -> Result<()> {
+pub(super) fn config_for_install(dotfiles_dir: &Path, dry_run: bool) -> Result<()> {
     let home = crate::xdg::home()?;
     let home = home.as_path();
     let detected = hardware::detect(&SystemRunner)?;
@@ -48,11 +43,7 @@ pub(super) fn config_for_install(
         dotfiles::write_display(home, &display, &default_display, dry_run)?;
     }
     let sudo = SudoRunner::new(SystemRunner);
-    if apply_default_dns {
-        dns::apply(&sudo, dry_run)?;
-    } else {
-        println!("dns: skipping default resolver drop-in because Cloudflare DoH is selected");
-    }
+    println!("dns: preserving existing system resolver configuration");
     crate::shell::ensure_zsh(&sudo, dry_run)?;
     Ok(())
 }
