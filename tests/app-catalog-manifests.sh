@@ -35,6 +35,18 @@ required_apps = {"localsend", "spotify", "obs-studio", "telegram", "keepass", "r
 missing = required_apps - seen
 assert not missing, f"missing requested applications: {sorted(missing)}"
 
+gh_cli = tomllib.loads((directory / "gh-cli.toml").read_text(encoding="utf-8"))
+gh_prepare = "\\n".join(gh_cli.get("prepare_command", []))
+gh_build = "\\n".join(gh_cli.get("build_command", []))
+assert "$HOME/.cache/noctalia-setup/tmp/gh-cli" in gh_prepare, "gh-cli must keep temporary build files off a small default /tmp filesystem"
+assert "at least 6 GiB free" in gh_prepare and "available_inodes" in gh_prepare, "gh-cli must preflight disk space and inode capacity"
+assert all(path in gh_build for path in [
+    "$HOME/.cache/noctalia-setup/tmp/gh-cli",
+    "$HOME/.cache/noctalia-setup/go-build/gh-cli",
+    "$HOME/.cache/noctalia-setup/go-mod/gh-cli",
+]), "gh-cli must isolate temporary files and Go caches under the user's cache filesystem"
+assert "GOFLAGS=-p=2" in gh_build and "GOMAXPROCS=2" in gh_build, "gh-cli must limit parallel build pressure"
+
 keepass = tomllib.loads((directory / "keepass.toml").read_text(encoding="utf-8"))
 assert keepass["packages"] == ["mono-complete", "libgdiplus"], "KeePass must use Mono, not the uninstallable Debian keepass2 package"
 assert keepass.get("post_install_command") and any("install-keepass.py" in command for command in keepass["post_install_command"]), "KeePass must install the official upstream portable release"
