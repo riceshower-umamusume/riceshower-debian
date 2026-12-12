@@ -652,7 +652,7 @@ pub(super) fn wizard(
                 description: "optional source build · nftables · ISP-specific tuning".to_string(),
             },
         ];
-        let network_defaults = [true, crate::zapret::is_installed()];
+        let network_defaults = [false, crate::zapret::is_installed()];
         let network_selected = multi_select(
             "5/5 · Network privacy and DPI bypass",
             &network_choices,
