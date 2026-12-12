@@ -26,7 +26,6 @@ const RESOLVED_DROP_IN: &str =
 const CLOUDFLARE_MARKER: &str = "# Managed by riceshower-debian: Cloudflare DoH";
 const DNS_MONITOR_SCRIPT: &str = include_str!("../scripts/riceshower-dns-monitor");
 
-
 fn cloudflare_instance_config() -> &'static str {
     r#"# Managed by riceshower-debian: Cloudflare DoH
 server_names = ['cloudflare']
@@ -1319,7 +1318,10 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
         bail!("systemd daemon-reload failed: {}", output.stderr.trim());
     }
     if resolver_configuration_present {
-        let active = runner.run("systemctl", &["is-active", "--quiet", "systemd-resolved.service"])?;
+        let active = runner.run(
+            "systemctl",
+            &["is-active", "--quiet", "systemd-resolved.service"],
+        )?;
         if active.success {
             let output = runner.run("systemctl", &["try-restart", "systemd-resolved.service"])?;
             if !output.success {
