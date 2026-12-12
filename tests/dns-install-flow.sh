@@ -63,6 +63,11 @@ if sed -n '/let mut declared = resolved.packages.clone();/,/declared.sort();/p' 
     exit 1
 fi
 
+if grep -Eq 'cloudflare_dns: crate::dns::is_installed\(\)|zapret2: crate::zapret::is_installed\(\)' "$ROOT/src/commands.rs"; then
+    echo "FAIL: repair must not pass removed network flags through InstallOptions" >&2
+    exit 1
+fi
+
 grep -Fq 'install_network_packages(distro, cloudflare_dns, zapret2, &sudo)?;' "$INSTALL_SOURCE" || {
     echo "FAIL: network dependencies must be installed in the final network stage" >&2
     exit 1
