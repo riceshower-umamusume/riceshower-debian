@@ -467,32 +467,32 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
         if !output.success {
             bail!("systemd daemon-reload failed: {}", output.stderr.trim());
         }
-        runtime_start_attempted = true;
-        if was_active_before {
-            let output = runner.run("systemctl", &["enable", "riceshower-zapret2.service"])?;
-            if !output.success {
-                bail!("enabling zapret2 failed: {}", output.stderr.trim());
-            }
-        }
-        let output = if was_active_before {
-            runner.run("systemctl", &["restart", "riceshower-zapret2.service"])?
-        } else {
-            runner.run(
-                "systemctl",
-                &["enable", "--now", "riceshower-zapret2.service"],
-            )?
-        };
-        if !output.success {
-            bail!("starting zapret2 failed: {}", output.stderr.trim());
-        }
-        let output = runner.run(
-            "systemctl",
-            &["is-active", "--quiet", "riceshower-zapret2.service"],
-        )?;
-        if !output.success {
-            bail!("riceshower-zapret2.service is not active after startup");
-        }
         if assignment_is_enabled(&active_config, "NFQWS2_ENABLE", "1") {
+            runtime_start_attempted = true;
+            if was_active_before {
+                let output = runner.run("systemctl", &["enable", "riceshower-zapret2.service"])?;
+                if !output.success {
+                    bail!("enabling zapret2 failed: {}", output.stderr.trim());
+                }
+            }
+            let output = if was_active_before {
+                runner.run("systemctl", &["restart", "riceshower-zapret2.service"])?
+            } else {
+                runner.run(
+                    "systemctl",
+                    &["enable", "--now", "riceshower-zapret2.service"],
+                )?
+            };
+            if !output.success {
+                bail!("starting zapret2 failed: {}", output.stderr.trim());
+            }
+            let output = runner.run(
+                "systemctl",
+                &["is-active", "--quiet", "riceshower-zapret2.service"],
+            )?;
+            if !output.success {
+                bail!("riceshower-zapret2.service is not active after startup");
+            }
             let output = runner.run("pgrep", &["-x", "nfqws2"])?;
             if !output.success {
                 bail!("Zapret2 is enabled but the nfqws2 worker is not running");
@@ -502,9 +502,19 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
                 bail!("Zapret2 is enabled but nftables table inet {nft_table} is missing");
             }
         } else {
-            println!("zapret2: installed; DPI traffic interception remains disabled until an ISP-specific strategy is selected");
+            if was_active_before {
+                let output = runner.run(
+                    "systemctl",
+                    &["disable", "--now", "riceshower-zapret2.service"],
+                )?;
+                if !output.success {
+                    bail!("disabling the untuned Zapret2 service failed: {}", output.stderr.trim());
+                }
+                stop_managed_runtime(runner);
+            }
+            println!("zapret2: installed but not enabled; traffic and firewall rules remain untouched until an ISP-specific strategy is selected");
         }
-        println!("zapret2: built from pinned source and service configured");
+        println!("zapret2: pinned source and configuration installed");
         println!("zapret2: tune ISP-specific strategies with 'sudo systemctl stop riceshower-zapret2.service' then 'sudo env ZAPRET_RW=/etc/zapret2 /opt/riceshower-zapret2/current/blockcheck2.sh'");
         Ok(())
     })();
