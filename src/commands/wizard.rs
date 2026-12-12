@@ -713,8 +713,6 @@ pub(super) fn wizard(
         no_greeter: !greeter,
         latest: true,
         yes: true,
-        cloudflare_dns,
-        zapret2,
     };
     super::install::install_plan(
         manifest,
