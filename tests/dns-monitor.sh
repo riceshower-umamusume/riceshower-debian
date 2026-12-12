@@ -101,6 +101,9 @@ run_monitor() {
 
 run_monitor --initialize
 assert_eq cloudflare "$(state_upstream)" "initialize selects healthy primary"
+assert_eq 2 "$(grep -c '^server=' "$RUN/riceshower-dnsmasq-upstreams.conf")" "both healthy DoH upstreams are available for same-query failover"
+assert_eq 'server=127.0.2.2#5353' "$(sed -n '1p' "$RUN/riceshower-dnsmasq-upstreams.conf")" "Cloudflare remains the preferred upstream"
+assert_eq 'server=127.0.2.3#5353' "$(sed -n '2p' "$RUN/riceshower-dnsmasq-upstreams.conf")" "Quad9 is the immediate fallback"
 grep -q 'example.com A' "$DIG_LOG"
 grep -q 'example.com AAAA' "$DIG_LOG"
 
@@ -128,8 +131,48 @@ if find "$RUN" -maxdepth 1 -name 'riceshower-dns-state.*' -print -quit | grep -q
     exit 1
 fi
 rm -f "$FAIL_STATE_MV_FILE"
-grep -q '^server=127.0.2.3#5353$' "$RUN/riceshower-dnsmasq-upstreams.conf"
+assert_eq 'server=127.0.2.3#5353' "$(cat "$RUN/riceshower-dnsmasq-upstreams.conf")" "failed primary leaves healthy Quad9 as sole upstream"
+grep -q '^restart --no-block riceshower-dnsmasq.service
+
+: > "$FAIL_SECONDARY_FILE"
+run_monitor
+assert_eq none "$(state_upstream)" "both upstreams failing select fail-closed"
+[ ! -s "$RUN/riceshower-dnsmasq-upstreams.conf" ]
+
+rm -f "$FAIL_PRIMARY_FILE" "$FAIL_SECONDARY_FILE"
+printf 'upstream=quad9\nprimary_successes=0\n' > "$RUN/riceshower-dns-monitor.state"
+run_monitor
+assert_eq quad9 "$(state_upstream)" "first recovery probe stays on Quad9"
+assert_eq 1 "$(state_successes)" "first recovery probe increments counter"
+assert_eq 2 "$(grep -c '^server=' "$RUN/riceshower-dnsmasq-upstreams.conf")" "recovered primary is retained as immediate fallback while Quad9 remains preferred"
+run_monitor
+assert_eq quad9 "$(state_upstream)" "second recovery probe stays on Quad9"
+assert_eq 2 "$(state_successes)" "second recovery probe increments counter"
+run_monitor
+assert_eq cloudflare "$(state_upstream)" "third recovery probe returns to primary"
+
+: > "$DNSMASQ_ACTIVATING_FILE"
+: > "$SYSTEMCTL_LOG"
+run_monitor
+[ ! -s "$SYSTEMCTL_LOG" ]
+rm -f "$DNSMASQ_ACTIVATING_FILE"
+
+: > "$DNSMASQ_INACTIVE_FILE"
+: > "$SYSTEMCTL_LOG"
+run_monitor
 grep -q '^restart --no-block riceshower-dnsmasq.service$' "$SYSTEMCTL_LOG"
+
+rm -f "$DNSMASQ_INACTIVE_FILE"
+printf 'upstream=quad9\nprimary_successes=2\n' > "$RUN/riceshower-dns-monitor.state"
+: > "$FAIL_RESTART_FILE"
+if run_monitor; then
+    echo "FAIL: monitor accepted a rejected dnsmasq restart" >&2
+    exit 1
+fi
+assert_eq quad9 "$(state_upstream)" "failed restart does not commit upstream state"
+
+echo "DNS monitor integration tests passed"
+ "$SYSTEMCTL_LOG"
 
 : > "$FAIL_SECONDARY_FILE"
 run_monitor
