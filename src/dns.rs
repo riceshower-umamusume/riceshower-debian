@@ -26,60 +26,6 @@ const RESOLVED_DROP_IN: &str =
 const CLOUDFLARE_MARKER: &str = "# Managed by riceshower-debian: Cloudflare DoH";
 const DNS_MONITOR_SCRIPT: &str = include_str!("../scripts/riceshower-dns-monitor");
 
-pub fn nameservers() -> Vec<String> {
-    let content = fs::read_to_string("/run/systemd/resolve/resolv.conf")
-        .or_else(|_| fs::read_to_string("/etc/resolv.conf"))
-        .unwrap_or_default();
-    parse_nameservers(&content)
-}
-
-fn parse_nameservers(content: &str) -> Vec<String> {
-    content
-        .lines()
-        .filter_map(|line| {
-            line.trim()
-                .strip_prefix("nameserver ")
-                .map(str::trim)
-                .filter(|value| !value.is_empty() && *value != "127.0.0.53")
-                .map(str::to_string)
-        })
-        .collect()
-}
-
-pub fn apply(runner: &dyn Runner, dry_run: bool) -> Result<()> {
-    if is_installed() {
-        println!("dns: encrypted DNS is managed; preserving its resolver configuration");
-        return Ok(());
-    }
-    let servers = nameservers();
-    if servers.is_empty() {
-        println!("dns: no nameservers found; skipped");
-        return Ok(());
-    }
-    let body = format!(
-        "# Managed by riceshower-debian\n[Resolve]\nDNS={}\n",
-        servers.join(" ")
-    );
-    let current = match fs::read_to_string(DROP_IN) {
-        Ok(content) => Some(content),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-        Err(error) => return Err(error).with_context(|| format!("reading {DROP_IN}")),
-    };
-    if !should_manage_default_dns_dropin(current.as_deref()) {
-        println!(
-            "dns: preserving unmanaged resolver drop-in {DROP_IN}; system resolver remains unchanged"
-        );
-        return Ok(());
-    }
-
-    if dry_run {
-        println!("dns: would write {DROP_IN} with {}", servers.join(", "));
-        return Ok(());
-    }
-    write_managed_file(runner, DROP_IN, &body, "# Managed by riceshower-debian")?;
-    println!("dns: {DROP_IN} -> {}", servers.join(", "));
-    Ok(())
-}
 
 fn cloudflare_instance_config() -> &'static str {
     r#"# Managed by riceshower-debian: Cloudflare DoH
@@ -1046,10 +992,6 @@ fn is_valid_nameserver_address(value: &str) -> bool {
         })
 }
 
-fn should_manage_default_dns_dropin(current: Option<&str>) -> bool {
-    current.is_none_or(is_legacy_default_resolved_config)
-}
-
 fn is_legacy_default_resolved_config(content: &str) -> bool {
     if !content.ends_with('\n') {
         return false;
@@ -1389,12 +1331,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn skips_resolved_stub() {
-        let content = "nameserver 127.0.0.53\nnameserver 10.0.0.1\nnameserver fec0::1\n";
-        assert_eq!(parse_nameservers(content), vec!["10.0.0.1", "fec0::1"]);
-    }
-
-    #[test]
     fn custom_managed_files_are_detected_and_preserved() {
         let mut custom = cloudflare_instance_config().to_string();
         custom.push_str("\n# private DoH endpoint configured by the user\n");
@@ -1569,22 +1505,6 @@ mod tests {
         assert!(!is_legacy_default_resolved_config(
             "# Managed by riceshower-debian\n[Resolve]\nDNS=192.0.2.1"
         ));
-    }
-
-    #[test]
-    fn default_dns_preserves_unmanaged_resolver_dropins() {
-        let generated = "# Managed by riceshower-debian\n[Resolve]\nDNS=192.0.2.1\n";
-        let custom = "# administrator-managed\n[Resolve]\nDNS=10.0.0.53\nDomains=corp.example\n";
-
-        assert!(should_manage_default_dns_dropin(None));
-        assert!(should_manage_default_dns_dropin(Some(generated)));
-        assert!(!should_manage_default_dns_dropin(Some(custom)));
-        assert!(!should_manage_default_dns_dropin(Some(
-            legacy_resolved_config()
-        )));
-        assert!(!should_manage_default_dns_dropin(Some(
-            "[Resolve]\nDNS=10.0.0.53\n"
-        )));
     }
 
     #[test]
