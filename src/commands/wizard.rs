@@ -763,14 +763,14 @@ pub(super) fn wizard(
         }
     }
 
+    super::install::finish_network_features(distro, cloudflare_dns, zapret2, false)?;
     if !app_failures.is_empty() {
         bail!(
-            "desktop components installed, but {} optional application(s) failed: {}",
+            "desktop components and final network features installed, but {} optional application(s) failed: {}",
             app_failures.len(),
             app_failures.join(", ")
         );
     }
-    super::install::finish_network_features(distro, cloudflare_dns, zapret2, false)?;
     Ok(())
 }
 
