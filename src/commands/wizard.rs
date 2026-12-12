@@ -733,6 +733,7 @@ pub(super) fn wizard(
     }
     super::install_package_managers(&package_managers, true, distro)?;
     if dry_run {
+        super::install::finish_network_features(cloudflare_dns, zapret2, true)?;
         println!("dry-run: selection and plans validated; no changes made");
         return Ok(());
     }
@@ -769,6 +770,7 @@ pub(super) fn wizard(
             app_failures.join(", ")
         );
     }
+    super::install::finish_network_features(cloudflare_dns, zapret2, false)?;
     Ok(())
 }
 
