@@ -23,8 +23,6 @@ pub(super) struct InstallOptions<'a> {
     pub no_greeter: bool,
     pub latest: bool,
     pub yes: bool,
-    pub cloudflare_dns: bool,
-    pub zapret2: bool,
 }
 
 fn zapret_packages() -> &'static [&'static str] {
