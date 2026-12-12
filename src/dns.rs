@@ -1156,6 +1156,8 @@ fn remove_runtime_state(runner: &dyn Runner) -> Result<()> {
 }
 
 pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
+    let resolver_configuration_present =
+        exists(runner, DROP_IN)? || exists(runner, RESOLVED_DROP_IN)?;
     let managed_files = [
         (DNSMASQ_CONFIG, dnsmasq_config()),
         (CLOUDFLARE_CONFIG, cloudflare_instance_config()),
@@ -1316,12 +1318,17 @@ pub fn uninstall(runner: &dyn Runner) -> Result<bool> {
     if !output.success {
         bail!("systemd daemon-reload failed: {}", output.stderr.trim());
     }
-    let output = runner.run("systemctl", &["restart", "systemd-resolved.service"])?;
-    if !output.success {
-        eprintln!(
-            "warning: systemd-resolved restart failed during DNS uninstall: {}",
-            output.stderr.trim()
-        );
+    if resolver_configuration_present {
+        let active = runner.run("systemctl", &["is-active", "--quiet", "systemd-resolved.service"])?;
+        if active.success {
+            let output = runner.run("systemctl", &["try-restart", "systemd-resolved.service"])?;
+            if !output.success {
+                eprintln!(
+                    "warning: systemd-resolved reload after managed DNS cleanup failed: {}",
+                    output.stderr.trim()
+                );
+            }
+        }
     }
     Ok(preserved)
 }
