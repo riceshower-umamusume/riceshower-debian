@@ -5,6 +5,7 @@ ROOT="$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)"
 INSTALL_SOURCE="$ROOT/src/commands/install.rs"
 CONFIG_SOURCE="$ROOT/src/commands/config.rs"
 DNS_SOURCE="$ROOT/src/dns.rs"
+WIZARD_SOURCE="$ROOT/src/commands/wizard.rs"
 
 grep -Fq 'super::config::config_for_install(dotfiles_dir, false)?;' "$INSTALL_SOURCE" || {
     echo "FAIL: install must use resolver-preserving configuration" >&2
@@ -56,7 +57,6 @@ grep -Fq 'restore_resolved_dropin_backup' "$DNS_SOURCE" || {
     exit 1
 }
 
-WIZARD_SOURCE="$ROOT/src/commands/wizard.rs"
 grep -Fq 'super::install::finish_network_features(cloudflare_dns, zapret2, false)?;' "$WIZARD_SOURCE" || {
     echo "FAIL: wizard must apply optional DNS and Zapret after selected applications" >&2
     exit 1
