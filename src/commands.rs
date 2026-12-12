@@ -149,8 +149,6 @@ pub fn run(cli: Cli) -> Result<()> {
                     no_greeter,
                     latest,
                     yes,
-                    cloudflare_dns: true,
-                    zapret2,
                 },
             )?;
             install_package_managers(&manager_selection, dry_run, distro)?;
@@ -184,8 +182,6 @@ pub fn run(cli: Cli) -> Result<()> {
                     no_greeter,
                     latest,
                     yes,
-                    cloudflare_dns: crate::dns::is_installed(),
-                    zapret2: crate::zapret::is_installed(),
                 },
             )
         }
