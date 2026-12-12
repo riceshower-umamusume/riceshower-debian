@@ -33,11 +33,19 @@ for arg do
 done
 printf '%s\n' "$*" >> "$DIG_LOG"
 case "$server" in
-    @127.0.2.2) [ ! -f "$FAIL_PRIMARY_FILE" ] || exit 1 ;;
+    @127.0.2.2)
+        [ ! -f "$FAIL_PRIMARY_FILE" ] || exit 1
+        if [ -f "$EMPTY_PRIMARY_FILE" ]; then
+            exit 0
+        fi
+        ;;
     @127.0.2.3) [ ! -f "$FAIL_SECONDARY_FILE" ] || exit 1 ;;
     *) exit 2 ;;
 esac
-printf ';; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 1\n'
+case "$*" in
+    *" AAAA") printf '2606:2800:220:1:248:1893:25c8:1946\n' ;;
+    *) printf '93.184.216.34\n' ;;
+esac
 MOCK
 
 cat > "$BIN/systemctl" <<'MOCK'
