@@ -250,18 +250,6 @@ pub(super) fn install_plan(
             "dry-run: would install packages, build {} component(s) and deploy to /usr/local, then apply dotfiles",
             resolved.components.len()
         );
-        if options.cloudflare_dns {
-            crate::dns::configure_cloudflare(
-                &SudoRunner::new(SystemRunner),
-                true,
-                None,
-                false,
-                false,
-            )?;
-        }
-        if options.zapret2 {
-            crate::zapret::install(&SudoRunner::new(SystemRunner), true)?;
-        }
         crate::package_managers::install(
             &[crate::package_managers::ManagerId::Apt],
             true,
