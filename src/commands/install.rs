@@ -437,7 +437,7 @@ pub(super) fn install_plan(
             println!("lockfile refreshed after successful source deployment");
         }
     }
-    super::config::config_for_install(dotfiles_dir, false, !options.cloudflare_dns)?;
+    super::config::config_for_install(dotfiles_dir, false)?;
     if !options.no_greeter {
         crate::greetd::configure(&sudo, false)?;
     }
