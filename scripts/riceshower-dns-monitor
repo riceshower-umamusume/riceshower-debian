@@ -16,8 +16,8 @@ MODE="${1:-check}"
 [ "$MODE" = "--initialize" ] && MODE="initialize"
 
 probe_query() {
-    response="$("$DIG_BIN" -p 5353 +time=2 +tries=1 +fail +noall +comments "@$1" example.com "$2" 2>/dev/null)" || return 1
-    printf '%s\n' "$response" | grep -q 'status: NOERROR'
+    response="$("$DIG_BIN" -p 5353 +time=2 +tries=1 +fail +short "@$1" example.com "$2" 2>/dev/null)" || return 1
+    [ -n "$response" ]
 }
 
 probe() {
