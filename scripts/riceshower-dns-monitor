@@ -53,11 +53,26 @@ write_state() {
 write_upstreams() {
     upstream_tmp="$(mktemp "$RUN_DIR/riceshower-dns-upstreams.XXXXXX")" || return 1
     if ! {
-        case "$1" in
-            cloudflare) printf 'server=%s#5353\n' "$PRIMARY" > "$upstream_tmp" ;;
-            quad9) printf 'server=%s#5353\n' "$SECONDARY" > "$upstream_tmp" ;;
-            none) : > "$upstream_tmp" ;;
-            *) echo "invalid DNS upstream state: $1" >&2; false ;;
+        case "$1:$2:$3" in
+            cloudflare:1:1)
+                printf 'server=%s#5353\nserver=%s#5353\n' "$PRIMARY" "$SECONDARY" > "$upstream_tmp"
+                ;;
+            cloudflare:1:0)
+                printf 'server=%s#5353\n' "$PRIMARY" > "$upstream_tmp"
+                ;;
+            quad9:1:1)
+                printf 'server=%s#5353\nserver=%s#5353\n' "$SECONDARY" "$PRIMARY" > "$upstream_tmp"
+                ;;
+            quad9:0:1)
+                printf 'server=%s#5353\n' "$SECONDARY" > "$upstream_tmp"
+                ;;
+            none:0:0)
+                : > "$upstream_tmp"
+                ;;
+            *)
+                echo "invalid DNS upstream state: $1:$2:$3" >&2
+                false
+                ;;
         esac &&
             chmod 0644 "$upstream_tmp" &&
             mv -f -- "$upstream_tmp" "$UPSTREAMS"
@@ -125,7 +140,7 @@ case "$dnsmasq_state" in
 esac
 
 if [ "$MODE" = "initialize" ] || [ "$selected" != "$old" ] || [ ! -f "$UPSTREAMS" ] || [ "$dnsmasq_active" -eq 0 ]; then
-    write_upstreams "$selected"
+    write_upstreams "$selected" "$primary_ok" "$secondary_ok"
     if [ "$MODE" != "initialize" ] && { [ "$old" != "$selected" ] || [ "$dnsmasq_active" -eq 0 ]; }; then
         systemctl restart --no-block riceshower-dnsmasq.service
         resolvectl flush-caches || true
