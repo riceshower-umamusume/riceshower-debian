@@ -68,4 +68,9 @@ test -n "$app_install_line" && test -n "$network_install_line" && test "$network
     exit 1
 }
 
+if grep -Fq 'runner.run("systemctl", &["restart", "systemd-resolved.service"])' "$DNS_SOURCE"; then
+    echo "FAIL: DNS uninstall must not unconditionally restart systemd-resolved" >&2
+    exit 1
+fi
+
 echo "DNS install and migration regression tests passed"
