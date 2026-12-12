@@ -6,8 +6,8 @@ INSTALL_SOURCE="$ROOT/src/commands/install.rs"
 CONFIG_SOURCE="$ROOT/src/commands/config.rs"
 DNS_SOURCE="$ROOT/src/dns.rs"
 
-grep -Fq 'super::config::config_for_install(dotfiles_dir, false, !options.cloudflare_dns)?;' "$INSTALL_SOURCE" || {
-    echo "FAIL: Cloudflare DoH installs must skip the default resolver drop-in" >&2
+grep -Fq 'super::config::config_for_install(dotfiles_dir, false)?;' "$INSTALL_SOURCE" || {
+    echo "FAIL: install must use resolver-preserving configuration" >&2
     exit 1
 }
 
@@ -36,10 +36,10 @@ grep -Fq 'fn is_legacy_default_resolved_config' "$DNS_SOURCE" || {
     exit 1
 }
 
-grep -Fq 'should_manage_default_dns_dropin(current.as_deref())' "$DNS_SOURCE" || {
-    echo "FAIL: default DNS apply must preserve unmanaged resolver drop-ins" >&2
+if grep -Fq 'pub fn apply(runner: &dyn Runner' "$DNS_SOURCE"; then
+    echo "FAIL: dns module must not expose an implicit default resolver writer" >&2
     exit 1
-}
+fi
 
 grep -Fq 'fn is_valid_resolved_dropin_backup' "$DNS_SOURCE" || {
     echo "FAIL: persisted DNS drop-in backups need path validation" >&2
