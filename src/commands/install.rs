@@ -143,9 +143,9 @@ pub(super) fn finish_network_features(
     if dry_run {
         let packages = network_packages(cloudflare_dns, zapret2);
         println!("dry-run: would install final-stage network packages: {}", packages.join(", "));
-        return Ok(());
+    } else {
+        install_network_packages(distro, cloudflare_dns, zapret2, &sudo)?;
     }
-    install_network_packages(distro, cloudflare_dns, zapret2, &sudo)?;
     if cloudflare_dns {
         let preserve_default_dnscrypt = crate::dns::default_dnscrypt_was_configured(&sudo);
         let default_proxy_config_preexisting = crate::dns::default_proxy_config_existed(&sudo);
