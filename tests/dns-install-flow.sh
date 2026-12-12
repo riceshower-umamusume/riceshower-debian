@@ -16,13 +16,18 @@ if grep -Fq 'super::config::config(dotfiles_dir, false)?;' "$INSTALL_SOURCE"; th
     exit 1
 fi
 
-grep -Fq 'if apply_default_dns {' "$CONFIG_SOURCE" || {
-    echo "FAIL: config must conditionally apply the plain DNS drop-in" >&2
+if grep -Fq 'dns::apply(' "$CONFIG_SOURCE"; then
+    echo "FAIL: ordinary configuration must never write systemd-resolved settings" >&2
     exit 1
-}
+fi
 
-grep -Fq 'dns::apply(&sudo, dry_run)?;' "$CONFIG_SOURCE" || {
-    echo "FAIL: default DNS configuration must remain available outside Cloudflare mode" >&2
+if grep -Fq 'apply_default_dns' "$CONFIG_SOURCE"; then
+    echo "FAIL: config path must not expose implicit default DNS mutation" >&2
+    exit 1
+fi
+
+grep -Fq 'let network_defaults = [false, crate::zapret::is_installed()];' "$WIZARD_SOURCE" || {
+    echo "FAIL: Cloudflare DoH must be opt-in and disabled by default" >&2
     exit 1
 }
 
