@@ -92,6 +92,39 @@ fn source_tool_build_packages(
     Ok(packages)
 }
 
+pub(super) fn finish_network_features(
+    cloudflare_dns: bool,
+    zapret2: bool,
+    dry_run: bool,
+) -> Result<()> {
+    if !cloudflare_dns && !zapret2 {
+        println!("network features: skipped");
+        return Ok(());
+    }
+    println!("final stage: configuring optional DNS and DPI-bypass features...");
+    let sudo = SudoRunner::new(SystemRunner);
+    if cloudflare_dns {
+        let preserve_default_dnscrypt = crate::dns::default_dnscrypt_was_configured(&sudo);
+        let default_proxy_config_preexisting = crate::dns::default_proxy_config_existed(&sudo);
+        let resolv_backup = if dry_run {
+            None
+        } else {
+            crate::dns::backup_resolv_conf(&sudo)?
+        };
+        crate::dns::configure_cloudflare(
+            &sudo,
+            dry_run,
+            resolv_backup.as_deref(),
+            preserve_default_dnscrypt,
+            default_proxy_config_preexisting,
+        )?;
+    }
+    if zapret2 {
+        crate::zapret::install(&sudo, dry_run)?;
+    }
+    Ok(())
+}
+
 pub(super) fn install_plan(
     manifest: &Manifest,
     distro: &DistroManifest,
@@ -249,15 +282,6 @@ pub(super) fn install_plan(
     packages.extend(system::prepare(&profiles, &sudo, false)?);
     packages.sort();
     packages.dedup();
-    let preserve_default_dnscrypt =
-        options.cloudflare_dns && crate::dns::default_dnscrypt_was_configured(&sudo);
-    let default_proxy_config_preexisting =
-        options.cloudflare_dns && crate::dns::default_proxy_config_existed(&sudo);
-    let resolv_backup = if options.cloudflare_dns {
-        crate::dns::backup_resolv_conf(&sudo)?
-    } else {
-        None
-    };
     let previous_state = state::load(&state::state_path())?;
     let package_tracking_safe = match previous_state.as_ref() {
         Some(saved) => saved.package_ownership_tracked,
@@ -426,18 +450,6 @@ pub(super) fn install_plan(
         }
     }
     super::config::config_for_install(dotfiles_dir, false, !options.cloudflare_dns)?;
-    if options.cloudflare_dns {
-        crate::dns::configure_cloudflare(
-            &sudo,
-            false,
-            resolv_backup.as_deref(),
-            preserve_default_dnscrypt,
-            default_proxy_config_preexisting,
-        )?;
-    }
-    if options.zapret2 {
-        crate::zapret::install(&sudo, false)?;
-    }
     if !options.no_greeter {
         crate::greetd::configure(&sudo, false)?;
     }
