@@ -44,10 +44,9 @@ fn config_from_upstream(default: &str) -> Result<String> {
     if !default.contains("NFQWS2_ENABLE=0") {
         bail!("upstream zapret2 config format changed; refusing to guess the enable setting");
     }
-    let enabled = default.replace("NFQWS2_ENABLE=0", "NFQWS2_ENABLE=1");
     Ok(format!(
         r#"{MARKER}
-{enabled}
+{default}
 # RiceShower desktop defaults
 FWTYPE=nftables
 ZAPRET_NFT_TABLE=zapret2
@@ -352,8 +351,8 @@ pub fn has_residual_state() -> bool {
 
 pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
     if dry_run {
-        println!("zapret2: would fetch pinned upstream source, build nfqws2 with systemd support, configure nftables and enable its service");
-        println!("zapret2: default strategy is opt-in; blockcheck2 can be run later to tune it for the ISP");
+        println!("zapret2: would fetch pinned upstream source, build nfqws2 with systemd support and install its systemd service");
+        println!("zapret2: traffic interception stays disabled until blockcheck2 is used to select an ISP-specific strategy");
         return Ok(());
     }
 
@@ -381,7 +380,7 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
             if !existing.contains(MARKER) {
                 bail!("{CONFIG} already exists and is not managed by RiceShower; preserving it");
             }
-            if !assignment_is_enabled(existing, "NFQWS2_ENABLE", "1")
+            if !assignment_is_enabled(existing, "NFQWS2_ENABLE", "0")
                 || !assignment_is_enabled(existing, "FWTYPE", "nftables")
                 || !existing.contains("riceshower-doh-exclude.txt")
             {
@@ -493,15 +492,19 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
         if !output.success {
             bail!("riceshower-zapret2.service is not active after startup");
         }
-        let output = runner.run("pgrep", &["-x", "nfqws2"])?;
-        if !output.success {
-            bail!("Zapret2 service is active but the nfqws2 worker is not running");
+        if assignment_is_enabled(&active_config, "NFQWS2_ENABLE", "1") {
+            let output = runner.run("pgrep", &["-x", "nfqws2"])?;
+            if !output.success {
+                bail!("Zapret2 is enabled but the nfqws2 worker is not running");
+            }
+            let output = runner.run("nft", &["list", "table", "inet", nft_table])?;
+            if !output.success {
+                bail!("Zapret2 is enabled but nftables table inet {nft_table} is missing");
+            }
+        } else {
+            println!("zapret2: installed; DPI traffic interception remains disabled until an ISP-specific strategy is selected");
         }
-        let output = runner.run("nft", &["list", "table", "inet", nft_table])?;
-        if !output.success {
-            bail!("Zapret2 service is active but nftables table inet {nft_table} is missing");
-        }
-        println!("zapret2: built from pinned source and enabled with nftables");
+        println!("zapret2: built from pinned source and service configured");
         println!("zapret2: tune ISP-specific strategies with 'sudo systemctl stop riceshower-zapret2.service' then 'sudo env ZAPRET_RW=/etc/zapret2 /opt/riceshower-zapret2/current/blockcheck2.sh'");
         Ok(())
     })();
@@ -679,10 +682,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn enables_nfqws_and_selects_nftables_without_changing_other_upstream_defaults() {
+    fn keeps_nfqws_disabled_until_an_isp_specific_strategy_is_selected() {
         let upstream = "NFQWS2_ENABLE=0\nMODE_FILTER=none\nNFQWS2_PORTS_TCP=80,443\n";
         let config = config_from_upstream(upstream).unwrap();
-        assert!(config.contains("NFQWS2_ENABLE=1"));
+        assert!(config.contains("NFQWS2_ENABLE=0"));
+        assert!(!config.contains("NFQWS2_ENABLE=1"));
         assert!(config.contains("FWTYPE=nftables"));
         assert!(config.contains("riceshower-doh-exclude.txt"));
         assert!(config.contains("MODE_FILTER=none"));
