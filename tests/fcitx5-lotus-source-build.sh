@@ -40,7 +40,20 @@ for command in cmake ninja git xvfb-run dbus-run-session wayland-scanner setfacl
     exit 1
   }
 done
-build_root=$(mktemp -d "${TMPDIR:-/tmp}/riceshower-lotus.XXXXXX")
+build_tmp="$HOME/.cache/noctalia-setup/tmp/fcitx5-lotus-test"
+mkdir -p "$build_tmp"
+available_kib="$(df -Pk "$build_tmp" | awk 'END {print $4}')"
+available_inodes="$(df -Pi "$build_tmp" | awk 'END {print $4}')"
+case "$available_kib" in ''|*[!0-9]*) printf '%s\n' "Cannot determine Fcitx5 Lotus free disk space" >&2; exit 1 ;; esac
+[ "$available_kib" -ge 4194304 ] || { printf '%s\n' "Fcitx5 Lotus build requires at least 4 GiB free in $build_tmp" >&2; exit 1; }
+case "$available_inodes" in
+  -) ;;
+  ''|*[!0-9]*) printf '%s\n' "Cannot determine Fcitx5 Lotus free inode count" >&2; exit 1 ;;
+  *) [ "$available_inodes" -ge 10000 ] || { printf '%s\n' "Fcitx5 Lotus build requires at least 10000 free inodes in $build_tmp" >&2; exit 1; } ;;
+esac
+export TMPDIR="$build_tmp" TMP="$build_tmp" TEMP="$build_tmp"
+export CMAKE_BUILD_PARALLEL_LEVEL=2 MAKEFLAGS=-j2
+build_root=$(mktemp -d "$build_tmp/riceshower-lotus.XXXXXX")
 trap 'rm -rf "$build_root"' EXIT HUP INT TERM
 source_dir="$build_root/source"
 stage="$build_root/stage"
@@ -51,7 +64,7 @@ git -C "$source_dir" fetch --depth=1 origin "$commit"
 git -C "$source_dir" checkout --detach FETCH_HEAD
 git -C "$source_dir" apply "$root/tests/patches/fcitx5-lotus-runtime-safety.patch"
 cmake -S "$source_dir" -B "$source_dir/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local -DCMAKE_INSTALL_LIBDIR=lib -DFCITX_INSTALL_USE_FCITX_SYS_PATHS=OFF -DBUILD_TESTING=ON -DBUILD_UINPUT=ON -DBUILD_QML_SETTING=ON -DLOTUS_FCITX5_EXECUTABLE=/usr/bin/fcitx5 -DLOTUS_SERVER_EXECUTABLE=/usr/local/bin/fcitx5-lotus-server -DLOTUS_SETFACL_EXECUTABLE=/usr/bin/setfacl
-cmake --build "$source_dir/build" --parallel "$(nproc)"
+cmake --build "$source_dir/build" --parallel 2
 runtime_dir="$build_root/runtime"
 mkdir -m 700 "$runtime_dir"
 chmod 700 "$runtime_dir"

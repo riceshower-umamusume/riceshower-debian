@@ -1600,14 +1600,7 @@ fn install_source_at(
     let minimum_gib = app.min_build_space_gib.unwrap_or(2).max(2);
     let minimum_inodes = app.min_build_inodes.unwrap_or(10_000).max(10_000);
     if !root.exists() {
-        preflight_source_build_storage(
-            home,
-            &app.id,
-            None,
-            minimum_gib,
-            minimum_inodes,
-            runner,
-        )?;
+        preflight_source_build_storage(home, &app.id, None, minimum_gib, minimum_inodes, runner)?;
     }
     if let Some(parent) = root.parent() {
         fs::create_dir_all(parent)?;

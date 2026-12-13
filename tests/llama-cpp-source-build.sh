@@ -35,7 +35,20 @@ for command in git cmake ccache glslc; do
     exit 1
   }
 done
-build_root=$(mktemp -d "${TMPDIR:-/tmp}/riceshower-llama.XXXXXX")
+build_tmp="$HOME/.cache/noctalia-setup/tmp/llama-cpp-test"
+mkdir -p "$build_tmp"
+available_kib="$(df -Pk "$build_tmp" | awk 'END {print $4}')"
+available_inodes="$(df -Pi "$build_tmp" | awk 'END {print $4}')"
+case "$available_kib" in ''|*[!0-9]*) printf '%s\n' "Cannot determine llama.cpp free disk space" >&2; exit 1 ;; esac
+[ "$available_kib" -ge 8388608 ] || { printf '%s\n' "llama.cpp build requires at least 8 GiB free in $build_tmp" >&2; exit 1; }
+case "$available_inodes" in
+  -) ;;
+  ''|*[!0-9]*) printf '%s\n' "Cannot determine llama.cpp free inode count" >&2; exit 1 ;;
+  *) [ "$available_inodes" -ge 10000 ] || { printf '%s\n' "llama.cpp build requires at least 10000 free inodes in $build_tmp" >&2; exit 1; } ;;
+esac
+export TMPDIR="$build_tmp" TMP="$build_tmp" TEMP="$build_tmp"
+export CMAKE_BUILD_PARALLEL_LEVEL=2 MAKEFLAGS=-j2
+build_root=$(mktemp -d "$build_tmp/riceshower-llama.XXXXXX")
 trap 'rm -rf "$build_root"' EXIT HUP INT TERM
 source_dir="$build_root/source"
 stage="$build_root/stage"
@@ -43,7 +56,7 @@ git clone --filter=blob:none --depth=1 --no-checkout "$repository" "$source_dir"
 git -C "$source_dir" checkout --detach "$commit"
 test "$(git -C "$source_dir" rev-parse HEAD)" = "$commit"
 cmake -S "$source_dir" -B "$source_dir/build" -DCMAKE_BUILD_TYPE=Release -DGGML_NATIVE=ON -DGGML_CUDA=OFF -DGGML_VULKAN=ON -DLLAMA_BUILD_SERVER=ON -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_TOOLS_INSTALL=OFF
-cmake --build "$source_dir/build" --config Release --parallel "$(nproc)" --target llama-cli llama-server
+cmake --build "$source_dir/build" --config Release --parallel 2 --target llama-cli llama-server
 cmake --install "$source_dir/build" --prefix "$stage/usr/local"
 install -d "$stage/usr/local/bin" "$stage/usr/local/lib"
 for name in llama-cli llama-server; do

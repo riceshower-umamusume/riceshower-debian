@@ -49,6 +49,7 @@ assert all(path in gh_build for path in [
 assert "GOFLAGS=-p=2" in gh_build and "GOMAXPROCS=2" in gh_build, "gh-cli must limit parallel build pressure"
 
 for app_id, cleanup_path in {
+    "fcitx5-lotus": "{source}/build",
     "gh-cli": "go-build/gh-cli",
     "neohtop": "src-tauri/target",
     "llama-cpp": "/build",
@@ -57,6 +58,9 @@ for app_id, cleanup_path in {
 }.items():
     cleanup = "\\n".join(tomllib.loads((directory / f"{app_id}.toml").read_text(encoding="utf-8")).get("cleanup_command", []))
     assert cleanup_path in cleanup, f"{app_id} must declare cleanup for its own partial build outputs"
+
+luna = tomllib.loads((directory / "luna-translator.toml").read_text(encoding="utf-8"))
+assert luna.get("install_requires_build") is True and luna.get("min_build_space_gib") == 10, "Luna Docker image build must preflight its Docker storage filesystem"
 
 harness = tomllib.loads((directory / "harness2.toml").read_text(encoding="utf-8"))
 assert harness.get("install_requires_build") is True, "Harness2 builds from source during uv tool install"

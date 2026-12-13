@@ -24,6 +24,30 @@ USAGE
 done
 
 say() { printf '[TwinDesk Full KVM] %s\n' "$*"; }
+check_build_storage() {
+  local path="$1" required_gib="$2" minimum_kib available_kib available_inodes
+  minimum_kib=$((required_gib * 1024 * 1024))
+  mkdir -p "$path"
+  available_kib="$(df -Pk "$path" | awk 'END {print $4}')"
+  case "$available_kib" in
+    ''|*[!0-9]*) say "could not determine free space for $path"; return 1 ;;
+  esac
+  if [ "$available_kib" -lt "$minimum_kib" ]; then
+    say "build requires ${required_gib} GiB free; found $((available_kib / 1024)) MiB on $path"
+    return 1
+  fi
+  available_inodes="$(df -Pi "$path" | awk 'END {print $4}')"
+  case "$available_inodes" in
+    -) ;;
+    ''|*[!0-9]*) say "could not determine free inodes for $path"; return 1 ;;
+    *)
+      if [ "$available_inodes" -lt 20000 ]; then
+        say "build requires at least 20000 free inodes; found $available_inodes on $path"
+        return 1
+      fi
+      ;;
+  esac
+}
 run() {
   printf '+'
   printf ' %q' "$@"
@@ -55,12 +79,17 @@ SUDO=()
 if [ "$(id -u)" -ne 0 ]; then SUDO=(sudo); fi
 
 run "${SUDO[@]}" apt-get update
+BUILD_TMP="$HOME/.cache/noctalia-setup/tmp/twindesk-fullkvm"
+mkdir -p "$BUILD_TMP"
+export TMPDIR="$BUILD_TMP" TMP="$BUILD_TMP" TEMP="$BUILD_TMP"
+check_build_storage "$BUILD_TMP" 6 || exit 1
 run "${SUDO[@]}" apt-get install -y --no-install-recommends \
   build-essential ca-certificates curl git pkg-config \
   libx11-dev libxi-dev libxtst-dev libxext-dev libxrandr-dev \
   libxfixes-dev libglib2.0-dev
 
-WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/riceshower-twindesk-fullkvm.XXXXXX")"
+check_build_storage "$BUILD_TMP" 6 || exit 1
+WORK_DIR="$(mktemp -d "$BUILD_TMP/riceshower-twindesk-fullkvm.XXXXXX")"
 cleanup() { rm -rf -- "$WORK_DIR"; }
 trap cleanup EXIT
 
@@ -129,11 +158,15 @@ console.log("Validated pinned git dependency: @electron/node-gyp");
 NODE
 }
 validate_git_dependencies
+NPM_CACHE="$(npm config get cache)"
+check_build_storage "$NPM_CACHE" 6 || exit 1
 run npm ci --allow-git=all --prefix "$WORK_DIR/TwinDesk/linux" --no-audit --no-fund
+check_build_storage "$BUILD_TMP" 6 || exit 1
+check_build_storage "$NPM_CACHE" 6 || exit 1
 (
   cd "$WORK_DIR/TwinDesk/linux"
   say "Building Full KVM edition (not the normal edition)"
-  TWINDESK_EDITION=full-kvm npm run dist
+  CMAKE_BUILD_PARALLEL_LEVEL=2 MAKEFLAGS=-j2 TWINDESK_EDITION=full-kvm npm run dist
 )
 
 PACKAGE="$(find "$WORK_DIR/TwinDesk/linux/dist" -maxdepth 1 -type f -name 'TwinDesk-FullKVM-*.deb' -print -quit)"
