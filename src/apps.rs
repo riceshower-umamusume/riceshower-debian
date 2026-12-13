@@ -2236,9 +2236,9 @@ mod tests {
                 args.iter().map(|arg| arg.to_string()).collect(),
             ));
             let stdout = if program == "df" && args.first() == Some(&"-Pk") {
-                "Filesystem 1024-blocks Used Available Capacity Mounted on\\n/dev/test 10000000 1 8388608 1% /home\\n"
+                "Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/test 10000000 1 8388608 1% /home\n"
             } else if program == "df" && args.first() == Some(&"-Pi") {
-                "Filesystem Inodes IUsed IFree IUse% Mounted on\\n/dev/test 1000000 1 100000 1% /home\\n"
+                "Filesystem Inodes IUsed IFree IUse% Mounted on\n/dev/test 1000000 1 100000 1% /home\n"
             } else {
                 ""
             };
