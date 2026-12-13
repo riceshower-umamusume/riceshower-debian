@@ -271,7 +271,13 @@ setup_ssh_key() {
   fi
   if [[ ! -e $key ]]; then
     printf '%s\n' "Creating a dedicated GitHub authentication key."
-    run_interactive_ssh_keygen "$key" -t ed25519 -f "$key" -C "RiceShower $(hostname)" || return $?
+    if run_interactive_ssh_keygen "$key" -t ed25519 -f "$key" -C "RiceShower $(hostname)"; then
+      :
+    else
+      local status=$?
+      [[ $status == 2 ]] && return 0
+      return "$status"
+    fi
   fi
   chmod 600 "$key"
   chmod 644 "$key.pub"
