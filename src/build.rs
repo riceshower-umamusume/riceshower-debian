@@ -14,6 +14,44 @@ use std::time::Duration;
 pub const SYSTEM_PREFIX: &str = "/usr/local";
 const BUILD_TIMEOUT: Duration = Duration::from_secs(1800);
 
+struct BuildOutputGuard {
+    build_dir: PathBuf,
+    staging_dir: PathBuf,
+    armed: bool,
+}
+
+impl BuildOutputGuard {
+    fn new(build_dir: PathBuf, staging_dir: PathBuf) -> Self {
+        Self {
+            build_dir,
+            staging_dir,
+            armed: true,
+        }
+    }
+
+    fn disarm(&mut self) {
+        self.armed = false;
+    }
+}
+
+impl Drop for BuildOutputGuard {
+    fn drop(&mut self) {
+        if !self.armed {
+            return;
+        }
+        for path in [&self.build_dir, &self.staging_dir] {
+            if path.exists() {
+                if let Err(error) = fs::remove_dir_all(path) {
+                    eprintln!(
+                        "warning: failed to remove partial source build output {}: {error}",
+                        path.display()
+                    );
+                }
+            }
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum StagedKind {
@@ -117,6 +155,8 @@ pub fn build_component(
 
     let build_tmp = cache_root.join("tmp").join(&component.id);
     fs::create_dir_all(&build_tmp)?;
+    let mut output_guard =
+        BuildOutputGuard::new(build_dir.clone(), staging_dir.clone());
     reset_dir(&build_dir)?;
     reset_dir(&staging_dir)?;
     for path in [&build_tmp, &build_dir, &staging_dir] {
@@ -301,6 +341,7 @@ pub fn build_component(
     let mut inventory = inventory_for(&component.id, commit, &staging_dir, prefix)?;
     inventory.build_fingerprint = fingerprint;
     write_inventory(&inventory_path, &inventory)?;
+    output_guard.disarm();
 
     Ok(BuildOutcome {
         component: component.id.clone(),
@@ -1237,6 +1278,14 @@ mod tests {
         .is_err());
         assert_eq!(fs::read_to_string(source.join("marker")).unwrap(), "source");
         let fingerprint = build_fingerprint(&component, SYSTEM_PREFIX, &[]);
+        let failed_build_dir = cache
+            .join("build/umbriel")
+            .join(format!("{}-{fingerprint}", "b".repeat(40)));
+        let failed_staging_dir = cache
+            .join("staging/umbriel")
+            .join(format!("{}-{fingerprint}", "b".repeat(40)));
+        assert!(!failed_build_dir.exists());
+        assert!(!failed_staging_dir.exists());
         assert!(!cache
             .join("staging/umbriel")
             .join(format!("{}-{fingerprint}", "b".repeat(40)))
