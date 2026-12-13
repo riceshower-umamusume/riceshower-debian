@@ -2398,18 +2398,14 @@ mod tests {
             available_kib: 16 * 1024 * 1024,
             available_inodes: 100_000,
         };
-        preflight_source_build_storage(
-            &home,
-            "luna-translator",
-            None,
-            10,
-            10_000,
-            false,
-            &runner,
-        )
-        .unwrap();
+        preflight_source_build_storage(&home, "luna-translator", None, 10, 10_000, false, &runner)
+            .unwrap();
         assert!(
-            !runner.calls.borrow().iter().any(|(program, _)| program == "sudo"),
+            !runner
+                .calls
+                .borrow()
+                .iter()
+                .any(|(program, _)| program == "sudo"),
             "Docker storage must be checked only after Docker is installed and prepared"
         );
         fs::remove_dir_all(home).unwrap();
