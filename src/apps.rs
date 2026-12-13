@@ -2677,10 +2677,15 @@ mod tests {
             let installer_args = calls
                 .iter()
                 .find(|(program, args)| {
-                    program == "bash" && args.iter().any(|arg| arg.ends_with("/install.sh"))
+                    program == "env"
+                        && args.iter().any(|arg| arg == "bash")
+                        && args.iter().any(|arg| arg.ends_with("/install.sh"))
                 })
                 .map(|(_, args)| args)
                 .unwrap();
+            assert!(installer_args.iter().any(|arg| arg.starts_with("TMPDIR=")));
+            assert!(installer_args.iter().any(|arg| arg.starts_with("TMP=")));
+            assert!(installer_args.iter().any(|arg| arg.starts_with("TEMP=")));
             assert!(installer_args.iter().any(|arg| arg == "--channel"));
             assert!(installer_args.iter().any(|arg| arg == "main"));
             assert!(installer_args.iter().any(|arg| arg == "--non-interactive"));
