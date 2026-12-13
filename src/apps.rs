@@ -1731,13 +1731,8 @@ fn install_source_at(
             if let Err(error) =
                 run_source_recipe(runner, &build_tmp, &script, "running source build recipe")
             {
-                let cleanup = run_source_cleanup(
-                    app,
-                    root_text,
-                    catalog_directory,
-                    &build_tmp,
-                    runner,
-                );
+                let cleanup =
+                    run_source_cleanup(app, root_text, catalog_directory, &build_tmp, runner);
                 return match cleanup {
                     Ok(()) => Err(error).context(
                         "source build failed; declared partial build artifacts were cleaned",
@@ -2262,7 +2257,10 @@ mod tests {
                     program == "env" && args.last().is_some_and(|value| value == "cleanup-step")
                 })
                 .unwrap();
-            let preflight_index = calls.iter().position(|(program, _)| program == "df").unwrap();
+            let preflight_index = calls
+                .iter()
+                .position(|(program, _)| program == "df")
+                .unwrap();
             let build_index = calls
                 .iter()
                 .position(|(program, args)| {
@@ -2331,16 +2329,10 @@ mod tests {
             available_kib: 1024 * 1024,
             available_inodes: 100_000,
         };
-        let error = preflight_source_build_storage(
-            &home,
-            "capacity-test",
-            None,
-            2,
-            10_000,
-            &runner,
-        )
-        .unwrap_err()
-        .to_string();
+        let error =
+            preflight_source_build_storage(&home, "capacity-test", None, 2, 10_000, &runner)
+                .unwrap_err()
+                .to_string();
         assert!(error.contains("at least 2048 MiB free"));
         runner.calls.borrow_mut().clear();
         let runner = SourceCacheRunner {

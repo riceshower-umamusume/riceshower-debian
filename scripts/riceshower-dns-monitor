@@ -50,6 +50,32 @@ write_state() {
     fi
 }
 
+upstreams_match() {
+    [ -f "$UPSTREAMS" ] || return 1
+    expected="$(case "$1:$2:$3" in
+        cloudflare:1:1)
+            printf 'server=%s#5353\nserver=%s#5353\n' "$PRIMARY" "$SECONDARY"
+            ;;
+        cloudflare:1:0)
+            printf 'server=%s#5353\n' "$PRIMARY"
+            ;;
+        quad9:1:1)
+            printf 'server=%s#5353\nserver=%s#5353\n' "$SECONDARY" "$PRIMARY"
+            ;;
+        quad9:0:1)
+            printf 'server=%s#5353\n' "$SECONDARY"
+            ;;
+        none:0:0)
+            :
+            ;;
+        *)
+            return 1
+            ;;
+    esac)" || return 1
+    actual="$(cat "$UPSTREAMS" 2>/dev/null)" || return 1
+    [ "$actual" = "$expected" ]
+}
+
 write_upstreams() {
     upstream_tmp="$(mktemp "$RUN_DIR/riceshower-dns-upstreams.XXXXXX")" || return 1
     if ! {
@@ -139,9 +165,14 @@ case "$dnsmasq_state" in
     *) dnsmasq_active=0 ;;
 esac
 
-if [ "$MODE" = "initialize" ] || [ "$selected" != "$old" ] || [ ! -f "$UPSTREAMS" ] || [ "$dnsmasq_active" -eq 0 ]; then
+upstreams_current=0
+if upstreams_match "$selected" "$primary_ok" "$secondary_ok"; then
+    upstreams_current=1
+fi
+
+if [ "$MODE" = "initialize" ] || [ "$selected" != "$old" ] || [ "$upstreams_current" -eq 0 ] || [ "$dnsmasq_active" -eq 0 ]; then
     write_upstreams "$selected" "$primary_ok" "$secondary_ok"
-    if [ "$MODE" != "initialize" ] && { [ "$old" != "$selected" ] || [ "$dnsmasq_active" -eq 0 ]; }; then
+    if [ "$MODE" != "initialize" ] && { [ "$old" != "$selected" ] || [ "$upstreams_current" -eq 0 ] || [ "$dnsmasq_active" -eq 0 ]; }; then
         systemctl restart --no-block riceshower-dnsmasq.service
         resolvectl flush-caches || true
     fi

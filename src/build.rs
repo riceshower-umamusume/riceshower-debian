@@ -388,8 +388,7 @@ fn preflight_build_storage(path: &Path) -> Result<()> {
             String::from_utf8_lossy(&inodes.stderr).trim()
         );
     }
-    let available_inodes =
-        parse_df_available_inodes(&String::from_utf8_lossy(&inodes.stdout))?;
+    let available_inodes = parse_df_available_inodes(&String::from_utf8_lossy(&inodes.stdout))?;
     validate_build_capacity(path, available_kib, available_inodes)
 }
 fn build_fingerprint(
@@ -1081,8 +1080,10 @@ mod tests {
         .is_err());
         assert!(parse_df_available("Filesystem Available\n/dev/test unknown\n", "space").is_err());
         assert_eq!(
-            parse_df_available_inodes("Filesystem Inodes IUsed IFree IUse% Mounted on\n/dev/test 1 1 - - /home\n")
-                .unwrap(),
+            parse_df_available_inodes(
+                "Filesystem Inodes IUsed IFree IUse% Mounted on\n/dev/test 1 1 - - /home\n"
+            )
+            .unwrap(),
             None
         );
         assert!(parse_df_available_inodes("Filesystem Inodes\n/dev/test invalid\n").is_err());
