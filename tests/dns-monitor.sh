@@ -161,7 +161,7 @@ run_monitor
 assert_eq quad9 "$(state_upstream)" "first recovery probe stays on Quad9"
 assert_eq 1 "$(state_successes)" "first recovery probe increments counter"
 assert_eq 2 "$(grep -c '^server=' "$RUN/riceshower-dnsmasq-upstreams.conf")" "recovered primary is retained as immediate fallback while Quad9 remains preferred"
-grep -q '^restart --no-block riceshower-dnsmasq.service
+grep -Fq 'restart --no-block riceshower-dnsmasq.service' "$SYSTEMCTL_LOG"
 run_monitor
 assert_eq quad9 "$(state_upstream)" "second recovery probe stays on Quad9"
 assert_eq 2 "$(state_successes)" "second recovery probe increments counter"
