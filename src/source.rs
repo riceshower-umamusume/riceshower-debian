@@ -232,7 +232,7 @@ fn fetch_snapshot(
             Ok(()) => Err(error).context("partial source checkout was removed"),
             Err(cleanup_error) if cleanup_error.kind() == std::io::ErrorKind::NotFound => {
                 Err(error)
-            },
+            }
             Err(cleanup_error) => Err(error).context(format!(
                 "partial source checkout could not be removed: {cleanup_error}"
             )),
@@ -534,13 +534,11 @@ mod tests {
         )
         .unwrap_err();
         assert!(format!("{error:#}").contains("at least 2 GiB free"));
-        assert!(
-            !low_space
-                .calls
-                .borrow()
-                .iter()
-                .any(|program| program == "git")
-        );
+        assert!(!low_space
+            .calls
+            .borrow()
+            .iter()
+            .any(|program| program == "git"));
 
         let low_inodes = CapacityProbeRunner {
             available_kib: 8 * 1024 * 1024,
@@ -557,13 +555,11 @@ mod tests {
         )
         .unwrap_err();
         assert!(format!("{error:#}").contains("at least 10000 free inodes"));
-        assert!(
-            !low_inodes
-                .calls
-                .borrow()
-                .iter()
-                .any(|program| program == "git")
-        );
+        assert!(!low_inodes
+            .calls
+            .borrow()
+            .iter()
+            .any(|program| program == "git"));
     }
 
     use crate::process::SystemRunner;
