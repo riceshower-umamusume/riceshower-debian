@@ -155,8 +155,7 @@ pub fn build_component(
 
     let build_tmp = cache_root.join("tmp").join(&component.id);
     fs::create_dir_all(&build_tmp)?;
-    let mut output_guard =
-        BuildOutputGuard::new(build_dir.clone(), staging_dir.clone());
+    let mut output_guard = BuildOutputGuard::new(build_dir.clone(), staging_dir.clone());
     reset_dir(&build_dir)?;
     reset_dir(&staging_dir)?;
     for path in [&build_tmp, &build_dir, &staging_dir] {
