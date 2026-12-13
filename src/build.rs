@@ -117,15 +117,30 @@ pub fn build_component(
 
     let build_tmp = cache_root.join("tmp").join(&component.id);
     fs::create_dir_all(&build_tmp)?;
-    preflight_build_storage(&build_tmp)?;
-    let mut build_environment = normalized_build_environment(env);
-    set_environment_default(&mut build_environment, "TMPDIR", &path_string(&build_tmp)?);
-    set_environment_default(&mut build_environment, "CARGO_BUILD_JOBS", "2");
-    set_environment_default(&mut build_environment, "CMAKE_BUILD_PARALLEL_LEVEL", "2");
-    set_environment_default(&mut build_environment, "MAKEFLAGS", "-j2");
-
     reset_dir(&build_dir)?;
     reset_dir(&staging_dir)?;
+    for path in [&build_tmp, &build_dir, &staging_dir] {
+        preflight_build_storage(path)?;
+    }
+    if let Some(cargo_home) = std::env::var_os("CARGO_HOME").map(PathBuf::from) {
+        if cargo_home.exists() {
+            preflight_build_storage(&cargo_home)?;
+        }
+    } else {
+        let cargo_home = PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?)
+            .join(".cargo");
+        if cargo_home.exists() {
+            preflight_build_storage(&cargo_home)?;
+        }
+    }
+    let mut build_environment = normalized_build_environment(env);
+    let temporary = path_string(&build_tmp)?;
+    set_environment_value(&mut build_environment, "TMPDIR", &temporary);
+    set_environment_value(&mut build_environment, "TMP", &temporary);
+    set_environment_value(&mut build_environment, "TEMP", &temporary);
+    set_environment_value(&mut build_environment, "CARGO_BUILD_JOBS", "2");
+    set_environment_value(&mut build_environment, "CMAKE_BUILD_PARALLEL_LEVEL", "2");
+    set_environment_value(&mut build_environment, "MAKEFLAGS", "-j2");
 
     if component.build_system == "cargo" {
         let prefix_dir = staging_dir.join(prefix.trim_start_matches('/'));
@@ -228,6 +243,8 @@ pub fn build_component(
                 "test".to_string(),
                 "-C".to_string(),
                 path_string(&build_dir)?,
+                "--num-processes".to_string(),
+                "2".to_string(),
                 "--print-errorlogs".to_string(),
             ];
             run_meson(runner, &tests, "meson test", &build_environment)?;
@@ -296,6 +313,40 @@ pub fn build_component(
     })
 }
 
+fn parse_df_available(output: &str, description: &str) -> Result<u64> {
+    output
+        .lines()
+        .last()
+        .and_then(|line| line.split_whitespace().nth(3))
+        .and_then(|value| value.parse::<u64>().ok())
+        .with_context(|| format!("could not parse {description} from df output"))
+}
+
+fn validate_build_capacity(
+    path: &Path,
+    available_kib: u64,
+    available_inodes: Option<u64>,
+) -> Result<()> {
+    const MINIMUM_KIB: u64 = 2 * 1024 * 1024;
+    const MINIMUM_INODES: u64 = 10_000;
+    if available_kib < MINIMUM_KIB {
+        bail!(
+            "source build requires at least 2 GiB free; found {} MiB on {}",
+            available_kib / 1024,
+            path.display()
+        );
+    }
+    if let Some(available) = available_inodes {
+        if available < MINIMUM_INODES {
+            bail!(
+                "source build requires at least 10000 free inodes; found {available} on {}",
+                path.display()
+            );
+        }
+    }
+    Ok(())
+}
+
 fn preflight_build_storage(path: &Path) -> Result<()> {
     let path_text = path_string(path)?;
     let disk = Command::new("df")
@@ -308,19 +359,10 @@ fn preflight_build_storage(path: &Path) -> Result<()> {
             String::from_utf8_lossy(&disk.stderr).trim()
         );
     }
-    let available_kib = String::from_utf8_lossy(&disk.stdout)
-        .lines()
-        .last()
-        .and_then(|line| line.split_whitespace().nth(3))
-        .and_then(|value| value.parse::<u64>().ok())
-        .context("could not parse source build free space")?;
-    if available_kib < 2 * 1024 * 1024 {
-        bail!(
-            "source build requires at least 2 GiB free; found {} MiB on {}",
-            available_kib / 1024,
-            path.display()
-        );
-    }
+    let available_kib = parse_df_available(
+        &String::from_utf8_lossy(&disk.stdout),
+        "available disk space",
+    )?;
     let inodes = Command::new("df")
         .args(["-Pi", &path_text])
         .output()
@@ -331,21 +373,12 @@ fn preflight_build_storage(path: &Path) -> Result<()> {
             String::from_utf8_lossy(&inodes.stderr).trim()
         );
     }
-    if let Some(available) = String::from_utf8_lossy(&inodes.stdout)
-        .lines()
-        .last()
-        .and_then(|line| line.split_whitespace().nth(3))
-        .filter(|value| *value != "-")
-        .and_then(|value| value.parse::<u64>().ok())
-    {
-        if available < 10_000 {
-            bail!(
-                "source build requires at least 10000 free inodes; found {available} on {}",
-                path.display()
-            );
-        }
-    }
-    Ok(())
+    let available_inodes = parse_df_available(
+        &String::from_utf8_lossy(&inodes.stdout),
+        "available inodes",
+    )
+    .ok();
+    validate_build_capacity(path, available_kib, available_inodes)
 }
 
 fn build_fingerprint(
@@ -609,6 +642,14 @@ fn append_environment_flag(environment: &mut Vec<(String, String)>, key: &str, f
 
 fn set_environment_default(environment: &mut Vec<(String, String)>, key: &str, value: &str) {
     if !environment.iter().any(|(name, _)| name == key) {
+        environment.push((key.to_string(), value.to_string()));
+    }
+}
+
+fn set_environment_value(environment: &mut Vec<(String, String)>, key: &str, value: &str) {
+    if let Some((_, current)) = environment.iter_mut().find(|(name, _)| name == key) {
+        *current = value.to_string();
+    } else {
         environment.push((key.to_string(), value.to_string()));
     }
 }
@@ -1000,6 +1041,37 @@ mod tests {
     fn repository() -> crate::manifest::Manifest {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("manifest");
         crate::manifest::load(&root).unwrap()
+    }
+
+    #[test]
+    fn parses_df_capacity_and_rejects_low_space_or_inode_counts() {
+        let disk = "Filesystem 1024-blocks Used Available Capacity Mounted on\\n/dev/test 10000000 1 2097152 1% /home\\n";
+        let inodes = "Filesystem Inodes IUsed IFree IUse% Mounted on\\n/dev/test 1000000 1 10000 1% /home\\n";
+        let available_kib = parse_df_available(disk, "available disk space").unwrap();
+        let available_inodes = parse_df_available(inodes, "available inodes").unwrap();
+        assert!(validate_build_capacity(Path::new("/home/build"), available_kib, Some(available_inodes)).is_ok());
+        assert!(validate_build_capacity(Path::new("/home/build"), available_kib - 1, Some(available_inodes)).is_err());
+        assert!(validate_build_capacity(Path::new("/home/build"), available_kib, Some(available_inodes - 1)).is_err());
+        assert!(parse_df_available("Filesystem Available\\n/dev/test unknown\\n", "space").is_err());
+    }
+
+    #[test]
+    fn build_environment_overrides_unbounded_user_parallelism_and_tmp_paths() {
+        let mut environment = vec![
+            ("TMPDIR".to_string(), "/tmp".to_string()),
+            ("CARGO_BUILD_JOBS".to_string(), "32".to_string()),
+            ("CMAKE_BUILD_PARALLEL_LEVEL".to_string(), "32".to_string()),
+            ("MAKEFLAGS".to_string(), "-j32".to_string()),
+        ];
+        set_environment_value(&mut environment, "TMPDIR", "/home/test/tmp");
+        set_environment_value(&mut environment, "CARGO_BUILD_JOBS", "2");
+        set_environment_value(&mut environment, "CMAKE_BUILD_PARALLEL_LEVEL", "2");
+        set_environment_value(&mut environment, "MAKEFLAGS", "-j2");
+        let value = |key: &str| environment.iter().find(|(name, _)| name == key).unwrap().1.as_str();
+        assert_eq!(value("TMPDIR"), "/home/test/tmp");
+        assert_eq!(value("CARGO_BUILD_JOBS"), "2");
+        assert_eq!(value("CMAKE_BUILD_PARALLEL_LEVEL"), "2");
+        assert_eq!(value("MAKEFLAGS"), "-j2");
     }
 
     #[test]
