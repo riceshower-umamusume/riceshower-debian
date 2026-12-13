@@ -1349,6 +1349,47 @@ fn install_source(
     install_source_at(app, dry_run, runner, &home, catalog_directory)
 }
 
+fn preflight_source_build_storage(home: &Path, app_id: &str, runner: &dyn Runner) -> Result<String> {
+    validate_id(app_id)?;
+    let directory = home.join(".cache/noctalia-setup/tmp").join(app_id);
+    fs::create_dir_all(&directory)?;
+    let path = directory.to_str().context("invalid source build temporary path")?;
+    let disk = run(runner, "df", &["-Pk", path], "checking source build disk capacity")?;
+    let available_kib = disk
+        .lines()
+        .last()
+        .and_then(|line| line.split_whitespace().nth(3))
+        .and_then(|value| value.parse::<u64>().ok())
+        .context("could not parse available source build disk space")?;
+    const MINIMUM_KIB: u64 = 2 * 1024 * 1024;
+    if available_kib < MINIMUM_KIB {
+        bail!(
+            "source build '{}' requires at least 2 GiB free; found {} MiB on the filesystem containing {}",
+            app_id,
+            available_kib / 1024,
+            path
+        );
+    }
+    let inodes = run(runner, "df", &["-Pi", path], "checking source build inode capacity")?;
+    if let Some(available) = inodes
+        .lines()
+        .last()
+        .and_then(|line| line.split_whitespace().nth(3))
+        .filter(|value| *value != "-")
+        .and_then(|value| value.parse::<u64>().ok())
+    {
+        if available < 10_000 {
+            bail!(
+                "source build '{}' requires at least 10000 free inodes; found {} on the filesystem containing {}",
+                app_id,
+                available,
+                path
+            );
+        }
+    }
+    Ok(path.to_string())
+}
+
 fn install_source_at(
     app: &AppManifest,
     dry_run: bool,
@@ -1490,6 +1531,7 @@ fn install_source_at(
         )?;
     }
 
+    let build_tmp = preflight_source_build_storage(home, &app.id, runner)?;
     let fingerprint = source_build_fingerprint(app, url, commit);
     let marker = root.with_file_name(format!("{}.build-fingerprint", app.id));
     let cached = fs::read_to_string(&marker)
@@ -1507,8 +1549,8 @@ fn install_source_at(
             );
             run(
                 runner,
-                "sh",
-                &["-eu", "-c", &script],
+                "env",
+                &[&format!("TMPDIR={build_tmp}"), "sh", "-eu", "-c", &script],
                 "running source build recipe",
             )?;
         }
