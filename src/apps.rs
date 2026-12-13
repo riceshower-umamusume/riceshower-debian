@@ -1693,11 +1693,8 @@ fn install_source_at(
         let nonce = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)?
             .as_nanos();
-        let staged_root = root.with_file_name(format!(
-            ".{}-clone-{}-{nonce}",
-            app.id,
-            std::process::id()
-        ));
+        let staged_root =
+            root.with_file_name(format!(".{}-clone-{}-{nonce}", app.id, std::process::id()));
         let staged_text = staged_root
             .to_str()
             .context("invalid staged source clone path")?;
