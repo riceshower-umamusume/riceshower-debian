@@ -888,12 +888,13 @@ fn install_upstream_installer(
         return Ok("upstream-main-source".into());
     }
 
+    let home = PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?);
+    let build_tmp = preflight_source_build_storage(&home, &app.id, runner)?;
     let nonce = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)?
         .as_nanos();
-    let temp_dir = std::env::temp_dir().join(format!(
-        "riceshower-{}-{}-{nonce}",
-        app.id,
+    let temp_dir = PathBuf::from(&build_tmp).join(format!(
+        "upstream-installer-{}-{nonce}",
         std::process::id()
     ));
     fs::create_dir(&temp_dir)?;
@@ -918,10 +919,17 @@ fn install_upstream_installer(
         )?;
         let mut args = vec![script_path];
         args.extend(app.installer_args.iter().map(String::as_str));
+        let shell = upstream_installer_shell(app);
+        let mut command = vec![
+            format!("TMPDIR={build_tmp}"),
+            shell.to_string(),
+        ];
+        command.extend(args);
+        let command_args = command.iter().map(String::as_str).collect::<Vec<_>>();
         run(
             runner,
-            upstream_installer_shell(app),
-            &args,
+            "env",
+            &command_args,
             "running reviewed upstream installer",
         )?;
         if app.id == "oh-my-pi" {
