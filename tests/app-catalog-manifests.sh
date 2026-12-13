@@ -36,9 +36,9 @@ missing = required_apps - seen
 assert not missing, f"missing requested applications: {sorted(missing)}"
 
 gh_cli = tomllib.loads((directory / "gh-cli.toml").read_text(encoding="utf-8"))
-gh_prepare = "\\n".join(gh_cli.get("prepare_command", []))
-gh_build = "\\n".join(gh_cli.get("build_command", []))
-assert "$HOME/.cache/noctalia-setup/tmp/gh-cli" in gh_prepare, "gh-cli must keep temporary build files off a small default /tmp filesystem"
+gh_prepare = "\n".join(gh_cli.get("prepare_command", []))
+gh_build = "\n".join(gh_cli.get("build_command", []))
+assert 'build_tmp="$build_root/tmp/gh-cli"' in gh_prepare, "gh-cli must keep temporary build files off a small default /tmp filesystem"
 assert "at least 6 GiB free" in gh_prepare and "available_inodes" in gh_prepare, "gh-cli must preflight disk space and inode capacity"
 assert all(path in gh_build for path in [
     "$HOME/.cache/noctalia-setup/tmp/gh-cli",
