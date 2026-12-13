@@ -5,6 +5,7 @@ ROOT="$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)"
 INSTALL_SOURCE="$ROOT/src/commands/install.rs"
 CONFIG_SOURCE="$ROOT/src/commands/config.rs"
 DNS_SOURCE="$ROOT/src/dns.rs"
+ZAPRET_SOURCE="$ROOT/src/zapret.rs"
 WIZARD_SOURCE="$ROOT/src/commands/wizard.rs"
 
 grep -Fq 'super::config::config_for_install(dotfiles_dir, false)?;' "$INSTALL_SOURCE" || {
@@ -72,6 +73,18 @@ grep -Fq 'install_network_packages(distro, cloudflare_dns, zapret2, &sudo)?;' "$
     echo "FAIL: network dependencies must be installed in the final network stage" >&2
     exit 1
 }
+
+if ! grep -Fq '!newly_installed' "$INSTALL_SOURCE" ||
+    ! grep -Fq 'package == "dnscrypt-proxy"' "$INSTALL_SOURCE"; then
+    echo "FAIL: package-default DNSCrypt units installed by this run must not be treated as pre-existing" >&2
+    exit 1
+fi
+
+if ! grep -Fq 'write_firewall_exclusions(runner)?;' "$ZAPRET_SOURCE" ||
+    ! grep -Fq 'add_firewall_exclusions(runner, nft_table)?;' "$ZAPRET_SOURCE"; then
+    echo "FAIL: Zapret2 must exclude DoH IPs from NFQUEUE at the firewall level, not only per desync profile" >&2
+    exit 1
+fi
 
 dns_config_line=$(grep -n 'crate::dns::configure_cloudflare(' "$INSTALL_SOURCE" | tail -n 1 | cut -d: -f1)
 zapret_install_line=$(grep -n 'crate::zapret::install(&sudo, dry_run)?;' "$INSTALL_SOURCE" | cut -d: -f1)

@@ -10,6 +10,8 @@ const ROOT: &str = "/opt/riceshower-zapret2";
 const CURRENT: &str = "/opt/riceshower-zapret2/current";
 const CONFIG: &str = "/etc/zapret2/config";
 const DOH_EXCLUDE: &str = "/etc/zapret2/riceshower-doh-exclude.txt";
+const IPSET_EXCLUDE: &str = "/etc/zapret2/ipset/zapret-ip-exclude.txt";
+const DOH_IPS: [&str; 2] = ["1.0.0.1", "9.9.9.10"];
 const UNIT: &str = "/etc/systemd/system/riceshower-zapret2.service";
 const MARKER: &str = "# Managed by riceshower-debian: zapret2";
 
@@ -71,6 +73,13 @@ fn assignment_value<'a>(config: &'a str, key: &str) -> Option<&'a str> {
     })
 }
 
+fn has_supported_network_settings(config: &str) -> bool {
+    matches!(
+        assignment_value(config, "NFQWS2_ENABLE"),
+        Some("0") | Some("1")
+    ) && assignment_is_enabled(config, "FWTYPE", "nftables")
+}
+
 fn exists(runner: &dyn Runner, path: &str) -> Result<bool> {
     let file = runner.run("test", &["-e", path])?;
     let link = runner.run("test", &["-L", path])?;
@@ -125,6 +134,10 @@ fn write_managed_file(runner: &dyn Runner, path: &str, content: &str) -> Result<
         }
         bail!("{path} already exists and is not managed by RiceShower; refusing to replace it");
     }
+    write_file(runner, path, content)
+}
+
+fn write_file(runner: &dyn Runner, path: &str, content: &str) -> Result<()> {
     let parent = Path::new(path)
         .parent()
         .context("managed zapret2 path has no parent")?
@@ -149,6 +162,54 @@ fn write_managed_file(runner: &dyn Runner, path: &str, content: &str) -> Result<
     let output = runner.run("mv", &[temporary.as_str(), path])?;
     if !output.success {
         bail!("installing {path} failed: {}", output.stderr.trim());
+    }
+    Ok(())
+}
+
+fn merge_doh_exclusions(content: &str) -> String {
+    let mut merged = content.to_string();
+    if !merged.is_empty() && !merged.ends_with('\n') {
+        merged.push('\n');
+    }
+    for ip in DOH_IPS {
+        if !merged.lines().any(|line| line.trim() == ip) {
+            merged.push_str(ip);
+            merged.push('\n');
+        }
+    }
+    merged
+}
+
+fn write_firewall_exclusions(runner: &dyn Runner) -> Result<()> {
+    let current = match fs::read_to_string(IPSET_EXCLUDE) {
+        Ok(content) => content,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(error) => return Err(error).with_context(|| format!("reading {IPSET_EXCLUDE}")),
+    };
+    let merged = merge_doh_exclusions(&current);
+    if merged == current {
+        return Ok(());
+    }
+    write_file(runner, IPSET_EXCLUDE, &merged)
+}
+
+fn add_firewall_exclusions(runner: &dyn Runner, table: &str) -> Result<()> {
+    let set = runner.run("nft", &["list", "set", "inet", table, "nozapret"])?;
+    if !set.success {
+        bail!(
+            "Zapret2 is enabled but nftables set inet {table} nozapret is missing; DoH would not bypass NFQUEUE"
+        );
+    }
+    let elements = format!("{{ {} }}", DOH_IPS.join(", "));
+    let output = runner.run(
+        "nft",
+        &["add", "element", "inet", table, "nozapret", &elements],
+    )?;
+    if !output.success {
+        bail!(
+            "Zapret2 is enabled but the DoH exclusion could not be added to nftables set inet {table} nozapret: {}",
+            output.stderr.trim()
+        );
     }
     Ok(())
 }
@@ -380,11 +441,10 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
             if !existing.contains(MARKER) {
                 bail!("{CONFIG} already exists and is not managed by RiceShower; preserving it");
             }
-            if !assignment_is_enabled(existing, "NFQWS2_ENABLE", "0")
-                || !assignment_is_enabled(existing, "FWTYPE", "nftables")
-                || !existing.contains("riceshower-doh-exclude.txt")
-            {
-                bail!("{CONFIG} must enable NFQWS2 with nftables and exclude the DoH upstream list; preserving it");
+            if !has_supported_network_settings(existing) {
+                bail!(
+                    "{CONFIG} must set NFQWS2_ENABLE to 0 or 1 with FWTYPE=nftables; preserving it"
+                );
             }
         }
 
@@ -426,7 +486,7 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
             }
         }
 
-        for path in [CONFIG, DOH_EXCLUDE, UNIT, CURRENT] {
+        for path in [CONFIG, DOH_EXCLUDE, UNIT, CURRENT, IPSET_EXCLUDE] {
             snapshots.push((path.to_string(), snapshot_path(runner, path)?));
         }
 
@@ -439,6 +499,7 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
         if existing_unit.is_none() {
             write_managed_file(runner, UNIT, unit_content())?;
         }
+        write_firewall_exclusions(runner)?;
 
         let active_config =
             fs::read_to_string(CONFIG).with_context(|| format!("reading {CONFIG}"))?;
@@ -501,6 +562,7 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
             if !output.success {
                 bail!("Zapret2 is enabled but nftables table inet {nft_table} is missing");
             }
+            add_firewall_exclusions(runner, nft_table)?;
         } else {
             if was_active_before {
                 let output = runner.run(
@@ -721,6 +783,42 @@ mod tests {
             "#NFQWS2_ENABLE=1\n",
             "NFQWS2_ENABLE",
             "1"
+        ));
+    }
+
+    #[test]
+    fn merges_doh_ips_into_existing_firewall_exclusions_once() {
+        assert_eq!(
+            merge_doh_exclusions(""),
+            "1.0.0.1\n9.9.9.10\n",
+            "missing exclusion file must get both DoH IPs"
+        );
+        assert_eq!(
+            merge_doh_exclusions("203.0.113.7"),
+            "203.0.113.7\n1.0.0.1\n9.9.9.10\n",
+            "existing user exclusions must be preserved and terminated"
+        );
+        assert_eq!(
+            merge_doh_exclusions("1.0.0.1\n9.9.9.10\n"),
+            "1.0.0.1\n9.9.9.10\n",
+            "an already excluded DoH IP pair must not be duplicated"
+        );
+    }
+
+    #[test]
+    fn accepts_both_disabled_and_enabled_managed_zapret_configs() {
+        for enabled in ["0", "1"] {
+            let config = format!("{MARKER}\nNFQWS2_ENABLE={enabled}\nFWTYPE=nftables\n");
+            assert!(
+                has_supported_network_settings(&config),
+                "NFQWS2_ENABLE={enabled} must be accepted so installs can repair or tune an existing setup"
+            );
+        }
+        assert!(!has_supported_network_settings(
+            "NFQWS2_ENABLE=1\nFWTYPE=iptables\n"
+        ));
+        assert!(!has_supported_network_settings(
+            "NFQWS2_ENABLE=maybe\nFWTYPE=nftables\n"
         ));
     }
 }

@@ -118,16 +118,16 @@ fn install_network_packages(
     cloudflare_dns: bool,
     zapret2: bool,
     sudo: &SudoRunner<SystemRunner>,
-) -> Result<()> {
+) -> Result<Vec<String>> {
     let packages = network_packages(cloudflare_dns, zapret2);
     if packages.is_empty() {
-        return Ok(());
+        return Ok(Vec::new());
     }
     println!("final stage: installing DNS and Zapret dependencies...");
     let newly_installed = deploy::install_packages(distro, &packages, sudo)?;
     let writer = deploy::SudoWriter { runner: sudo };
     deploy::record_new_packages(&state::state_path(), &newly_installed, &distro.id, &writer)?;
-    Ok(())
+    Ok(newly_installed)
 }
 
 fn verify_dns_after_zapret(sudo: &SudoRunner<SystemRunner>) -> Result<()> {
@@ -172,6 +172,7 @@ pub(super) fn finish_network_features(
     }
     println!("final stage: installing and configuring DNS and DPI-bypass features...");
     let sudo = SudoRunner::new(SystemRunner);
+    let mut newly_installed = Vec::new();
     if dry_run {
         let packages = network_packages(cloudflare_dns, zapret2);
         println!(
@@ -179,10 +180,13 @@ pub(super) fn finish_network_features(
             packages.join(", ")
         );
     } else {
-        install_network_packages(distro, cloudflare_dns, zapret2, &sudo)?;
+        newly_installed = install_network_packages(distro, cloudflare_dns, zapret2, &sudo)?;
     }
     if cloudflare_dns {
-        let preserve_default_dnscrypt = crate::dns::default_dnscrypt_was_configured(&sudo);
+        let preserve_default_dnscrypt = !newly_installed
+            .iter()
+            .any(|package| package == "dnscrypt-proxy")
+            && crate::dns::default_dnscrypt_was_configured(&sudo);
         let default_proxy_config_preexisting = crate::dns::default_proxy_config_existed(&sudo);
         let resolv_backup = if dry_run {
             None
