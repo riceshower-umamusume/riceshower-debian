@@ -1389,6 +1389,21 @@ fn install_source(
     install_source_at(app, dry_run, runner, &home, catalog_directory)
 }
 
+fn parse_source_available_inodes(output: &str) -> Result<Option<u64>> {
+    let value = output
+        .lines()
+        .last()
+        .and_then(|line| line.split_whitespace().nth(3))
+        .context("could not parse free inode count from df output")?;
+    if value == "-" {
+        return Ok(None);
+    }
+    value
+        .parse::<u64>()
+        .map(Some)
+        .context("could not parse free inode count from df output")
+}
+
 fn check_source_storage_path(
     path: &Path,
     app_id: &str,
@@ -1424,13 +1439,7 @@ fn check_source_storage_path(
         &["-Pi", path_text],
         "checking source build inode capacity",
     )?;
-    if let Some(available) = inodes
-        .lines()
-        .last()
-        .and_then(|line| line.split_whitespace().nth(3))
-        .filter(|value| *value != "-")
-        .and_then(|value| value.parse::<u64>().ok())
-    {
+    if let Some(available) = parse_source_available_inodes(&inodes)? {
         if available < minimum_inodes {
             bail!(
                 "source build '{}' requires at least {} free inodes; found {} on {}",
@@ -1482,6 +1491,8 @@ fn preflight_source_build_storage(
         home.join(".bun"),
         home.join(".npm"),
         home.join(".cache/uv"),
+        home.join(".local/share/uv"),
+        home.join(".cache/ccache"),
         home.join(".cache/pnpm"),
         home.join(".cache/yarn"),
         home.join(".cache/go-build"),
@@ -1499,10 +1510,11 @@ fn preflight_source_build_storage(
             "checking Docker image build storage",
         )?;
         let docker_root = docker_root.trim();
-        if docker_root.is_empty() || !Path::new(docker_root).is_absolute() {
+        let docker_path = Path::new(docker_root);
+        if docker_root.is_empty() || !docker_path.is_absolute() || !docker_path.is_dir() {
             bail!("Docker returned an invalid DockerRootDir while checking Luna Translator build storage");
         }
-        paths.push(PathBuf::from(docker_root));
+        paths.push(docker_path.to_path_buf());
     }
     let mut seen = BTreeSet::new();
     for path in paths {
@@ -2382,6 +2394,25 @@ mod tests {
                 .to_string();
         assert!(error.contains("at least 10000 free inodes"));
         fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
+    fn source_inode_parser_accepts_unsupported_marker_and_rejects_malformed_output() {
+        assert_eq!(
+            parse_source_available_inodes(
+                "Filesystem Inodes IUsed IFree IUse% Mounted on\n/dev/test 1 1 - - /home\n"
+            )
+            .unwrap(),
+            None
+        );
+        assert_eq!(
+            parse_source_available_inodes(
+                "Filesystem Inodes IUsed IFree IUse% Mounted on\n/dev/test 1 1 12000 1% /home\n"
+            )
+            .unwrap(),
+            Some(12_000)
+        );
+        assert!(parse_source_available_inodes("Filesystem Inodes\n/dev/test invalid\n").is_err());
     }
 
     #[test]
