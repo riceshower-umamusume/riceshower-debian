@@ -1580,7 +1580,7 @@ fn install_source_at(
             run(
                 runner,
                 "env",
-                &[&format!("TMPDIR={build_tmp}"), "sh", "-eu", "-c", &script],
+                &[&format!("TMPDIR={build_tmp}"), "CARGO_BUILD_JOBS=2", "CMAKE_BUILD_PARALLEL_LEVEL=2", "MAKEFLAGS=-j2", "sh", "-eu", "-c", &script],
                 "running source build recipe",
             )?;
         }
@@ -1603,7 +1603,7 @@ fn install_source_at(
         run(
             runner,
             "env",
-            &[&format!("TMPDIR={build_tmp}"), "sh", "-eu", "-c", &script],
+            &[&format!("TMPDIR={build_tmp}"), "CARGO_BUILD_JOBS=2", "CMAKE_BUILD_PARALLEL_LEVEL=2", "MAKEFLAGS=-j2", "sh", "-eu", "-c", &script],
             "running source install recipe",
         )?;
     }
