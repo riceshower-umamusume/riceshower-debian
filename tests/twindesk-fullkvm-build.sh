@@ -4,11 +4,11 @@ set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SCRIPT="$ROOT/scripts/install-twindesk-fullkvm.sh"
 
-grep -Fq 'BUILD_TMP="$HOME/.cache/noctalia-setup/tmp/twindesk-fullkvm"' "$SCRIPT" || {
+grep -Fq "BUILD_TMP=\"\$HOME/.cache/noctalia-setup/tmp/twindesk-fullkvm\"" "$SCRIPT" || {
   echo "FAIL: TwinDesk build temporary files must use the RiceShower-managed cache" >&2
   exit 1
 }
-grep -Fq 'check_build_storage "$BUILD_TMP" 6' "$SCRIPT" || {
+grep -Fq "check_build_storage \"\$BUILD_TMP\" 6" "$SCRIPT" || {
   echo "FAIL: TwinDesk build must preflight at least 6 GiB and inode capacity" >&2
   exit 1
 }

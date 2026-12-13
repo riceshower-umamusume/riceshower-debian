@@ -940,7 +940,7 @@ fn install_upstream_installer(
             format!("TEMP={build_tmp}"),
             shell.to_string(),
         ];
-        command.extend(args);
+        command.extend(args.into_iter().map(str::to_string));
         let command_args = command.iter().map(String::as_str).collect::<Vec<_>>();
         run(
             runner,
@@ -2848,6 +2848,10 @@ mod tests {
             git_commit: None,
             prepare_command: Vec::new(),
             build_command: Vec::new(),
+            cleanup_command: Vec::new(),
+            install_requires_build: false,
+            min_build_space_gib: None,
+            min_build_inodes: None,
             install_command: Vec::new(),
             post_install_command: Vec::new(),
             cargo_package: None,
