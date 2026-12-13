@@ -68,7 +68,7 @@ trap cleanup EXIT HUP INT TERM
 printf 'Bootstrapping the official stable Rust toolchain (minimum 1.88)...\n' >&2
 curl --fail --location --silent --show-error --proto '=https' --tlsv1.2 \
     --output "$temporary_directory/rustup-init.sh" https://sh.rustup.rs
-sh "$temporary_directory/rustup-init.sh" -y --profile minimal --default-toolchain stable
+sh "$temporary_directory/rustup-init.sh" -y --profile minimal --default-toolchain stable >&2
 
 candidate_cargo="$CARGO_HOME/bin/cargo"
 candidate_rustc="$CARGO_HOME/bin/rustc"

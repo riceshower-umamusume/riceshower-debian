@@ -46,6 +46,7 @@ case " $* " in
     *" --default-toolchain stable "*) ;;
     *) exit 4 ;;
 esac
+printf 'Rust is installed now. Great!\nTo get started you may need to restart your current shell.\n'
 mkdir -p "$CARGO_HOME/bin"
 cat > "$CARGO_HOME/bin/cargo" <<'TOOL'
 #!/bin/sh
