@@ -1349,7 +1349,11 @@ fn install_source(
     install_source_at(app, dry_run, runner, &home, catalog_directory)
 }
 
-fn preflight_source_build_storage(home: &Path, app_id: &str, runner: &dyn Runner) -> Result<String> {
+fn preflight_source_build_storage(
+    home: &Path,
+    app_id: &str,
+    runner: &dyn Runner,
+) -> Result<String> {
     validate_id(app_id)?;
     let directory = home.join(".cache/noctalia-setup/tmp").join(app_id);
     fs::create_dir_all(&directory)?;
@@ -1992,9 +1996,9 @@ mod tests {
             } else if program == "git" && args.contains(&"rev-parse") {
                 self.commit.clone()
             } else if program == "df" && args.first() == Some(&"-Pk") {
-                format!("Filesystem 1024-blocks Used Available Capacity Mounted on\\n/dev/test 10000000 1 {} 1% /home\\n", self.available_kib)
+                format!("Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/test 10000000 1 {} 1% /home\n", self.available_kib)
             } else if program == "df" && args.first() == Some(&"-Pi") {
-                format!("Filesystem Inodes IUsed IFree IUse% Mounted on\\n/dev/test 1000000 1 {} 1% /home\\n", self.available_inodes)
+                format!("Filesystem Inodes IUsed IFree IUse% Mounted on\n/dev/test 1000000 1 {} 1% /home\n", self.available_inodes)
             } else {
                 String::new()
             };
