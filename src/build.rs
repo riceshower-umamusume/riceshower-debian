@@ -127,8 +127,8 @@ pub fn build_component(
             preflight_build_storage(&cargo_home)?;
         }
     } else {
-        let cargo_home = PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?)
-            .join(".cargo");
+        let cargo_home =
+            PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?).join(".cargo");
         if cargo_home.exists() {
             preflight_build_storage(&cargo_home)?;
         }
@@ -347,6 +347,21 @@ fn validate_build_capacity(
     Ok(())
 }
 
+fn parse_df_available_inodes(output: &str) -> Result<Option<u64>> {
+    let value = output
+        .lines()
+        .last()
+        .and_then(|line| line.split_whitespace().nth(3))
+        .context("could not parse available inodes from df output")?;
+    if value == "-" {
+        return Ok(None);
+    }
+    value
+        .parse::<u64>()
+        .map(Some)
+        .context("could not parse available inode count from df output")
+}
+
 fn preflight_build_storage(path: &Path) -> Result<()> {
     let path_text = path_string(path)?;
     let disk = Command::new("df")
@@ -373,14 +388,10 @@ fn preflight_build_storage(path: &Path) -> Result<()> {
             String::from_utf8_lossy(&inodes.stderr).trim()
         );
     }
-    let available_inodes = parse_df_available(
-        &String::from_utf8_lossy(&inodes.stdout),
-        "available inodes",
-    )
-    .ok();
+    let available_inodes =
+        parse_df_available_inodes(&String::from_utf8_lossy(&inodes.stdout))?;
     validate_build_capacity(path, available_kib, available_inodes)
 }
-
 fn build_fingerprint(
     component: &ComponentManifest,
     prefix: &str,
@@ -1046,7 +1057,8 @@ mod tests {
     #[test]
     fn parses_df_capacity_and_rejects_low_space_or_inode_counts() {
         let disk = "Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/test 10000000 1 2097152 1% /home\n";
-        let inodes = "Filesystem Inodes IUsed IFree IUse% Mounted on\n/dev/test 1000000 1 10000 1% /home\n";
+        let inodes =
+            "Filesystem Inodes IUsed IFree IUse% Mounted on\n/dev/test 1000000 1 10000 1% /home\n";
         let available_kib = parse_df_available(disk, "available disk space").unwrap();
         let available_inodes = parse_df_available(inodes, "available inodes").unwrap();
         assert!(validate_build_capacity(
@@ -1068,6 +1080,12 @@ mod tests {
         )
         .is_err());
         assert!(parse_df_available("Filesystem Available\n/dev/test unknown\n", "space").is_err());
+        assert_eq!(
+            parse_df_available_inodes("Filesystem Inodes IUsed IFree IUse% Mounted on\n/dev/test 1 1 - - /home\n")
+                .unwrap(),
+            None
+        );
+        assert!(parse_df_available_inodes("Filesystem Inodes\n/dev/test invalid\n").is_err());
     }
 
     #[test]
@@ -1082,7 +1100,14 @@ mod tests {
         set_environment_value(&mut environment, "CARGO_BUILD_JOBS", "2");
         set_environment_value(&mut environment, "CMAKE_BUILD_PARALLEL_LEVEL", "2");
         set_environment_value(&mut environment, "MAKEFLAGS", "-j2");
-        let value = |key: &str| environment.iter().find(|(name, _)| name == key).unwrap().1.as_str();
+        let value = |key: &str| {
+            environment
+                .iter()
+                .find(|(name, _)| name == key)
+                .unwrap()
+                .1
+                .as_str()
+        };
         assert_eq!(value("TMPDIR"), "/home/test/tmp");
         assert_eq!(value("CARGO_BUILD_JOBS"), "2");
         assert_eq!(value("CMAKE_BUILD_PARALLEL_LEVEL"), "2");

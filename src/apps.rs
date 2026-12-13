@@ -1180,10 +1180,7 @@ fn install_desktop_deb(
     let nonce = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)?
         .as_nanos();
-    let temp_dir = temporary_root.join(format!(
-        "package-{}-{nonce}",
-        std::process::id()
-    ));
+    let temp_dir = temporary_root.join(format!("package-{}-{nonce}", std::process::id()));
     fs::create_dir(&temp_dir)?;
     let result = (|| -> Result<String> {
         let package = temp_dir.join(format!("opencode-desktop-{arch}.deb"));
@@ -1398,9 +1395,7 @@ fn check_source_storage_path(
     minimum_inodes: u64,
     runner: &dyn Runner,
 ) -> Result<()> {
-    let path_text = path
-        .to_str()
-        .context("invalid source build storage path")?;
+    let path_text = path.to_str().context("invalid source build storage path")?;
     let disk = run(
         runner,
         "df",
@@ -1465,7 +1460,13 @@ fn preflight_source_build_storage(
     if let Some(source_dir) = source_dir {
         paths.push(source_dir.to_path_buf());
     }
-    for key in ["CARGO_HOME", "BUN_INSTALL", "GOCACHE", "GOMODCACHE", "UV_CACHE_DIR"] {
+    for key in [
+        "CARGO_HOME",
+        "BUN_INSTALL",
+        "GOCACHE",
+        "GOMODCACHE",
+        "UV_CACHE_DIR",
+    ] {
         if let Some(value) = std::env::var_os(key) {
             let path = PathBuf::from(value);
             if !path.exists() {
@@ -1474,7 +1475,11 @@ fn preflight_source_build_storage(
             paths.push(path);
         }
     }
-    for path in [home.join(".cargo"), home.join(".bun"), home.join(".cache/uv")] {
+    for path in [
+        home.join(".cargo"),
+        home.join(".bun"),
+        home.join(".cache/uv"),
+    ] {
         if path.exists() {
             paths.push(path);
         }
@@ -1520,11 +1525,7 @@ fn run_source_recipe(
     Ok(())
 }
 
-fn expand_source_recipe(
-    recipe: &str,
-    source: &str,
-    catalog_directory: &Path,
-) -> Result<String> {
+fn expand_source_recipe(recipe: &str, source: &str, catalog_directory: &Path) -> Result<String> {
     Ok(recipe.replace("{source}", source).replace(
         "{catalog}",
         catalog_directory
@@ -1727,12 +1728,9 @@ fn install_source_at(
         )?;
         for recipe in &app.build_command {
             let script = expand_source_recipe(recipe, root_text, catalog_directory)?;
-            if let Err(error) = run_source_recipe(
-                runner,
-                &build_tmp,
-                &script,
-                "running source build recipe",
-            ) {
+            if let Err(error) =
+                run_source_recipe(runner, &build_tmp, &script, "running source build recipe")
+            {
                 let cleanup = run_source_cleanup(
                     app,
                     root_text,
@@ -1771,12 +1769,7 @@ fn install_source_at(
     }
     for recipe in &app.install_command {
         let script = expand_source_recipe(recipe, root_text, catalog_directory)?;
-        run_source_recipe(
-            runner,
-            &build_tmp,
-            &script,
-            "running source install recipe",
-        )?;
+        run_source_recipe(runner, &build_tmp, &script, "running source install recipe")?;
     }
     Ok(commit.into())
 }
@@ -2229,7 +2222,7 @@ mod tests {
         let source_url = "https://github.com/example/cache-test.git";
         let commit = "0123456789abcdef0123456789abcdef01234567";
         let app_text = format!(
-            "id='cache-test'\nname='Cache test'\nkind='source'\nsource_url='{source_url}'\ngit_commit='{commit}'\nprepare_command=['prepare-step']\nbuild_command=['build-step']\ninstall_command=['install-step']\n"
+            "id='cache-test'\nname='Cache test'\nkind='source'\nsource_url='{source_url}'\ngit_commit='{commit}'\nprepare_command=['prepare-step']\nbuild_command=['build-step']\ncleanup_command=['cleanup-step']\ninstall_command=['install-step']\n"
         );
         let mut app: AppManifest = toml::from_str(&app_text).unwrap();
         let home = std::env::temp_dir().join(format!(
@@ -2258,8 +2251,27 @@ mod tests {
         )
         .unwrap();
         assert!(saw_recipe(&runner.calls.borrow(), "prepare-step"));
+        assert!(saw_recipe(&runner.calls.borrow(), "cleanup-step"));
         assert!(saw_recipe(&runner.calls.borrow(), "build-step"));
         assert!(saw_recipe(&runner.calls.borrow(), "install-step"));
+        {
+            let calls = runner.calls.borrow();
+            let cleanup_index = calls
+                .iter()
+                .position(|(program, args)| {
+                    program == "env" && args.last().is_some_and(|value| value == "cleanup-step")
+                })
+                .unwrap();
+            let preflight_index = calls.iter().position(|(program, _)| program == "df").unwrap();
+            let build_index = calls
+                .iter()
+                .position(|(program, args)| {
+                    program == "env" && args.last().is_some_and(|value| value == "build-step")
+                })
+                .unwrap();
+            assert!(cleanup_index < preflight_index);
+            assert!(preflight_index < build_index);
+        }
 
         runner.calls.borrow_mut().clear();
         install_source_at(
@@ -2271,6 +2283,7 @@ mod tests {
         )
         .unwrap();
         assert!(saw_recipe(&runner.calls.borrow(), "prepare-step"));
+        assert!(!saw_recipe(&runner.calls.borrow(), "cleanup-step"));
         assert!(!saw_recipe(&runner.calls.borrow(), "build-step"));
         assert!(saw_recipe(&runner.calls.borrow(), "install-step"));
 
@@ -2318,10 +2331,17 @@ mod tests {
             available_kib: 1024 * 1024,
             available_inodes: 100_000,
         };
-        let error = preflight_source_build_storage(&home, "capacity-test", &runner)
-            .unwrap_err()
-            .to_string();
-        assert!(error.contains("at least 2 GiB free"));
+        let error = preflight_source_build_storage(
+            &home,
+            "capacity-test",
+            None,
+            2,
+            10_000,
+            &runner,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("at least 2048 MiB free"));
         runner.calls.borrow_mut().clear();
         let runner = SourceCacheRunner {
             calls: std::cell::RefCell::new(Vec::new()),
@@ -2330,9 +2350,16 @@ mod tests {
             available_kib: 8 * 1024 * 1024,
             available_inodes: 5_000,
         };
-        let error = preflight_source_build_storage(&home, "capacity-test", &runner)
-            .unwrap_err()
-            .to_string();
+        let error = preflight_source_build_storage(
+            &home,
+            "capacity-test",
+            None,
+            2,
+            10_000,
+            &runner,
+        )
+        .unwrap_err()
+        .to_string();
         assert!(error.contains("at least 10000 free inodes"));
         fs::remove_dir_all(home).unwrap();
     }

@@ -39,7 +39,7 @@ assert not missing, f"missing requested applications: {sorted(missing)}"
 gh_cli = tomllib.loads((directory / "gh-cli.toml").read_text(encoding="utf-8"))
 gh_prepare = "\n".join(gh_cli.get("prepare_command", []))
 gh_build = "\n".join(gh_cli.get("build_command", []))
-assert 'build_tmp="$build_root/tmp/gh-cli"' in gh_prepare, "gh-cli must keep temporary build files off a small default /tmp filesystem"
+assert 'build_root="$HOME/.cache/noctalia-setup"' in gh_prepare, "gh-cli must prepare RiceShower-managed build cache roots"
 assert gh_cli.get("min_build_space_gib") == 6 and gh_cli.get("min_build_inodes") == 20000, "gh-cli must use the larger Go build storage reserve"
 assert all(path in gh_build for path in [
     "$HOME/.cache/noctalia-setup/tmp/gh-cli",
