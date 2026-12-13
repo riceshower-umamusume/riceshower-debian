@@ -300,7 +300,10 @@ fn preflight_build_storage(path: &Path) -> Result<()> {
         .output()
         .context("checking free space for source build")?;
     if !disk.status.success() {
-        bail!("df could not inspect source build filesystem: {}", String::from_utf8_lossy(&disk.stderr).trim());
+        bail!(
+            "df could not inspect source build filesystem: {}",
+            String::from_utf8_lossy(&disk.stderr).trim()
+        );
     }
     let available_kib = String::from_utf8_lossy(&disk.stdout)
         .lines()
@@ -309,14 +312,21 @@ fn preflight_build_storage(path: &Path) -> Result<()> {
         .and_then(|value| value.parse::<u64>().ok())
         .context("could not parse source build free space")?;
     if available_kib < 2 * 1024 * 1024 {
-        bail!("source build requires at least 2 GiB free; found {} MiB on {}", available_kib / 1024, path.display());
+        bail!(
+            "source build requires at least 2 GiB free; found {} MiB on {}",
+            available_kib / 1024,
+            path.display()
+        );
     }
     let inodes = Command::new("df")
         .args(["-Pi", &path_text])
         .output()
         .context("checking free inodes for source build")?;
     if !inodes.status.success() {
-        bail!("df could not inspect source build inode capacity: {}", String::from_utf8_lossy(&inodes.stderr).trim());
+        bail!(
+            "df could not inspect source build inode capacity: {}",
+            String::from_utf8_lossy(&inodes.stderr).trim()
+        );
     }
     if let Some(available) = String::from_utf8_lossy(&inodes.stdout)
         .lines()
@@ -326,7 +336,10 @@ fn preflight_build_storage(path: &Path) -> Result<()> {
         .and_then(|value| value.parse::<u64>().ok())
     {
         if available < 10_000 {
-            bail!("source build requires at least 10000 free inodes; found {available} on {}", path.display());
+            bail!(
+                "source build requires at least 10000 free inodes; found {available} on {}",
+                path.display()
+            );
         }
     }
     Ok(())
