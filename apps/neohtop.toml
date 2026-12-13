@@ -4,6 +4,7 @@ kind = "source"
 repo = "https://github.com/Abdenasser/neohtop"
 source_url = "https://github.com/Abdenasser/neohtop.git"
 git_commit = "dab34f5ccd2b1bf3df5d27be60d54301d9953bd2"
+min_build_space_gib = 6
 cleanup_command = ['''rm -rf -- "{source}/src-tauri/target"''']
 prepare_command = [
   "sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential curl wget file pkg-config libssl-dev libwebkit2gtk-4.1-dev libxdo-dev librsvg2-dev libayatana-appindicator3-dev",

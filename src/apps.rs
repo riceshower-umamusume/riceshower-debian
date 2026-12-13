@@ -1478,11 +1478,29 @@ fn preflight_source_build_storage(
     for path in [
         home.join(".cargo"),
         home.join(".bun"),
+        home.join(".npm"),
         home.join(".cache/uv"),
+        home.join(".cache/pnpm"),
+        home.join(".cache/yarn"),
+        home.join(".cache/go-build"),
+        home.join(".local/share/pnpm/store"),
+        home.join(".hermes"),
     ] {
         if path.exists() {
             paths.push(path);
         }
+    }
+    if app_id == "luna-translator" {
+        let docker_root = run_sudo(
+            runner,
+            &["docker", "info", "--format", "{{.DockerRootDir}}"],
+            "checking Docker image build storage",
+        )?;
+        let docker_root = docker_root.trim();
+        if docker_root.is_empty() || !Path::new(docker_root).is_absolute() {
+            bail!("Docker returned an invalid DockerRootDir while checking Luna Translator build storage");
+        }
+        paths.push(PathBuf::from(docker_root));
     }
     let mut seen = BTreeSet::new();
     for path in paths {
@@ -1579,6 +1597,18 @@ fn install_source_at(
         return Ok(commit.into());
     }
     let _source_lock = lock_source_cache(home, &app.id)?;
+    let minimum_gib = app.min_build_space_gib.unwrap_or(2).max(2);
+    let minimum_inodes = app.min_build_inodes.unwrap_or(10_000).max(10_000);
+    if !root.exists() {
+        preflight_source_build_storage(
+            home,
+            &app.id,
+            None,
+            minimum_gib,
+            minimum_inodes,
+            runner,
+        )?;
+    }
     if let Some(parent) = root.parent() {
         fs::create_dir_all(parent)?;
     }
@@ -1691,8 +1721,6 @@ fn install_source_at(
         .map(|value| value.trim() == fingerprint)
         .unwrap_or(false);
 
-    let minimum_gib = app.min_build_space_gib.unwrap_or(2).max(2);
-    let minimum_inodes = app.min_build_inodes.unwrap_or(10_000).max(10_000);
     if !cached {
         run_source_cleanup(app, root_text, catalog_directory, &build_tmp, runner)?;
         preflight_source_build_storage(

@@ -4,6 +4,7 @@ kind = "source"
 repo = "https://github.com/google-research/harness2"
 source_url = "https://github.com/google-research/harness2.git"
 git_commit = "6868817518876de8fd170c6a8354daca273b6191"
+min_build_space_gib = 4
 install_requires_build = true
 cleanup_command = ['''rm -rf -- "$HOME/.cache/noctalia-setup/uv/harness2"''']
 prepare_command = ["if ! command -v uv >/dev/null 2>&1; then curl -LsSf https://astral.sh/uv/install.sh | sh; fi", "\"$HOME/.local/bin/uv\" python install 3.12"]

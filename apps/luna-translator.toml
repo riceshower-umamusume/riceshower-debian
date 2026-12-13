@@ -4,6 +4,8 @@ kind = "source"
 repo = "https://github.com/VUILabsAI/Luna-Translator"
 source_url = "https://github.com/VUILabsAI/Luna-Translator.git"
 git_commit = "0864289ddc045bdb185d6d59ed2a7f58278a08d9"
+min_build_space_gib = 10
+install_requires_build = true
 prepare_command = [
   "sudo apt-get update && sudo apt-get install -y --no-install-recommends docker.io docker-compose rsync ca-certificates git",
   "sudo systemctl enable --now docker",

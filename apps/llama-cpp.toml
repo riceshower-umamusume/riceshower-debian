@@ -4,6 +4,7 @@ kind = "source"
 repo = "https://github.com/ggml-org/llama.cpp"
 source_url = "https://github.com/ggml-org/llama.cpp.git"
 git_commit = "a274a3948fa5c917d54a3f28fe8af74bca513688"
+min_build_space_gib = 8
 cleanup_command = ['''rm -rf -- "{source}/build"''']
 prepare_command = [
   "sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential cmake git ccache libcurl4-openssl-dev libvulkan-dev spirv-headers glslc mesa-vulkan-drivers",
