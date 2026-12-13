@@ -218,6 +218,8 @@ pub fn build_component(
             "compile".to_string(),
             "-C".to_string(),
             path_string(&build_dir)?,
+            "--jobs".to_string(),
+            "2".to_string(),
         ];
         run_meson(runner, &compile, "meson compile", &build_environment)?;
 
@@ -259,6 +261,7 @@ pub fn build_component(
                 "--build".to_string(),
                 path_string(&build_dir)?,
                 "--parallel".to_string(),
+                "2".to_string(),
             ],
             "cmake build",
             &build_environment,
