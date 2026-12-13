@@ -1535,7 +1535,12 @@ fn install_source_at(
         )?;
     }
 
-    let build_tmp = preflight_source_build_storage(home, &app.id, runner)?;
+    let build_tmp_path = home.join(".cache/noctalia-setup/tmp").join(&app.id);
+    fs::create_dir_all(&build_tmp_path)?;
+    let build_tmp = build_tmp_path
+        .to_str()
+        .context("invalid source build temporary path")?
+        .to_string();
     let fingerprint = source_build_fingerprint(app, url, commit);
     let marker = root.with_file_name(format!("{}.build-fingerprint", app.id));
     let cached = fs::read_to_string(&marker)
@@ -1544,6 +1549,7 @@ fn install_source_at(
     if cached {
         println!("reusing source build cache for {} at {}", app.id, commit);
     } else {
+        preflight_source_build_storage(home, &app.id, runner)?;
         for recipe in &app.build_command {
             let script = recipe.replace("{source}", root_text).replace(
                 "{catalog}",
@@ -1576,8 +1582,8 @@ fn install_source_at(
         );
         run(
             runner,
-            "sh",
-            &["-eu", "-c", &script],
+            "env",
+            &[&format!("TMPDIR={build_tmp}"), "sh", "-eu", "-c", &script],
             "running source install recipe",
         )?;
     }
