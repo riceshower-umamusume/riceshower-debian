@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io::Read;
 use std::path::{Component as PathComponent, Path, PathBuf};
+use std::process::Command;
 use std::time::Duration;
 
 pub const SYSTEM_PREFIX: &str = "/usr/local";
@@ -93,6 +94,15 @@ pub fn build_component(
         .join(&component.id)
         .join(format!("{cache_key}.toml"));
 
+    let build_tmp = cache_root.join("tmp").join(&component.id);
+    fs::create_dir_all(&build_tmp)?;
+    preflight_build_storage(&build_tmp)?;
+    let mut build_environment = normalized_build_environment(env);
+    set_environment_default(&mut build_environment, "TMPDIR", &path_string(&build_tmp)?);
+    set_environment_default(&mut build_environment, "CARGO_BUILD_JOBS", "2");
+    set_environment_default(&mut build_environment, "CMAKE_BUILD_PARALLEL_LEVEL", "2");
+    set_environment_default(&mut build_environment, "MAKEFLAGS", "-j2");
+
     if build_dir.is_dir() && staging_dir.is_dir() && inventory_path.is_file() {
         let cached_text = fs::read_to_string(&inventory_path)
             .with_context(|| format!("reading cached inventory {}", inventory_path.display()))?;
@@ -119,7 +129,7 @@ pub fn build_component(
 
     if component.build_system == "cargo" {
         let prefix_dir = staging_dir.join(prefix.trim_start_matches('/'));
-        let cargo_env = cargo_build_environment(env);
+        let cargo_env = cargo_build_environment(&build_environment);
         if component.cargo_packages.is_empty() {
             run_program(
                 runner,
@@ -202,14 +212,14 @@ pub fn build_component(
         }
     } else if component.build_system == "meson" {
         let setup = meson_setup_args(&build_dir, source_dir, &component.build_options, prefix)?;
-        run_meson(runner, &setup, "meson setup", env)?;
+        run_meson(runner, &setup, "meson setup", &build_environment)?;
 
         let compile = vec![
             "compile".to_string(),
             "-C".to_string(),
             path_string(&build_dir)?,
         ];
-        run_meson(runner, &compile, "meson compile", env)?;
+        run_meson(runner, &compile, "meson compile", &build_environment)?;
 
         if component.run_tests {
             let tests = vec![
@@ -218,7 +228,7 @@ pub fn build_component(
                 path_string(&build_dir)?,
                 "--print-errorlogs".to_string(),
             ];
-            run_meson(runner, &tests, "meson test", env)?;
+            run_meson(runner, &tests, "meson test", &build_environment)?;
         }
 
         let install = vec![
@@ -228,7 +238,7 @@ pub fn build_component(
             "--destdir".to_string(),
             path_string(&staging_dir)?,
         ];
-        run_meson(runner, &install, "meson install", env)?;
+        run_meson(runner, &install, "meson install", &build_environment)?;
     } else {
         let mut setup = vec![
             "-G".to_string(),
@@ -241,7 +251,7 @@ pub fn build_component(
             "-DCMAKE_BUILD_TYPE=Release".to_string(),
         ];
         setup.extend(component.build_options.iter().cloned());
-        run_program(runner, "cmake", &setup, "cmake setup", env)?;
+        run_program(runner, "cmake", &setup, "cmake setup", &build_environment)?;
         run_program(
             runner,
             "cmake",
@@ -251,7 +261,7 @@ pub fn build_component(
                 "--parallel".to_string(),
             ],
             "cmake build",
-            env,
+            &build_environment,
         )?;
         run_program(
             runner,
@@ -263,7 +273,7 @@ pub fn build_component(
                 path_string(&staging_dir.join(prefix.trim_start_matches('/')))?,
             ],
             "cmake install",
-            env,
+            &build_environment,
         )?;
     }
 
@@ -281,6 +291,45 @@ pub fn build_component(
         inventory,
         inventory_path,
     })
+}
+
+fn preflight_build_storage(path: &Path) -> Result<()> {
+    let path_text = path_string(path)?;
+    let disk = Command::new("df")
+        .args(["-Pk", &path_text])
+        .output()
+        .context("checking free space for source build")?;
+    if !disk.status.success() {
+        bail!("df could not inspect source build filesystem: {}", String::from_utf8_lossy(&disk.stderr).trim());
+    }
+    let available_kib = String::from_utf8_lossy(&disk.stdout)
+        .lines()
+        .last()
+        .and_then(|line| line.split_whitespace().nth(3))
+        .and_then(|value| value.parse::<u64>().ok())
+        .context("could not parse source build free space")?;
+    if available_kib < 2 * 1024 * 1024 {
+        bail!("source build requires at least 2 GiB free; found {} MiB on {}", available_kib / 1024, path.display());
+    }
+    let inodes = Command::new("df")
+        .args(["-Pi", &path_text])
+        .output()
+        .context("checking free inodes for source build")?;
+    if !inodes.status.success() {
+        bail!("df could not inspect source build inode capacity: {}", String::from_utf8_lossy(&inodes.stderr).trim());
+    }
+    if let Some(available) = String::from_utf8_lossy(&inodes.stdout)
+        .lines()
+        .last()
+        .and_then(|line| line.split_whitespace().nth(3))
+        .filter(|value| *value != "-")
+        .and_then(|value| value.parse::<u64>().ok())
+    {
+        if available < 10_000 {
+            bail!("source build requires at least 10000 free inodes; found {available} on {}", path.display());
+        }
+    }
+    Ok(())
 }
 
 fn build_fingerprint(
