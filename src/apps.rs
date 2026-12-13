@@ -2318,7 +2318,7 @@ mod tests {
                 return Ok(crate::process::CommandOutput {
                     success: true,
                     code: Some(0),
-                    stdout: "Filesystem 1024-blocks Used Available Capacity Mounted on\\n/dev/test 10000000 1 8388608 1% /home\\n".into(),
+                    stdout: "Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/test 10000000 1 8388608 1% /home\n".into(),
                     stderr: String::new(),
                 });
             }
@@ -2326,7 +2326,7 @@ mod tests {
                 return Ok(crate::process::CommandOutput {
                     success: true,
                     code: Some(0),
-                    stdout: "Filesystem Inodes IUsed IFree IUse% Mounted on\\n/dev/test 1000000 1 100000 1% /home\\n".into(),
+                    stdout: "Filesystem Inodes IUsed IFree IUse% Mounted on\n/dev/test 1000000 1 100000 1% /home\n".into(),
                     stderr: String::new(),
                 });
             }
@@ -2475,7 +2475,7 @@ mod tests {
         let source_url = "https://github.com/example/clone-recovery.git";
         let commit = "abcdef0123456789abcdef0123456789abcdef01";
         let app: AppManifest = toml::from_str(&format!(
-            "id='clone-recovery'\\nname='Clone recovery'\\nkind='source'\\nsource_url='{source_url}'\\ngit_commit='{commit}'\\nprepare_command=['prepare']\\ninstall_command=['install']\\n"
+            "id='clone-recovery'\nname='Clone recovery'\nkind='source'\nsource_url='{source_url}'\ngit_commit='{commit}'\nprepare_command=['prepare']\ninstall_command=['install']\n"
         ))
         .unwrap();
         let home = std::env::temp_dir().join(format!(
