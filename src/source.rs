@@ -121,6 +121,78 @@ pub fn cache_root() -> Result<PathBuf> {
     Ok(crate::xdg::cache_home()?.join("noctalia-setup"))
 }
 
+fn parse_df_available(output: &str, description: &str) -> Result<u64> {
+    output
+        .lines()
+        .last()
+        .and_then(|line| line.split_whitespace().nth(3))
+        .and_then(|value| value.parse::<u64>().ok())
+        .with_context(|| format!("could not parse {description} from df output"))
+}
+
+fn parse_df_available_inodes(output: &str) -> Result<Option<u64>> {
+    let value = output
+        .lines()
+        .last()
+        .and_then(|line| line.split_whitespace().nth(3))
+        .context("could not parse free inode count from df output")?;
+    if value == "-" {
+        return Ok(None);
+    }
+    value
+        .parse::<u64>()
+        .map(Some)
+        .context("could not parse free inode count from df output")
+}
+
+fn preflight_source_cache_storage(
+    runner: &dyn Runner,
+    cache_root: &Path,
+    component_dir: &Path,
+) -> Result<()> {
+    const MINIMUM_KIB: u64 = 2 * 1024 * 1024;
+    const MINIMUM_INODES: u64 = 10_000;
+    for path in [cache_root, component_dir] {
+        let path_text = path
+            .to_str()
+            .context("source cache path is not valid UTF-8")?;
+        let disk = runner.run("df", &["-Pk", path_text])?;
+        if !disk.success {
+            bail!(
+                "could not inspect source cache disk capacity at {}: {}",
+                path.display(),
+                disk.stderr.trim()
+            );
+        }
+        let available_kib = parse_df_available(&disk.stdout, "available source cache disk space")?;
+        if available_kib < MINIMUM_KIB {
+            bail!(
+                "source checkout requires at least 2 GiB free; found {} MiB on {}",
+                available_kib / 1024,
+                path.display()
+            );
+        }
+        let inodes = runner.run("df", &["-Pi", path_text])?;
+        if !inodes.success {
+            bail!(
+                "could not inspect source cache inode capacity at {}: {}",
+                path.display(),
+                inodes.stderr.trim()
+            );
+        }
+        if let Some(available) = parse_df_available_inodes(&inodes.stdout)? {
+            if available < MINIMUM_INODES {
+                bail!(
+                    "source checkout requires at least 10000 free inodes; found {} on {}",
+                    available,
+                    path.display()
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
 fn fetch_snapshot(
     runner: &dyn Runner,
     repository: &str,
@@ -146,6 +218,7 @@ fn fetch_snapshot(
 
     fs::create_dir_all(&component_dir)
         .with_context(|| format!("creating source cache {}", component_dir.display()))?;
+    preflight_source_cache_storage(runner, cache_root, &component_dir)?;
     let sequence = TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
     let temporary =
         component_dir.join(format!(".{commit}.{}.{}.tmp", std::process::id(), sequence));
@@ -155,8 +228,13 @@ fn fetch_snapshot(
     }
 
     if let Err(error) = clone_commit(runner, repository, commit, allow_submodules, &temporary) {
-        let _ = fs::remove_dir_all(&temporary);
-        return Err(error);
+        return match fs::remove_dir_all(&temporary) {
+            Ok(()) => Err(error).context("partial source checkout was removed"),
+            Err(cleanup_error) if cleanup_error.kind() == std::io::ErrorKind::NotFound => Err(error),
+            Err(cleanup_error) => Err(error).context(format!(
+                "partial source checkout could not be removed: {cleanup_error}"
+            )),
+        };
     }
 
     if destination.exists() {
@@ -165,14 +243,39 @@ fn fetch_snapshot(
         return Ok(destination);
     }
 
-    fs::rename(&temporary, &destination).with_context(|| {
-        format!(
-            "moving source cache {} to {}",
-            temporary.display(),
-            destination.display()
-        )
-    })?;
-    verify_checkout(runner, &destination, commit)?;
+    if let Err(error) = fs::rename(&temporary, &destination) {
+        let cleanup = fs::remove_dir_all(&temporary);
+        return match cleanup {
+            Ok(()) => Err(error).with_context(|| {
+                format!(
+                    "moving source cache {} to {} failed; partial checkout was removed",
+                    temporary.display(),
+                    destination.display()
+                )
+            }),
+            Err(cleanup_error) if cleanup_error.kind() == std::io::ErrorKind::NotFound => {
+                Err(error).with_context(|| {
+                    format!(
+                        "moving source cache {} to {} failed",
+                        temporary.display(),
+                        destination.display()
+                    )
+                })
+            }
+            Err(cleanup_error) => Err(error).context(format!(
+                "moving source cache failed and partial checkout cleanup failed: {cleanup_error}"
+            )),
+        };
+    }
+    if let Err(error) = verify_checkout(runner, &destination, commit) {
+        let cleanup = fs::remove_dir_all(&destination);
+        return match cleanup {
+            Ok(()) => Err(error).context("new source checkout failed verification and was removed"),
+            Err(cleanup_error) => Err(error).context(format!(
+                "new source checkout failed verification and could not be removed: {cleanup_error}"
+            )),
+        };
+    }
     Ok(destination)
 }
 
@@ -368,6 +471,85 @@ mod tests {
         assert!(validate_branch_name("../main").is_err());
         assert!(validate_branch_name("-upload-pack=evil").is_err());
         assert!(validate_branch_name("main with spaces").is_err());
+    }
+
+    struct CapacityProbeRunner {
+        available_kib: u64,
+        available_inodes: u64,
+        calls: std::cell::RefCell<Vec<String>>,
+    }
+
+    impl Runner for CapacityProbeRunner {
+        fn run(&self, program: &str, args: &[&str]) -> Result<crate::process::CommandOutput> {
+            self.calls.borrow_mut().push(program.to_string());
+            let stdout = if program == "df" && args.first() == Some(&"-Pk") {
+                format!(
+                    "Filesystem 1024-blocks Used Available Capacity Mounted on\\n/dev/test 10000000 1 {} 1% /home\\n",
+                    self.available_kib
+                )
+            } else if program == "df" && args.first() == Some(&"-Pi") {
+                format!(
+                    "Filesystem Inodes IUsed IFree IUse% Mounted on\\n/dev/test 1000000 1 {} 1% /home\\n",
+                    self.available_inodes
+                )
+            } else {
+                String::new()
+            };
+            Ok(crate::process::CommandOutput {
+                success: true,
+                code: Some(0),
+                stdout,
+                stderr: String::new(),
+            })
+        }
+
+        fn run_with_stdin(
+            &self,
+            program: &str,
+            args: &[&str],
+            _input: &str,
+        ) -> Result<crate::process::CommandOutput> {
+            self.run(program, args)
+        }
+    }
+
+    #[test]
+    fn source_checkout_preflights_space_and_inodes_before_git_download() {
+        let directory = tempfile::tempdir().unwrap();
+        let cache = directory.path().join("cache");
+        let low_space = CapacityProbeRunner {
+            available_kib: 1024 * 1024,
+            available_inodes: 100_000,
+            calls: std::cell::RefCell::new(Vec::new()),
+        };
+        let error = fetch_snapshot(
+            &low_space,
+            "https://github.com/example/source.git",
+            "source",
+            &"a".repeat(40),
+            false,
+            &cache,
+        )
+        .unwrap_err();
+        assert!(format!("{error:#}").contains("at least 2 GiB free"));
+        assert!(!low_space.calls.borrow().iter().any(|program| program == "git"));
+
+        let low_inodes = CapacityProbeRunner {
+            available_kib: 8 * 1024 * 1024,
+            available_inodes: 5_000,
+            calls: std::cell::RefCell::new(Vec::new()),
+        };
+        let error = fetch_snapshot(
+            &low_inodes,
+            "https://github.com/example/source.git",
+            "source-inodes",
+            &"b".repeat(40),
+            false,
+            &cache,
+        )
+        .unwrap_err();
+        assert!(format!("{error:#}").contains("at least 10000 free inodes"));
+        assert!(!low_inodes.calls.borrow().iter().any(|program| program == "git"));
     }
 
     use crate::process::SystemRunner;
