@@ -508,7 +508,10 @@ pub fn install(runner: &dyn Runner, dry_run: bool) -> Result<()> {
                     &["disable", "--now", "riceshower-zapret2.service"],
                 )?;
                 if !output.success {
-                    bail!("disabling the untuned Zapret2 service failed: {}", output.stderr.trim());
+                    bail!(
+                        "disabling the untuned Zapret2 service failed: {}",
+                        output.stderr.trim()
+                    );
                 }
                 stop_managed_runtime(runner);
             }
