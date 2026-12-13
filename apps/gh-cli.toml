@@ -4,9 +4,12 @@ kind = "source"
 repo = "https://github.com/cli/cli"
 source_url = "https://github.com/cli/cli.git"
 git_commit = "529111a21612ff1e29dc45e567a157df24e0e243"
+min_build_space_gib = 6
+min_build_inodes = 20000
+cleanup_command = ['''rm -rf -- "$HOME/.cache/noctalia-setup/go-build/gh-cli"''']
 prepare_command = [
   '''sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential ca-certificates golang-go make''',
-  '''build_root="$HOME/.cache/noctalia-setup"; build_tmp="$build_root/tmp/gh-cli"; mkdir -p "$build_tmp" "$build_root/go-build/gh-cli" "$build_root/go-mod/gh-cli"; available_kib=$(df -Pk "$build_tmp" | awk 'END {print $4}'); available_inodes=$(df -Pi "$build_tmp" | awk 'END {print $4}'); [ "$available_kib" -ge 6291456 ] || { printf "GitHub CLI source build needs at least 6 GiB free on the build filesystem; found %s KiB at %s. Free space or move HOME to a larger filesystem, then retry.\\n" "$available_kib" "$build_tmp" >&2; exit 1; }; [ "$available_inodes" = "-" ] || [ "$available_inodes" -ge 20000 ] || { printf "GitHub CLI source build needs at least 20000 free inodes; found %s at %s.\\n" "$available_inodes" "$build_tmp" >&2; exit 1; }''',
+  '''build_root="$HOME/.cache/noctalia-setup"; mkdir -p "$build_root/tmp/gh-cli" "$build_root/go-build/gh-cli" "$build_root/go-mod/gh-cli"''',
 ]
 build_command = [
   '''cd "{source}" && TMPDIR="$HOME/.cache/noctalia-setup/tmp/gh-cli" GOCACHE="$HOME/.cache/noctalia-setup/go-build/gh-cli" GOMODCACHE="$HOME/.cache/noctalia-setup/go-mod/gh-cli" GOMAXPROCS=2 GOFLAGS=-p=2 GOTOOLCHAIN=auto go mod download''',

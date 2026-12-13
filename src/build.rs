@@ -1045,14 +1045,29 @@ mod tests {
 
     #[test]
     fn parses_df_capacity_and_rejects_low_space_or_inode_counts() {
-        let disk = "Filesystem 1024-blocks Used Available Capacity Mounted on\\n/dev/test 10000000 1 2097152 1% /home\\n";
-        let inodes = "Filesystem Inodes IUsed IFree IUse% Mounted on\\n/dev/test 1000000 1 10000 1% /home\\n";
+        let disk = "Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/test 10000000 1 2097152 1% /home\n";
+        let inodes = "Filesystem Inodes IUsed IFree IUse% Mounted on\n/dev/test 1000000 1 10000 1% /home\n";
         let available_kib = parse_df_available(disk, "available disk space").unwrap();
         let available_inodes = parse_df_available(inodes, "available inodes").unwrap();
-        assert!(validate_build_capacity(Path::new("/home/build"), available_kib, Some(available_inodes)).is_ok());
-        assert!(validate_build_capacity(Path::new("/home/build"), available_kib - 1, Some(available_inodes)).is_err());
-        assert!(validate_build_capacity(Path::new("/home/build"), available_kib, Some(available_inodes - 1)).is_err());
-        assert!(parse_df_available("Filesystem Available\\n/dev/test unknown\\n", "space").is_err());
+        assert!(validate_build_capacity(
+            Path::new("/home/build"),
+            available_kib,
+            Some(available_inodes)
+        )
+        .is_ok());
+        assert!(validate_build_capacity(
+            Path::new("/home/build"),
+            available_kib - 1,
+            Some(available_inodes)
+        )
+        .is_err());
+        assert!(validate_build_capacity(
+            Path::new("/home/build"),
+            available_kib,
+            Some(available_inodes - 1)
+        )
+        .is_err());
+        assert!(parse_df_available("Filesystem Available\n/dev/test unknown\n", "space").is_err());
     }
 
     #[test]

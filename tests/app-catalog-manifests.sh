@@ -26,6 +26,7 @@ for path in sorted(directory.glob("*.toml")):
         for key, commands in [
             ("prepare_command", preparation),
             ("build_command", build),
+            ("cleanup_command", app.get("cleanup_command", [])),
             ("install_command", install),
             ("post_install_command", app.get("post_install_command", [])),
         ]:
@@ -39,13 +40,27 @@ gh_cli = tomllib.loads((directory / "gh-cli.toml").read_text(encoding="utf-8"))
 gh_prepare = "\n".join(gh_cli.get("prepare_command", []))
 gh_build = "\n".join(gh_cli.get("build_command", []))
 assert 'build_tmp="$build_root/tmp/gh-cli"' in gh_prepare, "gh-cli must keep temporary build files off a small default /tmp filesystem"
-assert "at least 6 GiB free" in gh_prepare and "available_inodes" in gh_prepare, "gh-cli must preflight disk space and inode capacity"
+assert gh_cli.get("min_build_space_gib") == 6 and gh_cli.get("min_build_inodes") == 20000, "gh-cli must use the larger Go build storage reserve"
 assert all(path in gh_build for path in [
     "$HOME/.cache/noctalia-setup/tmp/gh-cli",
     "$HOME/.cache/noctalia-setup/go-build/gh-cli",
     "$HOME/.cache/noctalia-setup/go-mod/gh-cli",
 ]), "gh-cli must isolate temporary files and Go caches under the user's cache filesystem"
 assert "GOFLAGS=-p=2" in gh_build and "GOMAXPROCS=2" in gh_build, "gh-cli must limit parallel build pressure"
+
+for app_id, cleanup_path in {
+    "gh-cli": "go-build/gh-cli",
+    "neohtop": "src-tauri/target",
+    "llama-cpp": "/build",
+    "opencode-desktop": "packages/desktop/dist",
+    "deepseek-harness-desktop": "apps/desktop/dist",
+}.items():
+    cleanup = "\\n".join(tomllib.loads((directory / f"{app_id}.toml").read_text(encoding="utf-8")).get("cleanup_command", []))
+    assert cleanup_path in cleanup, f"{app_id} must declare cleanup for its own partial build outputs"
+
+harness = tomllib.loads((directory / "harness2.toml").read_text(encoding="utf-8"))
+assert harness.get("install_requires_build") is True, "Harness2 builds from source during uv tool install"
+assert "UV_CACHE_DIR" in "\\n".join(harness.get("install_command", [])), "Harness2 must keep its uv build cache in RiceShower's managed cache"
 
 keepass = tomllib.loads((directory / "keepass.toml").read_text(encoding="utf-8"))
 assert keepass["packages"] == ["mono-complete", "libgdiplus"], "KeePass must use Mono, not the uninstallable Debian keepass2 package"

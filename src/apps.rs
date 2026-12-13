@@ -36,6 +36,14 @@ pub struct AppManifest {
     #[serde(default)]
     pub build_command: Vec<String>,
     #[serde(default)]
+    pub cleanup_command: Vec<String>,
+    #[serde(default)]
+    pub install_requires_build: bool,
+    #[serde(default)]
+    pub min_build_space_gib: Option<u32>,
+    #[serde(default)]
+    pub min_build_inodes: Option<u64>,
+    #[serde(default)]
     pub install_command: Vec<String>,
     #[serde(default)]
     pub post_install_command: Vec<String>,
@@ -889,14 +897,19 @@ fn install_upstream_installer(
     }
 
     let home = PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?);
-    let build_tmp = preflight_source_build_storage(&home, &app.id, runner)?;
+    let build_tmp = preflight_source_build_storage(
+        &home,
+        &app.id,
+        None,
+        app.min_build_space_gib.unwrap_or(2).max(2),
+        app.min_build_inodes.unwrap_or(10_000).max(10_000),
+        runner,
+    )?;
     let nonce = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)?
         .as_nanos();
-    let temp_dir = PathBuf::from(&build_tmp).join(format!(
-        "upstream-installer-{}-{nonce}",
-        std::process::id()
-    ));
+    let temp_dir = PathBuf::from(&build_tmp)
+        .join(format!("upstream-installer-{}-{nonce}", std::process::id()));
     fs::create_dir(&temp_dir)?;
     let result = (|| -> Result<String> {
         let script = temp_dir.join("install.sh");
@@ -922,6 +935,8 @@ fn install_upstream_installer(
         let shell = upstream_installer_shell(app);
         let mut command = vec![
             format!("TMPDIR={build_tmp}"),
+            format!("TMP={build_tmp}"),
+            format!("TEMP={build_tmp}"),
             shell.to_string(),
         ];
         command.extend(args);
@@ -1158,11 +1173,15 @@ fn install_desktop_deb(
         return Ok("latest-official-desktop".into());
     }
 
+    let home = PathBuf::from(std::env::var_os("HOME").context("HOME is not set")?);
+    let temporary_root = home.join(".cache/noctalia-setup/tmp/opencode-desktop");
+    fs::create_dir_all(&temporary_root)?;
+    check_source_storage_path(&temporary_root, &app.id, 512 * 1024, 5_000, runner)?;
     let nonce = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)?
         .as_nanos();
-    let temp_dir = std::env::temp_dir().join(format!(
-        "riceshower-opencode-desktop-{}-{nonce}",
+    let temp_dir = temporary_root.join(format!(
+        "package-{}-{nonce}",
         std::process::id()
     ));
     fs::create_dir(&temp_dir)?;
@@ -1326,6 +1345,13 @@ fn source_build_fingerprint(app: &AppManifest, url: &str, commit: &str) -> Strin
         digest.update([0]);
         digest.update(recipe.as_bytes());
     }
+    for recipe in &app.cleanup_command {
+        digest.update([0]);
+        digest.update(b"cleanup");
+        digest.update([0]);
+        digest.update(recipe.as_bytes());
+    }
+    digest.update([u8::from(app.install_requires_build)]);
     format!("{:x}", digest.finalize())
 }
 
@@ -1365,21 +1391,20 @@ fn install_source(
     install_source_at(app, dry_run, runner, &home, catalog_directory)
 }
 
-fn preflight_source_build_storage(
-    home: &Path,
+fn check_source_storage_path(
+    path: &Path,
     app_id: &str,
+    minimum_kib: u64,
+    minimum_inodes: u64,
     runner: &dyn Runner,
-) -> Result<String> {
-    validate_id(app_id)?;
-    let directory = home.join(".cache/noctalia-setup/tmp").join(app_id);
-    fs::create_dir_all(&directory)?;
-    let path = directory
+) -> Result<()> {
+    let path_text = path
         .to_str()
-        .context("invalid source build temporary path")?;
+        .context("invalid source build storage path")?;
     let disk = run(
         runner,
         "df",
-        &["-Pk", path],
+        &["-Pk", path_text],
         "checking source build disk capacity",
     )?;
     let available_kib = disk
@@ -1388,19 +1413,19 @@ fn preflight_source_build_storage(
         .and_then(|line| line.split_whitespace().nth(3))
         .and_then(|value| value.parse::<u64>().ok())
         .context("could not parse available source build disk space")?;
-    const MINIMUM_KIB: u64 = 2 * 1024 * 1024;
-    if available_kib < MINIMUM_KIB {
+    if available_kib < minimum_kib {
         bail!(
-            "source build '{}' requires at least 2 GiB free; found {} MiB on the filesystem containing {}",
+            "source build '{}' requires at least {} MiB free; found {} MiB on {}",
             app_id,
+            minimum_kib / 1024,
             available_kib / 1024,
-            path
+            path.display()
         );
     }
     let inodes = run(
         runner,
         "df",
-        &["-Pi", path],
+        &["-Pi", path_text],
         "checking source build inode capacity",
     )?;
     if let Some(available) = inodes
@@ -1410,16 +1435,121 @@ fn preflight_source_build_storage(
         .filter(|value| *value != "-")
         .and_then(|value| value.parse::<u64>().ok())
     {
-        if available < 10_000 {
+        if available < minimum_inodes {
             bail!(
-                "source build '{}' requires at least 10000 free inodes; found {} on the filesystem containing {}",
+                "source build '{}' requires at least {} free inodes; found {} on {}",
                 app_id,
+                minimum_inodes,
                 available,
-                path
+                path.display()
             );
         }
     }
-    Ok(path.to_string())
+    Ok(())
+}
+
+fn preflight_source_build_storage(
+    home: &Path,
+    app_id: &str,
+    source_dir: Option<&Path>,
+    minimum_gib: u32,
+    minimum_inodes: u64,
+    runner: &dyn Runner,
+) -> Result<String> {
+    validate_id(app_id)?;
+    let cache_root = home.join(".cache/noctalia-setup");
+    let directory = cache_root.join("tmp").join(app_id);
+    fs::create_dir_all(&directory)?;
+    let minimum_kib = u64::from(minimum_gib.max(2)) * 1024 * 1024;
+    let mut paths = vec![cache_root, directory.clone()];
+    if let Some(source_dir) = source_dir {
+        paths.push(source_dir.to_path_buf());
+    }
+    for key in ["CARGO_HOME", "BUN_INSTALL", "GOCACHE", "GOMODCACHE", "UV_CACHE_DIR"] {
+        if let Some(value) = std::env::var_os(key) {
+            let path = PathBuf::from(value);
+            if !path.exists() {
+                fs::create_dir_all(&path)?;
+            }
+            paths.push(path);
+        }
+    }
+    for path in [home.join(".cargo"), home.join(".bun"), home.join(".cache/uv")] {
+        if path.exists() {
+            paths.push(path);
+        }
+    }
+    let mut seen = BTreeSet::new();
+    for path in paths {
+        if path.exists() && seen.insert(path.clone()) {
+            check_source_storage_path(
+                &path,
+                app_id,
+                minimum_kib,
+                minimum_inodes.max(10_000),
+                runner,
+            )?;
+        }
+    }
+    directory
+        .to_str()
+        .map(str::to_string)
+        .context("invalid source build temporary path")
+}
+
+fn run_source_recipe(
+    runner: &dyn Runner,
+    temporary_directory: &str,
+    recipe: &str,
+    context: &str,
+) -> Result<()> {
+    let args = vec![
+        format!("TMPDIR={temporary_directory}"),
+        format!("TMP={temporary_directory}"),
+        format!("TEMP={temporary_directory}"),
+        "CARGO_BUILD_JOBS=2".to_string(),
+        "CMAKE_BUILD_PARALLEL_LEVEL=2".to_string(),
+        "MAKEFLAGS=-j2".to_string(),
+        "sh".to_string(),
+        "-eu".to_string(),
+        "-c".to_string(),
+        recipe.to_string(),
+    ];
+    let arguments = args.iter().map(String::as_str).collect::<Vec<_>>();
+    run(runner, "env", &arguments, context)?;
+    Ok(())
+}
+
+fn expand_source_recipe(
+    recipe: &str,
+    source: &str,
+    catalog_directory: &Path,
+) -> Result<String> {
+    Ok(recipe.replace("{source}", source).replace(
+        "{catalog}",
+        catalog_directory
+            .to_str()
+            .context("invalid app catalog path")?,
+    ))
+}
+
+fn run_source_cleanup(
+    app: &AppManifest,
+    source: &str,
+    catalog_directory: &Path,
+    temporary_directory: &str,
+    runner: &dyn Runner,
+) -> Result<()> {
+    for recipe in &app.cleanup_command {
+        let script = expand_source_recipe(recipe, source, catalog_directory)?;
+        run_source_recipe(
+            runner,
+            temporary_directory,
+            &script,
+            "cleaning RiceShower-managed source build artifacts",
+        )?;
+    }
+    Ok(())
 }
 
 fn install_source_at(
@@ -1443,7 +1573,7 @@ fn install_source_at(
         .context("invalid source cache path (non-UTF-8)")?;
     if dry_run {
         println!(
-            "dry-run: git clone --filter=blob:none --depth=1 {url}; checkout {commit}; execute preparation recipes; reuse build cache when commit and recipe fingerprint match; execute install recipes"
+            "dry-run: git clone --filter=blob:none --depth=1 {url}; checkout {commit}; execute preparation recipes; preflight and bound build storage; clean only declared generated outputs when rebuilding; reuse build cache when commit and recipe fingerprint match; execute install recipes"
         );
         return Ok(commit.into());
     }
@@ -1548,21 +1678,6 @@ fn install_source_at(
         );
     }
 
-    for recipe in &app.prepare_command {
-        let script = recipe.replace("{source}", root_text).replace(
-            "{catalog}",
-            catalog_directory
-                .to_str()
-                .context("invalid app catalog path")?,
-        );
-        run(
-            runner,
-            "sh",
-            &["-eu", "-c", &script],
-            "running source preparation recipe",
-        )?;
-    }
-
     let build_tmp_path = home.join(".cache/noctalia-setup/tmp").join(&app.id);
     fs::create_dir_all(&build_tmp_path)?;
     let build_tmp = build_tmp_path
@@ -1574,23 +1689,66 @@ fn install_source_at(
     let cached = fs::read_to_string(&marker)
         .map(|value| value.trim() == fingerprint)
         .unwrap_or(false);
-    if cached {
-        println!("reusing source build cache for {} at {}", app.id, commit);
+
+    let minimum_gib = app.min_build_space_gib.unwrap_or(2).max(2);
+    let minimum_inodes = app.min_build_inodes.unwrap_or(10_000).max(10_000);
+    if !cached {
+        run_source_cleanup(app, root_text, catalog_directory, &build_tmp, runner)?;
+        preflight_source_build_storage(
+            home,
+            &app.id,
+            Some(&root),
+            minimum_gib,
+            minimum_inodes,
+            runner,
+        )?;
     } else {
-        preflight_source_build_storage(home, &app.id, runner)?;
+        println!("reusing source build cache for {} at {}", app.id, commit);
+    }
+
+    for recipe in &app.prepare_command {
+        let script = expand_source_recipe(recipe, root_text, catalog_directory)?;
+        run_source_recipe(
+            runner,
+            &build_tmp,
+            &script,
+            "running source preparation recipe",
+        )?;
+    }
+
+    if !cached {
+        preflight_source_build_storage(
+            home,
+            &app.id,
+            Some(&root),
+            minimum_gib,
+            minimum_inodes,
+            runner,
+        )?;
         for recipe in &app.build_command {
-            let script = recipe.replace("{source}", root_text).replace(
-                "{catalog}",
-                catalog_directory
-                    .to_str()
-                    .context("invalid app catalog path")?,
-            );
-            run(
+            let script = expand_source_recipe(recipe, root_text, catalog_directory)?;
+            if let Err(error) = run_source_recipe(
                 runner,
-                "env",
-                &[&format!("TMPDIR={build_tmp}"), "CARGO_BUILD_JOBS=2", "CMAKE_BUILD_PARALLEL_LEVEL=2", "MAKEFLAGS=-j2", "sh", "-eu", "-c", &script],
+                &build_tmp,
+                &script,
                 "running source build recipe",
-            )?;
+            ) {
+                let cleanup = run_source_cleanup(
+                    app,
+                    root_text,
+                    catalog_directory,
+                    &build_tmp,
+                    runner,
+                );
+                return match cleanup {
+                    Ok(()) => Err(error).context(
+                        "source build failed; declared partial build artifacts were cleaned",
+                    ),
+                    Err(cleanup_error) => Err(error).context(format!(
+                        "source build failed and cleanup was incomplete: {cleanup_error:#}"
+                    )),
+                };
+            }
         }
         let temporary = marker.with_file_name(format!(
             "{}.build-fingerprint.{}.tmp",
@@ -1601,17 +1759,22 @@ fn install_source_at(
         fs::rename(temporary, marker)?;
     }
 
-    for recipe in &app.install_command {
-        let script = recipe.replace("{source}", root_text).replace(
-            "{catalog}",
-            catalog_directory
-                .to_str()
-                .context("invalid app catalog path")?,
-        );
-        run(
+    if app.install_requires_build {
+        preflight_source_build_storage(
+            home,
+            &app.id,
+            Some(&root),
+            minimum_gib,
+            minimum_inodes,
             runner,
-            "env",
-            &[&format!("TMPDIR={build_tmp}"), "CARGO_BUILD_JOBS=2", "CMAKE_BUILD_PARALLEL_LEVEL=2", "MAKEFLAGS=-j2", "sh", "-eu", "-c", &script],
+        )?;
+    }
+    for recipe in &app.install_command {
+        let script = expand_source_recipe(recipe, root_text, catalog_directory)?;
+        run_source_recipe(
+            runner,
+            &build_tmp,
+            &script,
             "running source install recipe",
         )?;
     }

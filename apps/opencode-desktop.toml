@@ -4,6 +4,7 @@ kind = "source"
 repo = "https://github.com/anomalyco/opencode"
 source_url = "https://github.com/anomalyco/opencode.git"
 git_commit = "6a441e6934d2f124e65394fa489f5650b2223859"
+cleanup_command = ['''rm -rf -- "{source}/packages/desktop/dist" "{source}/packages/desktop/out"''']
 prepare_command = [
   '''sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential ca-certificates curl dpkg-dev fakeroot libsecret-1-dev python3 unzip''',
 ]
