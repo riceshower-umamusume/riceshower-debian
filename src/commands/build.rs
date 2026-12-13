@@ -1,6 +1,7 @@
 use crate::build;
-use crate::manifest::Manifest;
-use crate::process::SystemRunner;
+use crate::deploy;
+use crate::manifest::{DistroManifest, Manifest};
+use crate::process::{SudoRunner, SystemRunner};
 use crate::source;
 use anyhow::{Context, Result};
 
@@ -51,6 +52,7 @@ pub(super) fn build_component(
 
 pub(super) fn build_tool(
     manifest: &Manifest,
+    distro: &DistroManifest,
     tool_id: &str,
     commit: Option<&str>,
     dry_run: bool,
@@ -62,15 +64,19 @@ pub(super) fn build_tool(
         .with_context(|| format!("unknown source tool '{tool_id}'"))?;
     let commit = commit.unwrap_or(&tool.git_ref);
     let cache = source::cache_root()?;
+    let packages =
+        super::install::source_tool_build_packages(&tools, &[tool_id.to_string()], distro)?;
 
     println!("tool build plan");
     println!("  tool: {} ({})", tool.id, tool.name);
     println!("  commit: {commit}");
     println!("  cache: {}", cache.display());
+    println!("  build packages: {}", packages.join(", "));
     if dry_run {
         println!("dry-run: source fetch and build were not run");
         return Ok(());
     }
+    deploy::install_packages(distro, &packages, &SudoRunner::new(SystemRunner))?;
 
     let source_dir = source::acquire_component(tool, commit, &SystemRunner)?;
     let outcome = build::build_component(

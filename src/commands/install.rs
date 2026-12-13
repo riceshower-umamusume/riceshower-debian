@@ -65,7 +65,7 @@ fn gpu_packages_for_devices(devices: &[crate::hardware::GpuDevice]) -> Vec<Strin
         .collect()
 }
 
-fn source_tool_build_packages(
+pub(super) fn source_tool_build_packages(
     tools: &BTreeMap<String, crate::manifest::ComponentManifest>,
     ordered_tools: &[String],
     distro: &DistroManifest,

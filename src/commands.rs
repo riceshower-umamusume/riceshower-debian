@@ -97,7 +97,10 @@ pub fn run(cli: Cli) -> Result<()> {
             deploy,
         } => {
             if let Some(tool) = tool {
-                build_tool(&manifest, &tool, commit.as_deref(), dry_run, deploy)
+                let os = distro::read_os_release()?;
+                let distro_id = distro::detect_distro(&os);
+                let distro = require_distro(&manifest, &distro_id)?;
+                build_tool(&manifest, distro, &tool, commit.as_deref(), dry_run, deploy)
             } else {
                 let component = component.context("build requires a component or --tool")?;
                 build_component(&manifest, &component, commit.as_deref(), dry_run)
