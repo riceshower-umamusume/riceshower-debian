@@ -1365,8 +1365,15 @@ fn preflight_source_build_storage(
     validate_id(app_id)?;
     let directory = home.join(".cache/noctalia-setup/tmp").join(app_id);
     fs::create_dir_all(&directory)?;
-    let path = directory.to_str().context("invalid source build temporary path")?;
-    let disk = run(runner, "df", &["-Pk", path], "checking source build disk capacity")?;
+    let path = directory
+        .to_str()
+        .context("invalid source build temporary path")?;
+    let disk = run(
+        runner,
+        "df",
+        &["-Pk", path],
+        "checking source build disk capacity",
+    )?;
     let available_kib = disk
         .lines()
         .last()
@@ -1382,7 +1389,12 @@ fn preflight_source_build_storage(
             path
         );
     }
-    let inodes = run(runner, "df", &["-Pi", path], "checking source build inode capacity")?;
+    let inodes = run(
+        runner,
+        "df",
+        &["-Pi", path],
+        "checking source build inode capacity",
+    )?;
     if let Some(available) = inodes
         .lines()
         .last()
@@ -2036,7 +2048,8 @@ mod tests {
 
     fn saw_recipe(calls: &[(String, Vec<String>)], recipe: &str) -> bool {
         calls.iter().any(|(program, args)| {
-            matches!(program.as_str(), "sh" | "env") && args.last().is_some_and(|value| value == recipe)
+            matches!(program.as_str(), "sh" | "env")
+                && args.last().is_some_and(|value| value == recipe)
         })
     }
 
