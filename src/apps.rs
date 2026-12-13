@@ -134,7 +134,7 @@ fn run(runner: &dyn Runner, program: &str, args: &[&str], context: &str) -> Resu
                 let script_index = shell_offset + index + 1;
                 if let Some(script) = args.get(script_index) {
                     let wrapped = format!(
-                        "sudo() {{ if [ \"$1\" = \"--\" ]; then shift; fi; command pkexec --disable-internal-agent \"$@\"; }}\\n{script}"
+                        "sudo() {{ if [ \"$1\" = \"--\" ]; then shift; fi; command pkexec --disable-internal-agent \"$@\"; }}\n{script}"
                     );
                     let mut wrapped_args = args.to_vec();
                     wrapped_args[script_index] = &wrapped;
