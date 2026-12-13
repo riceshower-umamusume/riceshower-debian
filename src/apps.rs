@@ -122,14 +122,22 @@ fn run(runner: &dyn Runner, program: &str, args: &[&str], context: &str) -> Resu
             polkit_args.extend_from_slice(args);
             return output_ok(runner.run("pkexec", &polkit_args)?, context);
         }
-        if matches!(program, "sh" | "bash") {
-            if let Some(index) = args.iter().position(|arg| *arg == "-c") {
-                if let Some(script) = args.get(index + 1) {
+        let shell_offset = if matches!(program, "sh" | "bash") {
+            Some(0)
+        } else if program == "env" {
+            args.iter().position(|arg| matches!(*arg, "sh" | "bash"))
+        } else {
+            None
+        };
+        if let Some(shell_offset) = shell_offset {
+            if let Some(index) = args[shell_offset..].iter().position(|arg| *arg == "-c") {
+                let script_index = shell_offset + index + 1;
+                if let Some(script) = args.get(script_index) {
                     let wrapped = format!(
-                        "sudo() {{ if [ \"$1\" = \"--\" ]; then shift; fi; command pkexec --disable-internal-agent \"$@\"; }}\n{script}"
+                        "sudo() {{ if [ \"$1\" = \"--\" ]; then shift; fi; command pkexec --disable-internal-agent \"$@\"; }}\\n{script}"
                     );
                     let mut wrapped_args = args.to_vec();
-                    wrapped_args[index + 1] = &wrapped;
+                    wrapped_args[script_index] = &wrapped;
                     return output_ok(runner.run(program, &wrapped_args)?, context);
                 }
             }
