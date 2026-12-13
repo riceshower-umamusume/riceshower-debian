@@ -94,15 +94,6 @@ pub fn build_component(
         .join(&component.id)
         .join(format!("{cache_key}.toml"));
 
-    let build_tmp = cache_root.join("tmp").join(&component.id);
-    fs::create_dir_all(&build_tmp)?;
-    preflight_build_storage(&build_tmp)?;
-    let mut build_environment = normalized_build_environment(env);
-    set_environment_default(&mut build_environment, "TMPDIR", &path_string(&build_tmp)?);
-    set_environment_default(&mut build_environment, "CARGO_BUILD_JOBS", "2");
-    set_environment_default(&mut build_environment, "CMAKE_BUILD_PARALLEL_LEVEL", "2");
-    set_environment_default(&mut build_environment, "MAKEFLAGS", "-j2");
-
     if build_dir.is_dir() && staging_dir.is_dir() && inventory_path.is_file() {
         let cached_text = fs::read_to_string(&inventory_path)
             .with_context(|| format!("reading cached inventory {}", inventory_path.display()))?;
@@ -123,6 +114,15 @@ pub fn build_component(
             }
         }
     }
+
+    let build_tmp = cache_root.join("tmp").join(&component.id);
+    fs::create_dir_all(&build_tmp)?;
+    preflight_build_storage(&build_tmp)?;
+    let mut build_environment = normalized_build_environment(env);
+    set_environment_default(&mut build_environment, "TMPDIR", &path_string(&build_tmp)?);
+    set_environment_default(&mut build_environment, "CARGO_BUILD_JOBS", "2");
+    set_environment_default(&mut build_environment, "CMAKE_BUILD_PARALLEL_LEVEL", "2");
+    set_environment_default(&mut build_environment, "MAKEFLAGS", "-j2");
 
     reset_dir(&build_dir)?;
     reset_dir(&staging_dir)?;
