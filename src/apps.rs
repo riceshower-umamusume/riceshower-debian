@@ -2370,16 +2370,10 @@ mod tests {
             available_kib: 8 * 1024 * 1024,
             available_inodes: 5_000,
         };
-        let error = preflight_source_build_storage(
-            &home,
-            "capacity-test",
-            None,
-            2,
-            10_000,
-            &runner,
-        )
-        .unwrap_err()
-        .to_string();
+        let error =
+            preflight_source_build_storage(&home, "capacity-test", None, 2, 10_000, &runner)
+                .unwrap_err()
+                .to_string();
         assert!(error.contains("at least 10000 free inodes"));
         fs::remove_dir_all(home).unwrap();
     }

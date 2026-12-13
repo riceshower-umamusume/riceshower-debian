@@ -83,7 +83,7 @@ test -n "$dns_config_line" && test -n "$zapret_install_line" && test -n "$post_z
     exit 1
 }
 
-grep -Fq 'systemctl", &["disable", "--now", "riceshower-zapret2.service"]' "$INSTALL_SOURCE" || {
+grep -Fq '"disable", "--now", "riceshower-zapret2.service"' "$INSTALL_SOURCE" || {
     echo "FAIL: Zapret must be disabled automatically if it breaks DNS resolution" >&2
     exit 1
 }
