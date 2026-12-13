@@ -903,6 +903,7 @@ fn install_upstream_installer(
         None,
         app.min_build_space_gib.unwrap_or(2).max(2),
         app.min_build_inodes.unwrap_or(10_000).max(10_000),
+        false,
         runner,
     )?;
     let nonce = std::time::SystemTime::now()
@@ -1449,6 +1450,7 @@ fn preflight_source_build_storage(
     source_dir: Option<&Path>,
     minimum_gib: u32,
     minimum_inodes: u64,
+    check_external_storage: bool,
     runner: &dyn Runner,
 ) -> Result<String> {
     validate_id(app_id)?;
@@ -1490,7 +1492,7 @@ fn preflight_source_build_storage(
             paths.push(path);
         }
     }
-    if app_id == "luna-translator" {
+    if check_external_storage && app_id == "luna-translator" {
         let docker_root = run_sudo(
             runner,
             &["docker", "info", "--format", "{{.DockerRootDir}}"],
@@ -1600,7 +1602,15 @@ fn install_source_at(
     let minimum_gib = app.min_build_space_gib.unwrap_or(2).max(2);
     let minimum_inodes = app.min_build_inodes.unwrap_or(10_000).max(10_000);
     if !root.exists() {
-        preflight_source_build_storage(home, &app.id, None, minimum_gib, minimum_inodes, runner)?;
+        preflight_source_build_storage(
+            home,
+            &app.id,
+            None,
+            minimum_gib,
+            minimum_inodes,
+            false,
+            runner,
+        )?;
     }
     if let Some(parent) = root.parent() {
         fs::create_dir_all(parent)?;
@@ -1722,6 +1732,7 @@ fn install_source_at(
             Some(&root),
             minimum_gib,
             minimum_inodes,
+            false,
             runner,
         )?;
     } else {
@@ -1745,6 +1756,7 @@ fn install_source_at(
             Some(&root),
             minimum_gib,
             minimum_inodes,
+            true,
             runner,
         )?;
         for recipe in &app.build_command {
@@ -1780,6 +1792,7 @@ fn install_source_at(
             Some(&root),
             minimum_gib,
             minimum_inodes,
+            true,
             runner,
         )?;
     }
@@ -2351,7 +2364,7 @@ mod tests {
             available_inodes: 100_000,
         };
         let error =
-            preflight_source_build_storage(&home, "capacity-test", None, 2, 10_000, &runner)
+            preflight_source_build_storage(&home, "capacity-test", None, 2, 10_000, false, &runner)
                 .unwrap_err()
                 .to_string();
         assert!(error.contains("at least 2048 MiB free"));
@@ -2364,10 +2377,41 @@ mod tests {
             available_inodes: 5_000,
         };
         let error =
-            preflight_source_build_storage(&home, "capacity-test", None, 2, 10_000, &runner)
+            preflight_source_build_storage(&home, "capacity-test", None, 2, 10_000, false, &runner)
                 .unwrap_err()
                 .to_string();
         assert!(error.contains("at least 10000 free inodes"));
+        fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
+    fn luna_source_preflight_skips_docker_before_prepare_phase() {
+        let home = std::env::temp_dir().join(format!(
+            "riceshower-luna-preflight-test-{}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&home).unwrap();
+        let runner = SourceCacheRunner {
+            calls: std::cell::RefCell::new(Vec::new()),
+            source_url: String::new(),
+            commit: String::new(),
+            available_kib: 16 * 1024 * 1024,
+            available_inodes: 100_000,
+        };
+        preflight_source_build_storage(
+            &home,
+            "luna-translator",
+            None,
+            10,
+            10_000,
+            false,
+            &runner,
+        )
+        .unwrap();
+        assert!(
+            !runner.calls.borrow().iter().any(|(program, _)| program == "sudo"),
+            "Docker storage must be checked only after Docker is installed and prepared"
+        );
         fs::remove_dir_all(home).unwrap();
     }
 
