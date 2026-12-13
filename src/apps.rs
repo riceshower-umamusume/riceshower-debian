@@ -2235,10 +2235,17 @@ mod tests {
                 program.to_string(),
                 args.iter().map(|arg| arg.to_string()).collect(),
             ));
+            let stdout = if program == "df" && args.first() == Some(&"-Pk") {
+                "Filesystem 1024-blocks Used Available Capacity Mounted on\\n/dev/test 10000000 1 8388608 1% /home\\n"
+            } else if program == "df" && args.first() == Some(&"-Pi") {
+                "Filesystem Inodes IUsed IFree IUse% Mounted on\\n/dev/test 1000000 1 100000 1% /home\\n"
+            } else {
+                ""
+            };
             Ok(crate::process::CommandOutput {
                 success: true,
                 code: Some(0),
-                stdout: String::new(),
+                stdout: stdout.to_string(),
                 stderr: String::new(),
             })
         }
@@ -2411,7 +2418,9 @@ mod tests {
                 .unwrap();
             let preflight_index = calls
                 .iter()
-                .position(|(program, _)| program == "df")
+                .enumerate()
+                .find(|(index, (program, _))| *index > cleanup_index && program == "df")
+                .map(|(index, _)| index)
                 .unwrap();
             let build_index = calls
                 .iter()
