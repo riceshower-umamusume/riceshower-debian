@@ -486,12 +486,12 @@ mod tests {
             self.calls.borrow_mut().push(program.to_string());
             let stdout = if program == "df" && args.first() == Some(&"-Pk") {
                 format!(
-                    "Filesystem 1024-blocks Used Available Capacity Mounted on\\n/dev/test 10000000 1 {} 1% /home\\n",
+                    "Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/test 10000000 1 {} 1% /home\n",
                     self.available_kib
                 )
             } else if program == "df" && args.first() == Some(&"-Pi") {
                 format!(
-                    "Filesystem Inodes IUsed IFree IUse% Mounted on\\n/dev/test 1000000 1 {} 1% /home\\n",
+                    "Filesystem Inodes IUsed IFree IUse% Mounted on\n/dev/test 1000000 1 {} 1% /home\n",
                     self.available_inodes
                 )
             } else {
