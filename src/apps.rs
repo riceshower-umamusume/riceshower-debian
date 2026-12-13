@@ -1690,26 +1690,83 @@ fn install_source_at(
             "resetting cached source to pinned commit",
         )?;
     } else {
-        run(
-            runner,
-            "git",
-            &[
-                "clone",
-                "--filter=blob:none",
-                "--depth",
-                "1",
-                "--no-checkout",
-                url,
-                root_text,
-            ],
-            "cloning source app",
-        )?;
-        run(
-            runner,
-            "git",
-            &["-C", root_text, "checkout", "--detach", commit],
-            "checking out pinned source commit",
-        )?;
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_nanos();
+        let staged_root = root.with_file_name(format!(
+            ".{}-clone-{}-{nonce}",
+            app.id,
+            std::process::id()
+        ));
+        let staged_text = staged_root
+            .to_str()
+            .context("invalid staged source clone path")?;
+        if staged_root.exists() {
+            bail!(
+                "staged source clone path already exists; preserving it: {}",
+                staged_root.display()
+            );
+        }
+        let clone_result = (|| -> Result<()> {
+            run(
+                runner,
+                "git",
+                &[
+                    "clone",
+                    "--filter=blob:none",
+                    "--depth",
+                    "1",
+                    "--no-checkout",
+                    url,
+                    staged_text,
+                ],
+                "cloning source app into an isolated staging directory",
+            )?;
+            run(
+                runner,
+                "git",
+                &["-C", staged_text, "checkout", "--detach", commit],
+                "checking out pinned source commit",
+            )?;
+            let staged_commit = run(
+                runner,
+                "git",
+                &["-C", staged_text, "rev-parse", "HEAD"],
+                "verifying staged source commit",
+            )?;
+            if staged_commit.trim() != commit {
+                bail!(
+                    "staged source checkout mismatch: expected {commit}, got {}",
+                    staged_commit.trim()
+                );
+            }
+            fs::rename(&staged_root, &root).with_context(|| {
+                format!(
+                    "activating staged source clone {} as {}",
+                    staged_root.display(),
+                    root.display()
+                )
+            })?;
+            Ok(())
+        })();
+        if let Err(error) = clone_result {
+            let cleanup = match fs::symlink_metadata(&staged_root) {
+                Ok(metadata) if metadata.is_dir() && !metadata.file_type().is_symlink() => {
+                    fs::remove_dir_all(&staged_root).map_err(anyhow::Error::from)
+                }
+                Ok(_) => fs::remove_file(&staged_root).map_err(anyhow::Error::from),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                Err(error) => Err(anyhow::Error::from(error)),
+            };
+            return match cleanup {
+                Ok(()) => Err(error).context(
+                    "source clone failed; only the isolated partial clone was removed",
+                ),
+                Err(cleanup_error) => Err(error).context(format!(
+                    "source clone failed and its staging directory could not be removed: {cleanup_error:#}"
+                )),
+            };
+        }
     }
     let actual = run(
         runner,
@@ -2251,6 +2308,58 @@ mod tests {
         }
     }
 
+    struct PartialCloneRunner {
+        clone_path: std::cell::RefCell<Option<PathBuf>>,
+    }
+
+    impl Runner for PartialCloneRunner {
+        fn run(&self, program: &str, args: &[&str]) -> Result<crate::process::CommandOutput> {
+            if program == "df" && args.first() == Some(&"-Pk") {
+                return Ok(crate::process::CommandOutput {
+                    success: true,
+                    code: Some(0),
+                    stdout: "Filesystem 1024-blocks Used Available Capacity Mounted on\\n/dev/test 10000000 1 8388608 1% /home\\n".into(),
+                    stderr: String::new(),
+                });
+            }
+            if program == "df" && args.first() == Some(&"-Pi") {
+                return Ok(crate::process::CommandOutput {
+                    success: true,
+                    code: Some(0),
+                    stdout: "Filesystem Inodes IUsed IFree IUse% Mounted on\\n/dev/test 1000000 1 100000 1% /home\\n".into(),
+                    stderr: String::new(),
+                });
+            }
+            if program == "git" && args.first() == Some(&"clone") {
+                let path = PathBuf::from(args.last().context("clone path missing")?);
+                fs::create_dir_all(path.join(".git"))?;
+                fs::write(path.join("partial-object"), b"interrupted clone")?;
+                *self.clone_path.borrow_mut() = Some(path);
+                return Ok(crate::process::CommandOutput {
+                    success: false,
+                    code: Some(128),
+                    stdout: String::new(),
+                    stderr: "simulated no space left on device".into(),
+                });
+            }
+            Ok(crate::process::CommandOutput {
+                success: true,
+                code: Some(0),
+                stdout: String::new(),
+                stderr: String::new(),
+            })
+        }
+
+        fn run_with_stdin(
+            &self,
+            program: &str,
+            args: &[&str],
+            _input: &str,
+        ) -> Result<crate::process::CommandOutput> {
+            self.run(program, args)
+        }
+    }
+
     fn saw_recipe(calls: &[(String, Vec<String>)], recipe: &str) -> bool {
         calls.iter().any(|(program, args)| {
             matches!(program.as_str(), "sh" | "env")
@@ -2358,6 +2467,44 @@ mod tests {
         assert!(saw_recipe(&runner.calls.borrow(), "prepare-step-v2"));
         assert!(saw_recipe(&runner.calls.borrow(), "build-step-v2"));
         assert!(saw_recipe(&runner.calls.borrow(), "install-step"));
+        fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
+    fn interrupted_source_clone_is_removed_without_poisoning_the_cache_path() {
+        let source_url = "https://github.com/example/clone-recovery.git";
+        let commit = "abcdef0123456789abcdef0123456789abcdef01";
+        let app: AppManifest = toml::from_str(&format!(
+            "id='clone-recovery'\\nname='Clone recovery'\\nkind='source'\\nsource_url='{source_url}'\\ngit_commit='{commit}'\\nprepare_command=['prepare']\\ninstall_command=['install']\\n"
+        ))
+        .unwrap();
+        let home = std::env::temp_dir().join(format!(
+            "riceshower-source-clone-recovery-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&home).unwrap();
+        let runner = PartialCloneRunner {
+            clone_path: std::cell::RefCell::new(None),
+        };
+        let error = install_source_at(
+            &app,
+            false,
+            &runner,
+            &home,
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("apps"),
+        )
+        .unwrap_err();
+        assert!(format!("{error:#}").contains("simulated no space left on device"));
+        let source_root = home
+            .join(".cache/noctalia-setup/apps")
+            .join("clone-recovery");
+        assert!(!source_root.exists());
+        let staged = runner.clone_path.borrow().clone().unwrap();
+        assert!(!staged.exists());
         fs::remove_dir_all(home).unwrap();
     }
 
