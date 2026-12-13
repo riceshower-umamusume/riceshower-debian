@@ -1968,6 +1968,8 @@ mod tests {
         calls: std::cell::RefCell<Vec<(String, Vec<String>)>>,
         source_url: String,
         commit: String,
+        available_kib: u64,
+        available_inodes: u64,
     }
 
     impl Runner for SourceCacheRunner {
@@ -1989,6 +1991,10 @@ mod tests {
                 self.source_url.clone()
             } else if program == "git" && args.contains(&"rev-parse") {
                 self.commit.clone()
+            } else if program == "df" && args.first() == Some(&"-Pk") {
+                format!("Filesystem 1024-blocks Used Available Capacity Mounted on\\n/dev/test 10000000 1 {} 1% /home\\n", self.available_kib)
+            } else if program == "df" && args.first() == Some(&"-Pi") {
+                format!("Filesystem Inodes IUsed IFree IUse% Mounted on\\n/dev/test 1000000 1 {} 1% /home\\n", self.available_inodes)
             } else {
                 String::new()
             };
@@ -2012,7 +2018,7 @@ mod tests {
 
     fn saw_recipe(calls: &[(String, Vec<String>)], recipe: &str) -> bool {
         calls.iter().any(|(program, args)| {
-            program == "sh" && args.last().is_some_and(|value| value == recipe)
+            matches!(program.as_str(), "sh" | "env") && args.last().is_some_and(|value| value == recipe)
         })
     }
 
@@ -2037,6 +2043,8 @@ mod tests {
             calls: std::cell::RefCell::new(Vec::new()),
             source_url: source_url.into(),
             commit: commit.into(),
+            available_kib: 8 * 1024 * 1024,
+            available_inodes: 100_000,
         };
 
         install_source_at(
@@ -2091,6 +2099,39 @@ mod tests {
         assert!(saw_recipe(&runner.calls.borrow(), "prepare-step-v2"));
         assert!(saw_recipe(&runner.calls.borrow(), "build-step-v2"));
         assert!(saw_recipe(&runner.calls.borrow(), "install-step"));
+        fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
+    fn source_build_preflight_rejects_low_disk_space_and_inode_capacity() {
+        let home = std::env::temp_dir().join(format!(
+            "riceshower-source-capacity-test-{}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&home).unwrap();
+        let runner = SourceCacheRunner {
+            calls: std::cell::RefCell::new(Vec::new()),
+            source_url: String::new(),
+            commit: String::new(),
+            available_kib: 1024 * 1024,
+            available_inodes: 100_000,
+        };
+        let error = preflight_source_build_storage(&home, "capacity-test", &runner)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("at least 2 GiB free"));
+        runner.calls.borrow_mut().clear();
+        let runner = SourceCacheRunner {
+            calls: std::cell::RefCell::new(Vec::new()),
+            source_url: String::new(),
+            commit: String::new(),
+            available_kib: 8 * 1024 * 1024,
+            available_inodes: 5_000,
+        };
+        let error = preflight_source_build_storage(&home, "capacity-test", &runner)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("at least 10000 free inodes"));
         fs::remove_dir_all(home).unwrap();
     }
 
