@@ -286,7 +286,14 @@ pub fn build_component(
                 "2".to_string(),
                 "--print-errorlogs".to_string(),
             ];
-            run_meson(runner, &tests, "meson test", &build_environment)?;
+            let test_tmp = cache_root.join("t");
+            fs::create_dir_all(&test_tmp)?;
+            let short_tmp = path_string(&test_tmp)?;
+            let mut test_environment = build_environment.clone();
+            set_environment_value(&mut test_environment, "TMPDIR", &short_tmp);
+            set_environment_value(&mut test_environment, "TMP", &short_tmp);
+            set_environment_value(&mut test_environment, "TEMP", &short_tmp);
+            run_meson(runner, &tests, "meson test", &test_environment)?;
         }
 
         let install = vec![
@@ -1036,6 +1043,7 @@ mod tests {
 
     struct FakeMeson {
         artifacts: Vec<String>,
+        test_env: std::cell::RefCell<Option<Vec<(String, String)>>>,
     }
 
     impl Runner for FakeMeson {
@@ -1059,6 +1067,19 @@ mod tests {
                 }
             }
             Ok(output(true, "", ""))
+        }
+
+        fn run_streaming_env(
+            &self,
+            program: &str,
+            args: &[&str],
+            env: &[(String, String)],
+            _timeout: Duration,
+        ) -> Result<CommandOutput> {
+            if args.first() == Some(&"test") {
+                *self.test_env.borrow_mut() = Some(env.to_vec());
+            }
+            self.run(program, args)
         }
 
         fn run_with_stdin(
@@ -1197,6 +1218,49 @@ mod tests {
     }
 
     #[test]
+    fn meson_test_tmpdir_keeps_wayland_socket_path_within_unix_limit() {
+        let manifest = repository();
+        let component = manifest.components["noctalia-greeter"].clone();
+        let directory = tempfile::tempdir().unwrap();
+        let base_length = directory.path().to_str().unwrap().len();
+        assert!(base_length < 38);
+        let cache = directory.path().join("a".repeat(38 - base_length));
+        fs::create_dir_all(&cache).unwrap();
+        let source = cache.join("source");
+        fs::create_dir_all(&source).unwrap();
+        let runner = FakeMeson {
+            artifacts: component.artifacts.clone(),
+            test_env: std::cell::RefCell::new(None),
+        };
+        build_component(
+            &component,
+            &"c".repeat(40),
+            &source,
+            &cache,
+            SYSTEM_PREFIX,
+            &[],
+            &runner,
+        )
+        .unwrap();
+
+        let captured = runner.test_env.borrow();
+        let env = captured
+            .as_ref()
+            .expect("meson test environment was not captured");
+        let tmpdir = env
+            .iter()
+            .find(|(key, _)| key == "TMPDIR")
+            .map(|(_, value)| value.as_str())
+            .expect("meson test TMPDIR is missing");
+        let socket = format!("{tmpdir}/noctalia-user-switch-run.XXXXXX/runtime/wayland-0");
+        assert!(
+            socket.len() <= 107,
+            "greeter test socket path is {} bytes: {socket}",
+            socket.len()
+        );
+    }
+
+    #[test]
     fn build_order_ignores_runtime_component_cycle() {
         let manifest = repository();
         let selected = manifest.ecosystem.components.clone();
@@ -1238,6 +1302,7 @@ mod tests {
             &[],
             &FakeMeson {
                 artifacts: component.artifacts.clone(),
+                test_env: std::cell::RefCell::new(None),
             },
         )
         .unwrap();
