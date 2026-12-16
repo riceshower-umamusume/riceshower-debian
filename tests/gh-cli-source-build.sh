@@ -49,11 +49,11 @@ cd "$source_dir"
 export TMPDIR="$build_tmp"
 export GOCACHE="$HOME/.cache/noctalia-setup/go-build/gh-cli-test"
 export GOMODCACHE="$HOME/.cache/noctalia-setup/go-mod/gh-cli-test"
-export GOMAXPROCS=2
-export GOFLAGS=-p=2
+export GOMAXPROCS=8
+export GOFLAGS=-p=8
 mkdir -p "$GOCACHE" "$GOMODCACHE"
 GOTOOLCHAIN=auto go mod download
-GOTOOLCHAIN=auto go test -p 2 ./...
+GOTOOLCHAIN=auto go test -p 8 ./...
 GOTOOLCHAIN=auto GH_VERSION=2.106.0 make bin/gh manpages completions
 GOTOOLCHAIN=auto GH_VERSION=2.106.0 make install prefix="$stage/usr/local"
 test -x "$stage/usr/local/bin/gh"

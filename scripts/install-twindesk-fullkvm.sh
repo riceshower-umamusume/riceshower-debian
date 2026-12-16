@@ -166,7 +166,7 @@ check_build_storage "$NPM_CACHE" 6 || exit 1
 (
   cd "$WORK_DIR/TwinDesk/linux"
   say "Building Full KVM edition (not the normal edition)"
-  CMAKE_BUILD_PARALLEL_LEVEL=2 MAKEFLAGS=-j2 TWINDESK_EDITION=full-kvm npm run dist
+  CMAKE_BUILD_PARALLEL_LEVEL=8 MAKEFLAGS=-j8 TWINDESK_EDITION=full-kvm npm run dist
 )
 
 PACKAGE="$(find "$WORK_DIR/TwinDesk/linux/dist" -maxdepth 1 -type f -name 'TwinDesk-FullKVM-*.deb' -print -quit)"

@@ -1,3 +1,4 @@
+use crate::build::BUILD_JOBS;
 use crate::process::Runner;
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
@@ -1544,9 +1545,9 @@ fn run_source_recipe(
         format!("TMPDIR={temporary_directory}"),
         format!("TMP={temporary_directory}"),
         format!("TEMP={temporary_directory}"),
-        "CARGO_BUILD_JOBS=2".to_string(),
-        "CMAKE_BUILD_PARALLEL_LEVEL=2".to_string(),
-        "MAKEFLAGS=-j2".to_string(),
+        format!("CARGO_BUILD_JOBS={BUILD_JOBS}"),
+        format!("CMAKE_BUILD_PARALLEL_LEVEL={BUILD_JOBS}"),
+        format!("MAKEFLAGS=-j{BUILD_JOBS}"),
         "sh".to_string(),
         "-eu".to_string(),
         "-c".to_string(),

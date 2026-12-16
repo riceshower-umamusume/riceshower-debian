@@ -12,9 +12,9 @@ prepare_command = [
   '''build_root="$HOME/.cache/noctalia-setup"; mkdir -p "$build_root/tmp/gh-cli" "$build_root/go-build/gh-cli" "$build_root/go-mod/gh-cli"''',
 ]
 build_command = [
-  '''cd "{source}" && TMPDIR="$HOME/.cache/noctalia-setup/tmp/gh-cli" GOCACHE="$HOME/.cache/noctalia-setup/go-build/gh-cli" GOMODCACHE="$HOME/.cache/noctalia-setup/go-mod/gh-cli" GOMAXPROCS=2 GOFLAGS=-p=2 GOTOOLCHAIN=auto go mod download''',
-  '''cd "{source}" && TMPDIR="$HOME/.cache/noctalia-setup/tmp/gh-cli" GOCACHE="$HOME/.cache/noctalia-setup/go-build/gh-cli" GOMODCACHE="$HOME/.cache/noctalia-setup/go-mod/gh-cli" GOMAXPROCS=2 GOFLAGS=-p=2 GOTOOLCHAIN=auto go test -p 2 ./...''',
-  '''cd "{source}" && TMPDIR="$HOME/.cache/noctalia-setup/tmp/gh-cli" GOCACHE="$HOME/.cache/noctalia-setup/go-build/gh-cli" GOMODCACHE="$HOME/.cache/noctalia-setup/go-mod/gh-cli" GOMAXPROCS=2 GOFLAGS=-p=2 GOTOOLCHAIN=auto GH_VERSION=2.106.0 make bin/gh manpages completions'''
+  '''cd "{source}" && TMPDIR="$HOME/.cache/noctalia-setup/tmp/gh-cli" GOCACHE="$HOME/.cache/noctalia-setup/go-build/gh-cli" GOMODCACHE="$HOME/.cache/noctalia-setup/go-mod/gh-cli" GOMAXPROCS=8 GOFLAGS=-p=8 GOTOOLCHAIN=auto go mod download''',
+  '''cd "{source}" && TMPDIR="$HOME/.cache/noctalia-setup/tmp/gh-cli" GOCACHE="$HOME/.cache/noctalia-setup/go-build/gh-cli" GOMODCACHE="$HOME/.cache/noctalia-setup/go-mod/gh-cli" GOMAXPROCS=8 GOFLAGS=-p=8 GOTOOLCHAIN=auto go test -p 8 ./...''',
+  '''cd "{source}" && TMPDIR="$HOME/.cache/noctalia-setup/tmp/gh-cli" GOCACHE="$HOME/.cache/noctalia-setup/go-build/gh-cli" GOMODCACHE="$HOME/.cache/noctalia-setup/go-mod/gh-cli" GOMAXPROCS=8 GOFLAGS=-p=8 GOTOOLCHAIN=auto GH_VERSION=2.106.0 make bin/gh manpages completions'''
 ]
 install_command = [
   '''cd "{source}" && GOTOOLCHAIN=auto GH_VERSION=2.106.0 make install prefix="$HOME/.local"'''

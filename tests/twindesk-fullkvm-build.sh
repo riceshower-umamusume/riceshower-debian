@@ -12,7 +12,7 @@ grep -Fq "check_build_storage \"\$BUILD_TMP\" 6" "$SCRIPT" || {
   echo "FAIL: TwinDesk build must preflight at least 6 GiB and inode capacity" >&2
   exit 1
 }
-grep -Fq 'CMAKE_BUILD_PARALLEL_LEVEL=2' "$SCRIPT" || {
+grep -Fq 'CMAKE_BUILD_PARALLEL_LEVEL=8' "$SCRIPT" || {
   echo "FAIL: TwinDesk native build parallelism must be bounded" >&2
   exit 1
 }

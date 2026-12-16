@@ -46,7 +46,8 @@ assert all(path in gh_build for path in [
     "$HOME/.cache/noctalia-setup/go-build/gh-cli",
     "$HOME/.cache/noctalia-setup/go-mod/gh-cli",
 ]), "gh-cli must isolate temporary files and Go caches under the user's cache filesystem"
-assert "GOFLAGS=-p=2" in gh_build and "GOMAXPROCS=2" in gh_build, "gh-cli must limit parallel build pressure"
+assert "GOFLAGS=-p=8" in gh_build and "GOMAXPROCS=8" in gh_build, "gh-cli must use eight parallel Go build jobs"
+assert "go test -p 8 ./..." in gh_build, "gh-cli must run tests with eight parallel jobs"
 
 for app_id, cleanup_path in {
     "fcitx5-lotus": "{source}/build",

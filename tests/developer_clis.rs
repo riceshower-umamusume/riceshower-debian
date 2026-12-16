@@ -28,11 +28,12 @@ fn github_cli_is_built_from_pinned_source_and_installed_user_locally() {
         .join("\n");
     assert!(build.contains("GOTOOLCHAIN=auto"));
     assert!(build.contains("go mod download"));
-    assert!(build.contains("go test -p 2 ./..."));
+    assert!(build.contains("go test -p 8 ./..."));
     assert!(build.contains("TMPDIR="));
     assert!(build.contains("GOCACHE="));
     assert!(build.contains("GOMODCACHE="));
-    assert!(build.contains("GOFLAGS=-p=2"));
+    assert!(build.contains("GOFLAGS=-p=8"));
+    assert!(build.contains("GOMAXPROCS=8"));
     assert!(build.contains("GH_VERSION=2.106.0"));
     assert!(build.contains("make bin/gh manpages completions"));
     assert!(!build.contains("apt-get install -y gh"));
@@ -55,10 +56,10 @@ fn github_cli_source_build_is_exercised_by_the_debian_sid_smoke_test() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let script = fs::read_to_string(root.join("tests/gh-cli-source-build.sh")).unwrap();
     assert!(script.contains("529111a21612ff1e29dc45e567a157df24e0e243"));
-    assert!(script.contains("GOTOOLCHAIN=auto go test -p 2 ./..."));
+    assert!(script.contains("GOTOOLCHAIN=auto go test -p 8 ./..."));
     assert!(script.contains("GOCACHE="));
     assert!(script.contains("GOMODCACHE="));
-    assert!(script.contains("GOFLAGS=-p=2"));
+    assert!(script.contains("GOFLAGS=-p=8"));
     assert!(script.contains("make bin/gh manpages completions"));
     assert!(script.contains(r#"make install prefix="$stage/usr/local""#));
     assert!(!script.contains("DESTDIR="));

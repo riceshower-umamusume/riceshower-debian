@@ -52,7 +52,7 @@ case "$available_inodes" in
   *) [ "$available_inodes" -ge 10000 ] || { printf '%s\n' "Fcitx5 Lotus build requires at least 10000 free inodes in $build_tmp" >&2; exit 1; } ;;
 esac
 export TMPDIR="$build_tmp" TMP="$build_tmp" TEMP="$build_tmp"
-export CMAKE_BUILD_PARALLEL_LEVEL=2 MAKEFLAGS=-j2
+export CMAKE_BUILD_PARALLEL_LEVEL=8 MAKEFLAGS=-j8
 build_root=$(mktemp -d "$build_tmp/riceshower-lotus.XXXXXX")
 trap 'rm -rf "$build_root"' EXIT HUP INT TERM
 source_dir="$build_root/source"

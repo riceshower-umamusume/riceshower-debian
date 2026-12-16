@@ -13,6 +13,7 @@ use std::time::Duration;
 
 pub const SYSTEM_PREFIX: &str = "/usr/local";
 const BUILD_TIMEOUT: Duration = Duration::from_secs(1800);
+pub(crate) const BUILD_JOBS: usize = 8;
 
 struct BuildOutputGuard {
     build_dir: PathBuf,
@@ -177,9 +178,10 @@ pub fn build_component(
     set_environment_value(&mut build_environment, "TMPDIR", &temporary);
     set_environment_value(&mut build_environment, "TMP", &temporary);
     set_environment_value(&mut build_environment, "TEMP", &temporary);
-    set_environment_value(&mut build_environment, "CARGO_BUILD_JOBS", "2");
-    set_environment_value(&mut build_environment, "CMAKE_BUILD_PARALLEL_LEVEL", "2");
-    set_environment_value(&mut build_environment, "MAKEFLAGS", "-j2");
+    let jobs = BUILD_JOBS.to_string();
+    set_environment_value(&mut build_environment, "CARGO_BUILD_JOBS", &jobs);
+    set_environment_value(&mut build_environment, "CMAKE_BUILD_PARALLEL_LEVEL", &jobs);
+    set_environment_value(&mut build_environment, "MAKEFLAGS", &format!("-j{jobs}"));
 
     if component.build_system == "cargo" {
         let prefix_dir = staging_dir.join(prefix.trim_start_matches('/'));
@@ -273,7 +275,7 @@ pub fn build_component(
             "-C".to_string(),
             path_string(&build_dir)?,
             "--jobs".to_string(),
-            "2".to_string(),
+            BUILD_JOBS.to_string(),
         ];
         run_meson(runner, &compile, "meson compile", &build_environment)?;
 
@@ -1041,9 +1043,11 @@ mod tests {
         }
     }
 
+    type EnvCalls = Vec<(String, Vec<(String, String)>)>;
+
     struct FakeMeson {
         artifacts: Vec<String>,
-        test_env: std::cell::RefCell<Option<Vec<(String, String)>>>,
+        env_calls: std::cell::RefCell<EnvCalls>,
     }
 
     impl Runner for FakeMeson {
@@ -1076,9 +1080,10 @@ mod tests {
             env: &[(String, String)],
             _timeout: Duration,
         ) -> Result<CommandOutput> {
-            if args.first() == Some(&"test") {
-                *self.test_env.borrow_mut() = Some(env.to_vec());
-            }
+            self.env_calls.borrow_mut().push((
+                args.first().cloned().unwrap_or_default().to_string(),
+                env.to_vec(),
+            ));
             self.run(program, args)
         }
 
@@ -1159,9 +1164,17 @@ mod tests {
             ("MAKEFLAGS".to_string(), "-j32".to_string()),
         ];
         set_environment_value(&mut environment, "TMPDIR", "/home/test/tmp");
-        set_environment_value(&mut environment, "CARGO_BUILD_JOBS", "2");
-        set_environment_value(&mut environment, "CMAKE_BUILD_PARALLEL_LEVEL", "2");
-        set_environment_value(&mut environment, "MAKEFLAGS", "-j2");
+        set_environment_value(
+            &mut environment,
+            "CARGO_BUILD_JOBS",
+            &BUILD_JOBS.to_string(),
+        );
+        set_environment_value(&mut environment, "MAKEFLAGS", &format!("-j{BUILD_JOBS}"));
+        set_environment_value(
+            &mut environment,
+            "CMAKE_BUILD_PARALLEL_LEVEL",
+            &BUILD_JOBS.to_string(),
+        );
         let value = |key: &str| {
             environment
                 .iter()
@@ -1171,9 +1184,9 @@ mod tests {
                 .as_str()
         };
         assert_eq!(value("TMPDIR"), "/home/test/tmp");
-        assert_eq!(value("CARGO_BUILD_JOBS"), "2");
-        assert_eq!(value("CMAKE_BUILD_PARALLEL_LEVEL"), "2");
-        assert_eq!(value("MAKEFLAGS"), "-j2");
+        assert_eq!(value("CARGO_BUILD_JOBS"), "8");
+        assert_eq!(value("CMAKE_BUILD_PARALLEL_LEVEL"), "8");
+        assert_eq!(value("MAKEFLAGS"), "-j8");
     }
 
     #[test]
@@ -1218,6 +1231,46 @@ mod tests {
     }
 
     #[test]
+    fn meson_compile_uses_eight_parallel_jobs() {
+        let manifest = repository();
+        let component = manifest.components["umbriel"].clone();
+        let directory = tempfile::tempdir().unwrap();
+        let source = directory.path().join("source");
+        fs::create_dir_all(&source).unwrap();
+        let cache = directory.path().join("cache");
+        let runner = FakeMeson {
+            artifacts: component.artifacts.clone(),
+            env_calls: std::cell::RefCell::new(Vec::new()),
+        };
+        build_component(
+            &component,
+            &"d".repeat(40),
+            &source,
+            &cache,
+            SYSTEM_PREFIX,
+            &[],
+            &runner,
+        )
+        .unwrap();
+
+        let captured = runner.env_calls.borrow();
+        let env = &captured
+            .iter()
+            .find(|(command, _)| command == "compile")
+            .expect("meson compile environment was not captured")
+            .1;
+        let value = |key: &str| {
+            env.iter()
+                .find(|(name, _)| name == key)
+                .map(|(_, value)| value.as_str())
+                .expect("build job setting is missing")
+        };
+        assert_eq!(value("CARGO_BUILD_JOBS"), "8");
+        assert_eq!(value("CMAKE_BUILD_PARALLEL_LEVEL"), "8");
+        assert_eq!(value("MAKEFLAGS"), "-j8");
+    }
+
+    #[test]
     fn meson_test_tmpdir_keeps_wayland_socket_path_within_unix_limit() {
         let manifest = repository();
         let component = manifest.components["noctalia-greeter"].clone();
@@ -1230,7 +1283,7 @@ mod tests {
         fs::create_dir_all(&source).unwrap();
         let runner = FakeMeson {
             artifacts: component.artifacts.clone(),
-            test_env: std::cell::RefCell::new(None),
+            env_calls: std::cell::RefCell::new(Vec::new()),
         };
         build_component(
             &component,
@@ -1243,10 +1296,12 @@ mod tests {
         )
         .unwrap();
 
-        let captured = runner.test_env.borrow();
-        let env = captured
-            .as_ref()
-            .expect("meson test environment was not captured");
+        let captured = runner.env_calls.borrow();
+        let env = &captured
+            .iter()
+            .find(|(command, _)| command == "test")
+            .expect("meson test environment was not captured")
+            .1;
         let tmpdir = env
             .iter()
             .find(|(key, _)| key == "TMPDIR")
@@ -1302,7 +1357,7 @@ mod tests {
             &[],
             &FakeMeson {
                 artifacts: component.artifacts.clone(),
-                test_env: std::cell::RefCell::new(None),
+                env_calls: std::cell::RefCell::new(Vec::new()),
             },
         )
         .unwrap();
