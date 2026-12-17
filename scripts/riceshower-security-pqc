@@ -239,7 +239,7 @@ run_interactive_ssh_keygen() {
     return 1
   }
   printf '%s\n' "Passphrase input is intentionally hidden: type your passphrase and press Enter, then repeat it."
-  if timeout --foreground 90 ssh-keygen "$@"; then
+  if timeout --foreground -k 5 90 ssh-keygen "$@"; then
     return 0
   else
     status=$?

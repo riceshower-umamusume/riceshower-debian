@@ -107,8 +107,10 @@ cat > "$tmp/bin/timeout" <<'STUB'
 #!/bin/sh
 set -eu
 [ "$1" = "--foreground" ] || exit 90
-[ "$2" = "90" ] || exit 91
-shift 2
+[ "$2" = "-k" ] || exit 92
+[ "$3" = "5" ] || exit 93
+[ "$4" = "90" ] || exit 91
+shift 4
 exec "$@"
 STUB
 chmod +x "$tmp/bin/timeout"
